@@ -1,0 +1,41 @@
+{
+  "name": "Epic Games Account Switcher",
+  "orchestrator": "build/RepoBuild/RepoBuild.csproj",
+  "version": {
+    "scheme": "patch",
+    "files": [
+      { "path": "Directory.Build.props", "xml": ["VersionPrefix"] }
+    ]
+  },
+  "notes": {
+    "check": { "title": "Release notes check", "run": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "developer_tools/Release-Notes.ps1", "-Version", "{version}", "-Check"] },
+    "promote": { "title": "Promote release notes", "run": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "developer_tools/Release-Notes.ps1", "-Version", "{version}", "-Promote", "-NotesOut", "obj/release-notes-src.md"] },
+    "file": "obj/release-notes-src.md"
+  },
+  "checks": [
+    { "title": "Unit tests", "run": ["dotnet", "test", "Epic-Games_Account_Switcher-Tests/Epic-Games_Account_Switcher-Tests.csproj", "-c", "Release", "-r", "win-x64", "-v", "minimal", "-p:VersionPrefix={version}"] }
+  ],
+  "clean": ["compiled", "Payload", "SingleFilePacker/payload.zip", "SingleFilePacker/payload.sha256"],
+  "outputDir": "compiled",
+  "build": [
+    { "title": "Publish the app {version}", "run": ["dotnet", "publish", "Epic-Games_Account_Switcher-Client/Epic-Games_Account_Switcher-Client.csproj", "-c", "Release", "-r", "win-x64", "--self-contained", "true", "-p:PublishReadyToRun=true", "-o", "Payload", "-p:DebugType=none", "-p:DebugSymbols=false", "-p:VersionPrefix={version}", "-v", "minimal"] },
+    { "copy": { "dirFrom": "Skin_Icons", "to": "Payload" } },
+    { "sign": ["Payload/Epic-Games_Account_Switcher.exe", "Payload/Epic-Games_Account_Switcher-Globals.dll"] },
+    { "title": "Pack the payload", "run": ["dotnet", "run", "--project", "SingleFilePacker/SingleFilePacker.csproj", "--property:VersionPrefix={version}", "--", "--pack"] },
+    { "title": "Build the installer", "run": ["dotnet", "build", "SingleFilePacker/SingleFilePacker.csproj", "-c", "Release", "-r", "win-x64", "-o", "obj/_packer", "-p:RequirePayload=true", "-p:DebugType=none", "-p:DebugSymbols=false", "-p:VersionPrefix={version}", "-v", "minimal"] },
+    { "move": { "from": "obj/_packer/SingleFilePacker.exe", "to": "compiled/Epic-Games_Account_Switcher.exe" } },
+    { "delete": ["obj/_packer", "SingleFilePacker/payload.zip", "SingleFilePacker/payload.sha256"] },
+    { "sign": ["compiled/Epic-Games_Account_Switcher.exe"] },
+    { "sha256": ["compiled/Epic-Games_Account_Switcher.exe"] }
+  ],
+  "outputs": ["compiled/Epic-Games_Account_Switcher.exe", "compiled/Epic-Games_Account_Switcher.exe.sha256"],
+  "assets": ["compiled/Epic-Games_Account_Switcher.exe", "compiled/Epic-Games_Account_Switcher.exe.sha256", "ssl-certificate/EpicGamesAccountSwitcher-CodeSigning.cer"],
+  "sign": { "thumbprintFiles": ["ssl-certificate/thumbprint.txt"] },
+  "release": { "publish": "local", "keep": 5, "files": ["docs/changes.md", "docs/CHANGELOG.md"] },
+  "devRun": {
+    "project": "Epic-Games_Account_Switcher-Client/Epic-Games_Account_Switcher-Client.csproj",
+    "exe": "Epic-Games_Account_Switcher.exe",
+    "home": "%LOCALAPPDATA%/Epic_Games_Account_Switcher_DEV",
+    "args": ["--dev", "--user-data", "{devHome}/.dev_data", "--log-dir", "{devHome}/logs"]
+  }
+}

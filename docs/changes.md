@@ -83,6 +83,7 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
   - Public: -
 
 ### Internal
+- Build: `dev.cmd`, `dev_build.cmd`, `build.cmd` are one identical argument-free wrapper over `build/Bootstrap.ps1` and the shared C# tool `build/RepoBuild` (configured by `build/app.json`). `Release.cmd` is gone: `build.cmd` releases (automatic patch bump, full preflight incl. green CI and leak scan, red RELEASE BLOCKED banner, draft-first SHA-256-verified publish, retention). `dev_build.cmd` now runs the tests; `dev.cmd` keeps the dev data between runs.
 - New `UpdateServiceTests` (thumbprint list parsing).
 - Removed dead `<exe dir>\Payload\Skin_Icons` lookups from `AccountService.NormalizeProfileImagePath` / `FindSkinByFileName` (no install or dev build has that folder; matches `SkinLibrary`).
 - `AccountService.cs` (~3,000 lines) split into partial files by area: `AccountService.cs` (accounts, avatars, shared paths), `.Session.cs` (validation, INI, current account), `.Switch.cs` (Epic processes, safe moves, capture, switching), `.Registry.cs`, `.Backup.cs`. No behaviour change.
