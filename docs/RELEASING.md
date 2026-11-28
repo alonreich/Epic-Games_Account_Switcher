@@ -2,7 +2,7 @@
 
 ## 1. Version (single source of truth)
 - `Directory.Build.props` -> `<VersionPrefix>MAJOR.MINOR.PATCH</VersionPrefix>` (SemVer). Every project inherits it; the app reads it at runtime (`Globals.Version` = `AppVersion.Current`).
-- Never hard-code a version anywhere else. Bump only through `Release.cmd <version>` (or `developer_tools\Set-Version.ps1`).
+- Never hard-code a version anywhere else. `build.cmd` bumps the patch number automatically on every release.
 - MAJOR = breaking change or data-format change, MINOR = new feature, PATCH = fixes only.
 - Legacy calendar versions (`2026.x.y.z`) always compare as older than 3.0.0.
 

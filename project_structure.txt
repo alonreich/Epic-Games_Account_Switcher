@@ -33,9 +33,7 @@ Distribution: one signed single-file installer EXE published on GitHub Releases;
 | `.\dev_build.cmd` | Wrapper for `Build.cmd --dev` (local installer build, never touches Git). |
 | `.\dev.cmd` | `dev.cmd` (watch) / `dev.cmd run` (single): Debug launch with isolated data (`--dev --user-data %TMP%\...`). Each launch wipes dev data + logs, force-stops dev instances from this repo, deletes Client/Globals bin+obj. Also `build`, `restore`, `clean`. Use this to test; never test against real profiles. |
 | `.\Release.cmd` | `Release.cmd X.Y.Z`: clean-tree/main checks, version bump, notes check, Build.cmd, notes promotion, commit, annotated tag, push, `gh release create`. Sets the Windows PowerShell module path like Build.cmd. |
-| `.\developer_tools\Set-Version.ps1` | Bumps VersionPrefix (must increase). |
 | `.\developer_tools\Release-Notes.ps1` | Validates/promotes docs\changes.md -> docs\CHANGELOG.md + GitHub release body. Enforces jargon-free Public lines and history growth. |
-| `.\developer_tools\SetConsoleFont.ps1` | Console cosmetics used at the end of Build.cmd. |
 | `.\developer_tools\Extract-Strings.ps1` | Regenerates `Globals\Strings.resx` from all `L.T("...")` / `{local:T '...'}` texts. `-Check` only verifies it is current. Run after adding or changing UI text. |
 | `.\developer_tools\*.py` | Maintenance helpers (code extraction / comment removal). |
 | `.\ssl-certificate\` | Free self-signed code signing: Create-CodeSigningCert.ps1 (one-time), Sign-File.ps1 (used by Build.cmd), public .cer + thumbprint.txt (COMMITTED on purpose: every build embeds the update pin). Optional `trusted-thumbprints.txt` = extra trusted signers (one per line, e.g. SignPath). `private\` is git-ignored. |
