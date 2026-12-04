@@ -2,6 +2,41 @@
 
 Compares the Fortnite settings of every saved account, lists only what differs, and after the user approves the list changes those settings in the game itself, account by account. Fully automatic apart from that approval. Separate add-on app: `Epic-Games_Account_Switcher-GameSync\`.
 
+## Start here (for agents)
+- **No AI decides anything.** There is no language model and no learning network that makes choices. The only neural networks are two small OCR models that turn screenshots into text (below). Every decision (what differs, what the target is, which row to click, whether a change worked) is plain C# rules, unit-tested.
+- **Ground truth is the settings file, never the screen.** The screen is only used to find where to click; success is always checked by decoding `ClientSettings.Sav` after the game saves.
+- **Entry points:** window → `GameSyncViewModel` (commands Refresh, FixInGame / StartFix / CancelFix, GuideMe); engine → `FortniteFixer.RunAsync` → `FortniteRefresher.OpenGameAsync` → `FixInGame` → `DoBatch` → `SettingsNavigator` → `LiveGameScreen` (OCR + `GameInput`).
+- **Logs:** app log `C:\ProgramData\Epic-Games_Account_Switcher\Epic-Games_Account_Switcher.log` (lines `[GAMESYNC] fix: …`, one per click plus `<key> file <before> -> <after> (wanted <to>)`); Fortnite's log `%LOCALAPPDATA%\FortniteGame\Saved\Logs\FortniteGame.log` (timestamps are UTC); stop screenshots `%LOCALAPPDATA%\EpicAccountSwitcher\GameSync\fix-stopped-*.png`; learned map `%LOCALAPPDATA%\EpicAccountSwitcher\GameSync\ingame-map.json`.
+- **Run the live tests** (Fortnite open in the lobby, PC unlocked, hands off): `$env:EGAS_LIVE_GAME='1'; dotnet test Epic-Games_Account_Switcher-Tests --filter "FullyQualifiedName~Live_ToggleInMenu|FullyQualifiedName~Live_SliderInMenu"`. Full run (Fortnite closed): also set `$env:EGAS_LIVE_ACCOUNT='<saved account id>'` and filter `Live_FullRun`. Last verified on the real game 2026-12-04 (toggle, slider, full run all passed; files back as before).
+- **Never** stop Fortnite with a kill while it may be saving; the app closes it with `CloseMainWindow` and only kills after 60 s.
+
+## What is installed (models and libraries)
+| Item | Name / version | Size | Purpose |
+| :--- | :--- | :--- | :--- |
+| Text detector | PaddleOCR **PP-OCRv5 mobile det** (`Models\det\inference.*`) | ~5 MB | Finds *where* text is on a screenshot (boxes around words). |
+| Text reader | PaddleOCR **en_PP-OCRv5_mobile_rec** (`Models\rec\inference.*`) | ~8 MB | Reads the letters inside each box (English). |
+| Gear picture | `Models\ui\gear.png` (52×52 crop of the 2026 menu at 2560×1440) | 2 KB | Template image to find the Settings gear (OpenCV template match, score ≥ 0.8, scaled by window height / 1440). Not a neural network. |
+| OCR engine | NuGet `Sdcb.PaddleOCR` 3.3.1 + `Sdcb.PaddleInference.runtime.win64.mkl` 3.3.1.70 | ~290 MB of DLLs (`paddle_inference_c`, `mklml`, `mkldnn`, `phi`, …) | Runs the two models on the CPU (oneDNN, 2 threads). No GPU, no internet. |
+| Image library | NuGet `OpenCvSharp4.runtime.win` 4.14 | ~70 MB | Image conversion and the gear template match. |
+Both models are Apache-2.0, taken from `Sdcb.PaddleOCR.Models.LocalV5` (only det + English rec, 13 MB instead of 116 MB). Angle classification and rotated text are off. The whole add-on folder is about 360 MB, almost all of it the runtime DLLs. `OcrReader.cs` loads the models; `GameCapture.cs` takes the screenshot (window capture, `LooksBlack` check).
+
+## Measured screen map (2560×1440, 2026 menus; fractions of the game window)
+- Lobby avatar (opens the side menu) `0.943, 0.063`. Side menu proof texts: "Just you", "Not in a game yet", "Invite only", "YOU". Icon row at y≈0.066: chat 0.749, **gear 0.8115**, ☰ 0.874, X 0.9417 (☰ leads to Exit: never click blind). The Discover page shows "ESC GO TO LOBBY" and ignores the avatar.
+- Settings tabs: icons at y 0.045, x = 0.25 + 0.05·index (`InGameFix.Tabs` order); the tab title is read at y≈0.095. ACCOUNT AND PRIVACY (last) is never opened.
+- Rows: unfocused labels x≈0.33–0.35, values 0.515; after clicking a row the layout shifts: labels x≈0.17–0.2, values ≈0.412.
+- Arrows: value x −0.0967 / +0.0963; options wrap around. OCR reads the arrows as "<" and "1" (ignored by `IsArrow`).
+- Slider bar: value x −0.1073 … +0.1088 (~553 px). Targeting Sensitivity is linear, ~0.18 % per pixel; mouse X/Y sensitivity is not linear. Arrow keys and the wheel do not move sliders (the wheel scrolls the list).
+- Key boxes: slot 1 x 0.369, slot 2 x 0.4313; first click focuses the row, the next opens "Press Any Key"; the X button clears both slots.
+- APPLY bottom bar (y ≥ 0.88; OCR often reads "A APPLY"); leaving with changes shows "SETTINGS CHANGED" → SAVE / DON'T SAVE.
+- Scales (screen = file × scale): MouseSensitivityX/Y × 400, TargetingSlow / ScopedSlow × 100 (`InGameFix` seeds; others learned).
+
+## Lessons from the live runs (2026-12-04)
+- The launcher's "current account" can differ from the account the game is signed in to: always take the game's account from its log (`FortniteLog.Parse().AccountId`). The fixer refuses otherwise.
+- A save that was requested before APPLY can finish after it and still hold the old values: only a "settings save was requested" at/after APPLY followed by "finished saving" counts (`SaveFinishedAfter`), then wait for the file's write time.
+- A blind click where the gear "should" be once hit the menu that quits the game: always confirm the side menu by its text and find the gear by picture.
+- One game session ignored all injected input; later sessions accepted it. The app stops ("did not react") and never tries to get around it.
+- Locking Windows blacks out capture: `GameCapture.IsScreenLocked` stops at once.
+
 ## Where the settings come from
 - **Per account:** `%LOCALAPPDATA%\FortniteGame\Saved\Cloud\<Epic account id>\ClientSettings.Sav`. Fortnite keeps this local copy in step with the account's copy on Epic's servers: at sign-in it compares the two and downloads the newer one (its log says "Local file hash matches cloud header" or "Local file cache updated"). It holds keyboard and controller bindings, sensitivity, HUD, audio, game options and the settings of other modes.
 - **Not encrypted:** `ECFD` + 3 × uint32 (version, flag, uncompressed size) + a zlib stream of Unreal 5.4 tagged properties (name, type tree, size, flags, value; ends with `None`). The game only stores settings that were changed: a setting missing from a file is at its game default.
@@ -44,7 +79,7 @@ Compares the Fortnite settings of every saved account, lists only what differs, 
 - Fixing is measured on a 16:9 game window (2560×1440, English menus). Other aspect ratios or languages may not be recognised; the navigator then stops without clicking.
 - Keyboard bindings: only the "all modes" bindings, keyboard keys in slot 1 / 2. A key already used by another action makes the game ask a question; the fixer never answers it and drops the change.
 - Sliders are set by clicking the bar, one screen pixel at a time. One pixel can move a value by more than the shown decimal (Targeting / Scope Sensitivity: about 0.18 % a pixel at 2560 wide), so the fixer settles on the closest value the bar can show, for example 55.1 % for 55.0 % (0.001 in the file). Arrow keys and the mouse wheel do not move the slider.
-- Uses local OCR (PaddleOCR PP-OCRv5 on the CPU, about 360 MB of models). **Not in the installer**: Debug builds copy the add-on to `AddOns\GameSync`.
+- Uses local OCR (PaddleOCR PP-OCRv5 on the CPU: 13 MB of models plus about 350 MB of runtime DLLs). **Not in the installer**: Debug builds copy the add-on to `AddOns\GameSync`.
 
 ## Files
 | Path | Purpose |
