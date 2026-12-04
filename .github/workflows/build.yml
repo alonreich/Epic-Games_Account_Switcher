@@ -53,6 +53,8 @@ jobs:
           name: installer-unsigned
           path: compiled/installer/Epic-Games_Account_Switcher.exe
           if-no-files-found: error
+          # Short retention keeps the free artifact storage quota from filling up (uploads failed with "quota has been hit").
+          retention-days: 7
 
       - name: Sign with SignPath
         if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
@@ -72,3 +74,4 @@ jobs:
         with:
           name: installer-signed
           path: compiled/signed
+          retention-days: 7

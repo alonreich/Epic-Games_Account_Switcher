@@ -109,6 +109,7 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
 - `Epic-Games_Account_Switcher-Tests/LocalizationTests.cs` (text lookup, placeholders, case variants, account labels) and `LauncherWindowPlacementTests.cs` (window value rewriting).
 - UI/UX audit of 2026-11-12 (18 findings) resolved; live checks used a dev instance with fake accounts and a stand-in launcher window.
 - Regression safety net: `UiContractTests` (XAML handlers/commands exist, Settings layout, removed buttons stay removed, CustomMessageBox rule), `StringCoverageTests`, `SwitchingRulesTests` (launcher log, identity rules, frame lifecycle, "In use now", startup command) and `AppSmokeTests` (starts the built app in dev mode with temp data, checks it through UI Automation, exits it via the shutdown event). `developer_tools\Run-Checks.ps1`, `.githooks\pre-commit` (fast) / `pre-push` (full), `developer_tools\Install-GitHooks.ps1`; CI runs the Strings.resx check. The test project references the client (build order only) and uses WPF for UI Automation.
+- CI: `retention-days: 7` on both artifact uploads in `.github/workflows/build.yml` (uploads had failed with "Artifact storage quota has been hit").
 
 ## [3.1.0] - 2026-10-24
 ### Changed
