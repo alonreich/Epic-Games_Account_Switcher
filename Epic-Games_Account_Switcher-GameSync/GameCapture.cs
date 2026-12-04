@@ -59,6 +59,22 @@ namespace Epic_Games_Account_Switcher_GameSync
             finally { foreach (var p in processes) p.Dispose(); }
         }
 
+        /// <summary>
+        /// True while Windows is locked (lock screen, sign-in screen, UAC prompt): nothing can be seen or clicked then.
+        /// The input desktop cannot be opened from the user's desktop, or the lock screen app is in front.
+        /// </summary>
+        public static bool IsScreenLocked()
+        {
+            var desk = OpenInputDesktop(0, false, DESKTOP_READOBJECTS);
+            if (desk == IntPtr.Zero) return true;
+            CloseDesktop(desk);
+            var fg = GetForegroundWindow();
+            if (fg == IntPtr.Zero) return false;
+            GetWindowThreadProcessId(fg, out var pid);
+            try { using (var p = Process.GetProcessById((int)pid)) return string.Equals(p.ProcessName, "LockApp", StringComparison.OrdinalIgnoreCase); }
+            catch { return false; }
+        }
+
         /// <summary>Copies the game's client area from the screen (BGRA, top-down). Null when it can't be copied.</summary>
         public static GameFrame Capture(GameWindow game)
         {
@@ -98,6 +114,9 @@ namespace Epic_Games_Account_Switcher_GameSync
             public int biSize, biWidth, biHeight; public short biPlanes, biBitCount; public int biCompression, biSizeImage, biXPelsPerMeter, biYPelsPerMeter, biClrUsed, biClrImportant;
             [MarshalAs(UnmanagedType.ByValArray, SizeConst = 4)] public int[] bmiColors;
         }
+        private const uint DESKTOP_READOBJECTS = 0x0001;
+        [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr OpenInputDesktop(uint flags, bool inherit, uint access);
+        [DllImport("user32.dll")] private static extern bool CloseDesktop(IntPtr desktop);
         [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
         [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
         [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hWnd, out RECT rect);

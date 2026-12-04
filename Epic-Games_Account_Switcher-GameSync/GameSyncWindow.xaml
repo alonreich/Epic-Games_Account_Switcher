@@ -17,7 +17,7 @@
         <!-- Header -->
         <StackPanel Grid.Row="0">
             <TextBlock Text="{local:T 'COMPARE FORTNITE SETTINGS'}" FontSize="20" FontWeight="Bold"/>
-            <TextBlock Text="{local:T 'Video tab only. Watch only: the app reads your screen and never clicks in the game.'}" Foreground="{DynamicResource SubTextForeground}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+            <TextBlock Text="{local:T 'Reads each account\'s settings from the files Fortnite keeps for it (controls, sensitivity, HUD, audio, game options) and lists what differs. Video settings are shared by every account on this PC, so they are not compared.'}" Foreground="{DynamicResource SubTextForeground}" TextWrapping="Wrap" Margin="0,4,0,0"/>
         </StackPanel>
 
         <!-- Status -->
@@ -33,15 +33,21 @@
                         <Style TargetType="Ellipse">
                             <Setter Property="Fill" Value="{DynamicResource SubTextForeground}"/>
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsWatching}" Value="True"><Setter Property="Fill" Value="{DynamicResource SuccessBackground}"/></DataTrigger>
+                                <DataTrigger Binding="{Binding IsRunning}" Value="True"><Setter Property="Fill" Value="{DynamicResource SuccessBackground}"/></DataTrigger>
                                 <DataTrigger Binding="{Binding StatusIsProblem}" Value="True"><Setter Property="Fill" Value="{DynamicResource WarningForeground}"/></DataTrigger>
                             </Style.Triggers>
                         </Style>
                     </Ellipse.Style>
                 </Ellipse>
                 <TextBlock Grid.Column="1" Text="{Binding StatusText}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
-                <Button Grid.Column="2" Content="{Binding WatchButtonText}" Command="{Binding ToggleWatchCommand}" Style="{StaticResource AccentButton}" MinWidth="96" Margin="12,0,0,0"
-                        AutomationProperties.Name="{local:T 'Watch or pause'}"/>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="12,0,0,0">
+                    <Button Content="{local:T 'REFRESH FROM FORTNITE'}" Command="{Binding RefreshCommand}" Style="{StaticResource AccentButton}" Padding="14,6"
+                            Visibility="{Binding IsIdle, Converter={StaticResource BoolToVisibility}}"
+                            ToolTip="{local:T 'For each ticked account: switch to it, start Fortnite until it loads that account\'s settings, close it. Then switches back. Takes a minute or two per account.'}"
+                            AutomationProperties.Name="{local:T 'Refresh from Fortnite'}"/>
+                    <Button Content="{local:T 'STOP'}" Command="{Binding StopRefreshCommand}" Style="{StaticResource FlatButton}" Padding="14,6"
+                            Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{local:T 'Stop the refresh'}"/>
+                </StackPanel>
             </Grid>
         </Border>
 
@@ -58,9 +64,13 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="●" Foreground="{DynamicResource SuccessBackground}" ToolTip="{local:T 'Signed in now'}"
-                                       Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVisibility}}"/>
-                            <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                      VerticalAlignment="Center" ToolTip="{local:T 'Include this account when refreshing'}" AutomationProperties.Name="{Binding CheckName}"/>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text=" ●" Foreground="{DynamicResource SuccessBackground}" ToolTip="{local:T 'Signed in now'}"
+                                           Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVisibility}}"/>
+                            </StackPanel>
                             <TextBlock Grid.Column="2" Text="{Binding Detail}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
@@ -71,9 +81,6 @@
                                     </Style>
                                 </TextBlock.Style>
                             </TextBlock>
-                            <Button Grid.Column="3" Content="{local:T 'READ AGAIN'}" Style="{StaticResource FlatButton}" Padding="10,3"
-                                    Command="{Binding DataContext.ReadAgainCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding AccountId}"
-                                    ToolTip="{local:T 'Forget what was read for this account and read it again.'}" AutomationProperties.Name="{local:T 'Read again'}"/>
                         </Grid>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -94,9 +101,9 @@
             </DockPanel>
 
             <TextBlock Grid.Row="1" TextWrapping="Wrap" Foreground="{DynamicResource SubTextForeground}" Visibility="{Binding ShowNeedTwo, Converter={StaticResource BoolToVisibility}}"
-                       Text="{local:T 'Read at least 2 accounts. For each one: sign in with the switcher, start Fortnite, open Settings > Video and scroll to the bottom slowly.'}"/>
+                       Text="{local:T 'Need the settings of at least 2 accounts. Press REFRESH FROM FORTNITE to load them.'}"/>
             <TextBlock Grid.Row="1" TextWrapping="Wrap" Foreground="{DynamicResource SuccessBackground}" Visibility="{Binding ShowNoDiffs, Converter={StaticResource BoolToVisibility}}"
-                       Text="{local:T 'All read accounts have the same Video settings.'}"/>
+                       Text="{local:T 'All accounts have the same settings.'}"/>
 
             <!-- Report: one row per setting. Columns: Player | Menu | Sub menu | Setting | (i). Values only in the details. -->
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="{Binding HasDiffs, Converter={StaticResource BoolToVisibility}}">
@@ -169,13 +176,48 @@
                 </StackPanel>
             </ScrollViewer>
 
+            <StackPanel Grid.Row="2">
+            <!-- Fix in game: confirm first (it takes over the mouse and keyboard) -->
+            <Border Background="{DynamicResource HeaderbarBackground}" BorderBrush="{DynamicResource WarningForeground}" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,10,0,0"
+                    Visibility="{Binding IsConfirmingFix, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <TextBlock Text="{Binding FixSummary}" TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                        <Button Content="{local:T 'CANCEL'}" Command="{Binding CancelFixCommand}" Style="{StaticResource FlatButton}" Padding="14,6" Margin="0,0,8,0" AutomationProperties.Name="{local:T 'Cancel fixing'}"/>
+                        <Button Content="{local:T 'START FIXING'}" Command="{Binding StartFixCommand}" Style="{StaticResource AccentButton}" Padding="14,6" AutomationProperties.Name="{local:T 'Start fixing'}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- What happened to each change -->
+            <Border Background="{DynamicResource HeaderbarBackground}" BorderBrush="{DynamicResource BtnBorderHover}" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,10,0,0"
+                    Visibility="{Binding ShowFixReport, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="{local:T 'CLOSE'}" Command="{Binding CloseFixReportCommand}" Style="{StaticResource FlatButton}" AutomationProperties.Name="{local:T 'Close the results'}"/>
+                        <TextBlock Text="{local:T 'RESULTS'}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
+                        <ItemsControl ItemsSource="{Binding FixReport}" AutomationProperties.Name="{local:T 'Results'}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Margin="0,2">
+                                        <TextBlock Text="{Binding Mark}" Width="20" Foreground="{DynamicResource SuccessBackground}"/>
+                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </StackPanel>
+            </Border>
+
             <!-- Guide: what to change by hand on the account signed in now -->
-            <Border Grid.Row="2" Background="{DynamicResource HeaderbarBackground}" BorderBrush="{DynamicResource BtnBorderHover}" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,10,0,0"
+            <Border Background="{DynamicResource HeaderbarBackground}" BorderBrush="{DynamicResource BtnBorderHover}" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,10,0,0"
                     Visibility="{Binding IsGuiding, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel>
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Content="{local:T 'STOP'}" Command="{Binding StopGuideCommand}" Style="{StaticResource FlatButton}" AutomationProperties.Name="{local:T 'Stop the guide'}"/>
-                        <CheckBox DockPanel.Dock="Right" IsChecked="{Binding ShowArrow}" Content="{local:T 'Arrow in game'}" Margin="0,0,12,0" AutomationProperties.Name="{local:T 'Show an arrow in the game'}"/>
                         <TextBlock Text="{Binding GuideTitle}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
                     </DockPanel>
                     <ItemsControl ItemsSource="{Binding Todo}" Margin="0,8,0,0" AutomationProperties.Name="{local:T 'To do'}">
@@ -191,12 +233,17 @@
                     <TextBlock Text="{Binding GuideNext}" Foreground="{DynamicResource SubTextForeground}" TextWrapping="Wrap" Margin="0,8,0,0"/>
                 </StackPanel>
             </Border>
+            </StackPanel>
         </Grid>
 
         <!-- Footer -->
         <DockPanel Grid.Row="4" Margin="0,12,0,0">
-            <Button DockPanel.Dock="Right" Content="{local:T 'APPLY SELECTED'}" Command="{Binding ApplySelectedCommand}" Style="{StaticResource AccentButton}" Padding="18,8"
-                    IsEnabled="{Binding HasDiffs}" ToolTip="{local:T 'Shows what to change by hand, account by account. The app never changes the game itself.'}" AutomationProperties.Name="{local:T 'Apply selected'}"/>
+            <Button DockPanel.Dock="Right" Content="{local:T 'FIX IN GAME'}" Command="{Binding FixInGameCommand}" Style="{StaticResource AccentButton}" Padding="18,8"
+                    IsEnabled="{Binding HasDiffs}" Visibility="{Binding IsIdle, Converter={StaticResource BoolToVisibility}}"
+                    ToolTip="{local:T 'For each ticked account: opens Fortnite and changes the selected settings in its menus, then checks them in the settings file. Takes over the mouse and keyboard while it runs.'}"
+                    AutomationProperties.Name="{local:T 'Fix in game'}"/>
+            <Button DockPanel.Dock="Right" Content="{local:T 'GUIDE ME'}" Command="{Binding ApplySelectedCommand}" Style="{StaticResource FlatButton}" Padding="18,8" Margin="0,0,8,0"
+                    IsEnabled="{Binding HasDiffs}" ToolTip="{local:T 'Shows what to change by hand on the account signed in now. Items tick off as Fortnite saves them.'}" AutomationProperties.Name="{local:T 'Guide me'}"/>
             <TextBlock Text="{Binding DiffCountText}" Foreground="{DynamicResource SubTextForeground}" VerticalAlignment="Center"
                        Visibility="{Binding HasDiffs, Converter={StaticResource BoolToVisibility}}"/>
         </DockPanel>

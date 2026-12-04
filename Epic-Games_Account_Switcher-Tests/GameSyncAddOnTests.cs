@@ -31,17 +31,25 @@ namespace Epic_Games_Account_Switcher_Tests
         }
 
         [TestMethod]
-        public void AddOn_NeverSendsInputToTheGame()
+        public void AddOn_InputOnlyThroughGameInputAndNeverDisguised()
         {
-            // Watch mode only (docs/GAME_SYNC.md): none of these may appear.
-            var forbidden = new[] { "SendInput", "keybd_event", "mouse_event", "PostMessage", "SendMessage", "SetCursorPos", "SetForegroundWindow",
-                                    "AttachThreadInput", "WriteProcessMemory", "ReadProcessMemory", "OpenProcess", "SendKeys", "InputSimulator", "CreateRemoteThread" };
+            // Input to the game goes through GameInput.cs only (fixing approved settings, user decision 2026-12-04), and
+            // never touches the game's memory or hides that it is automation (no random timings or positions).
+            var inputApis = new[] { "SendInput", "keybd_event", "mouse_event", "SetCursorPos", "SetForegroundWindow", "PostMessage", "SendMessage", "SendKeys", "InputSimulator", "AttachThreadInput" };
+            var never = new[] { "WriteProcessMemory", "ReadProcessMemory", "OpenProcess", "CreateRemoteThread", "VirtualAllocEx", "SetWindowsHookEx" };
             var folder = Path.Combine(Repo.Root, "Epic-Games_Account_Switcher-GameSync");
             if (!Directory.Exists(folder)) Assert.Inconclusive("Add-on folder not present.");
-            var hits = Repo.SourceFiles(folder, ".cs", ".xaml")
-                .SelectMany(f => forbidden.Where(w => Regex.IsMatch(Repo.Read(f), @"\b" + w + @"\b")).Select(w => Path.GetFileName(f) + ": " + w))
+            var files = Repo.SourceFiles(folder, ".cs", ".xaml").ToList();
+            var hits = files
+                .SelectMany(f => inputApis.Where(w => Path.GetFileName(f) != "GameInput.cs" && Regex.IsMatch(Repo.Read(f), @"\b" + w + @"\b")).Select(w => Path.GetFileName(f) + ": " + w)
+                    .Concat(never.Where(w => Regex.IsMatch(Repo.Read(f), @"\b" + w + @"\b")).Select(w => Path.GetFileName(f) + ": " + w)))
                 .ToList();
-            Assert.AreEqual(0, hits.Count, "The add-on must not send input to the game:\n" + string.Join("\n", hits));
+            Assert.AreEqual(0, hits.Count, "Only GameInput.cs may send input, and nothing may touch the game's memory:\n" + string.Join("\n", hits));
+
+            var acting = new[] { "GameInput.cs", "SettingsNavigator.cs", "LiveGameScreen.cs", "FortniteFixer.cs", "Probe.cs" };
+            var random = files.Where(f => acting.Contains(Path.GetFileName(f)) && Regex.IsMatch(Repo.Read(f), @"\bRandom\b|RandomNumberGenerator|Guid\.NewGuid")).Select(Path.GetFileName).ToList();
+            Assert.AreEqual(0, random.Count, "Fixing must be plain and predictable (no randomization): " + string.Join(", ", random));
+            Assert.IsTrue(files.Any(f => Path.GetFileName(f) == "GameInput.cs"), "GameInput.cs is the single input gateway.");
         }
 
         [TestMethod]
@@ -79,7 +87,7 @@ namespace Epic_Games_Account_Switcher_Tests
         [TestMethod]
         [TestCategory("Smoke")]
         [Timeout(120000)]
-        public void Window_StartsTheOcrAndWaitsForTheGame()
+        public void Window_OpensAndReadsTheSettingsFiles()
         {
             if (!Environment.UserInteractive || Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true") Assert.Inconclusive("No interactive desktop.");
             var exe = AddOnExe();
@@ -96,12 +104,12 @@ namespace Epic_Games_Account_Switcher_Tests
                 { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) });
                 var window = Wait(() => { app.Refresh(); if (app.HasExited) Assert.Fail("Add-on exited, code " + app.ExitCode); return app.MainWindowHandle == IntPtr.Zero ? null : AutomationElement.FromHandle(app.MainWindowHandle); }, 30, "add-on window");
 
-                Assert.IsNotNull(Wait(() => Find(window, "Read at least 2 accounts", true), 10, "empty-state hint"));
-                var watch = Wait(() => Find(window, "Watch or pause"), 10, "WATCH button");
-                ((InvokePattern)watch.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
-                // OCR engine loads (native libraries), then the loop reports that the game is not running.
-                Assert.IsNotNull(Wait(() => Find(window, "Waiting for Fortnite", true), 60, "'Waiting for Fortnite…' (OCR started)"));
-                Assert.IsNull(Find(window, "could not start", true), "The text reader failed to start.");
+                // No saved accounts in this temp data folder: the files are read (nothing found) and the hint shows.
+                Assert.IsNotNull(Wait(() => Find(window, "Need the settings of at least 2 accounts", true), 15, "empty-state hint"));
+                Assert.IsNotNull(Wait(() => Find(window, "Showing the settings Fortnite last saved", true), 15, "status after reading the files"));
+                Assert.IsNotNull(Find(window, "Refresh from Fortnite"), "REFRESH FROM FORTNITE button");
+                Assert.IsNotNull(Find(window, "Fix in game"), "FIX IN GAME button");
+                Assert.IsNotNull(Find(window, "Guide me"), "GUIDE ME button");
 
                 ((WindowPattern)window.GetCurrentPattern(WindowPattern.Pattern)).Close();
                 Assert.IsTrue(app.WaitForExit(15000), "Add-on did not close.");

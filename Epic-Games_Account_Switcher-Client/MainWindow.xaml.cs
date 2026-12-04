@@ -57,6 +57,7 @@ namespace Epic_Games_Account_Switcher_Client
             || DateTime.UtcNow - _busyEndedAt < TimeSpan.FromSeconds(12)
             || AccountService.SessionOperationLock.CurrentCount == 0
             || EmbeddedLoginWindow.IsAnyOpen
+            || ExternalAutomation.IsRunning(App.IsDevMode)
             || DateTime.UtcNow < _launcherStartExpectedUntil;
 
         /// <summary>Set while the app itself is starting Epic Games Launcher (a slow start must not look like "closed").</summary>
@@ -534,7 +535,7 @@ namespace Epic_Games_Account_Switcher_Client
             _unsavedLoginTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
             _unsavedLoginTimer.Tick += async (s, args) =>
             {
-                if (_isDragInProgress || _isUnsavedLoginScanRunning || ViewModel == null || ViewModel.IsBusy || AccountService.SessionOperationLock.CurrentCount == 0) return;
+                if (_isDragInProgress || _isUnsavedLoginScanRunning || ViewModel == null || ViewModel.IsBusy || AccountService.SessionOperationLock.CurrentCount == 0 || ExternalAutomation.IsRunning(App.IsDevMode)) return;
                 _isUnsavedLoginScanRunning = true;
                 try { await ViewModel.PromptForUnsavedLoginIfNeeded(); }
                 catch (Exception ex) { Globals.WriteToLog("Unsaved login monitor scan failed", ex); }

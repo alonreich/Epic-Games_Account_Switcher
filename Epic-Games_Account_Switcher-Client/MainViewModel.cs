@@ -724,6 +724,11 @@ namespace Epic_Games_Account_Switcher_Client
         private async Task SwitchToAccountCore(Account account)
         {
             if (account == null || IsBusy) return;
+            if (ExternalAutomation.IsRunning(App.IsDevMode))
+            {
+                ShowToast(L.T("Fortnite settings are being read account by account. Switch again when that finishes."));
+                return;
+            }
             var cancellationToken = BeginBusyOperation(L.T("Switching to {0}…", account.Name));
             var switched = false;
             try
