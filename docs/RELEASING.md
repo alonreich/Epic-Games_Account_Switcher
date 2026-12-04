@@ -28,7 +28,7 @@ Runtime facts (.NET 10 self-contained, net48 bootstrapper, no NativeAOT): see `.
 5. `Release-Notes.ps1 -Promote`:
    - `changes.md`: `[Unreleased]` -> `[x.y.z] - date`, fresh empty `[Unreleased]`.
    - `CHANGELOG.md`: prepends the consumer notes. Never removes older versions (aborts if the count would not grow by exactly one).
-6. Publishes to GitHub draft-first and verifies SHA-256 before the release goes live: `Epic-Games_Account_Switcher.exe`, `.exe.sha256` and the public `.cer`. Old local builds are pruned (retention).
+6. Publishes to GitHub draft-first and verifies SHA-256 before the release goes live: `Epic-Games_Account_Switcher.exe`, `.exe.sha256` and the public `.cer` (copied from the private vault into `compiled\` by `developer_tools\Copy-PublicCertificate.ps1`; see `docs\SENSITIVE_DATA.md`). Old local builds are pruned (retention).
 
 Asset names are a contract with the in-app updater (`UpdateService.InstallerAssetName` / `ChecksumAssetName`). Do not rename them.
 

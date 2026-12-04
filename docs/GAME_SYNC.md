@@ -3,6 +3,7 @@
 Compares the Fortnite settings of every saved account, lists only what differs, and after the user approves the list changes those settings in the game itself, account by account. Fully automatic apart from that approval. Separate add-on app: `Epic-Games_Account_Switcher-GameSync\`.
 
 ## Start here (for agents)
+- **Call flow and dependencies, step by step:** `docs\GAME_SYNC_FLOW.md`. Private data (none of it in this repo): `docs\SENSITIVE_DATA.md`.
 - **No AI decides anything.** There is no language model and no learning network that makes choices. The only neural networks are two small OCR models that turn screenshots into text (below). Every decision (what differs, what the target is, which row to click, whether a change worked) is plain C# rules, unit-tested.
 - **Ground truth is the settings file, never the screen.** The screen is only used to find where to click; success is always checked by decoding `ClientSettings.Sav` after the game saves.
 - **Entry points:** window → `GameSyncViewModel` (commands Refresh, FixInGame / StartFix / CancelFix, GuideMe); engine → `FortniteFixer.RunAsync` → `FortniteRefresher.OpenGameAsync` → `FixInGame` → `DoBatch` → `SettingsNavigator` → `LiveGameScreen` (OCR + `GameInput`).

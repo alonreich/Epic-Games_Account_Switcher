@@ -28,16 +28,19 @@ Distribution: one signed single-file installer EXE published on GitHub Releases;
 | `.\docs\changes.md` | INTERNAL technical change log. Every change adds an [Unreleased] entry + plain-English "Public:" line. |
 | `.\docs\CHANGELOG.md` | PUBLIC "What's new" history (generated at release, never truncated). |
 | `.\docs\RELEASING.md` | Versioning, build, signing, release and update pipeline in detail. |
-| `.\Directory.Build.props` | SINGLE version source (VersionPrefix) + signing thumbprint pin for all projects. |
+| `.\docs\SENSITIVE_DATA.md` | **Private vault** (`..\Projects_Sensitive_Data\Epic-Games_Account_Switcher` or `EGAS_SENSITIVE_DIR`): certificates, private-key backup, repository owner. Who reads it, what happens without it. Read before touching signing, release or accounts. |
+| `.\docs\GAME_SYNC.md`, `.\docs\GAME_SYNC_FLOW.md` | Game settings add-on: rules, models, screen map, limits (GAME_SYNC); end-to-end call flow, data files and dependency map for agents (GAME_SYNC_FLOW). |
+| `.\Directory.Build.props` | SINGLE version source (VersionPrefix) + signing thumbprint pin + repository owner from the private vault (`AssemblyMetadata("RepositoryOwner")`, see docs\SENSITIVE_DATA.md) for all projects. |
 | `.\dev.cmd`, `.\dev_build.cmd`, `.\build.cmd` | Run, local build, release. What each does: docs\RELEASING.md section 2 (the only place the commands are documented). |
 | `.\build\` | `Bootstrap.ps1` + the shared `RepoBuild` tool (identical in every repo, do not edit here); `app.json` = this repo's build/test/sign/release config. |
 | `.\developer_tools\Release-Notes.ps1` | Validates/promotes docs\changes.md -> docs\CHANGELOG.md + GitHub release body. Enforces jargon-free Public lines and history growth. |
+| `.\developer_tools\Copy-PublicCertificate.ps1` | Build step (build\app.json): copies the public .cer from the private vault into compiled\ for the release assets (error in release mode when missing). |
 | `.\developer_tools\Extract-Strings.ps1` | Regenerates `Globals\Strings.resx` from all `L.T("...")` / `{local:T '...'}` texts. `-Check` only verifies it is current. Run after adding or changing UI text. |
 | `.\developer_tools\Run-Checks.ps1` | The safety net: Strings.resx check + build + all tests. `-Fast` skips the app smoke test. Run by the git hooks. |
 | `.\developer_tools\Install-GitHooks.ps1` | Run once per clone: `git config core.hooksPath .githooks`. |
 | `.\.githooks\pre-commit`, `pre-push` | pre-commit: `Run-Checks.ps1 -Fast` (only when code/markup/project/resource files are staged). pre-push: full `Run-Checks.ps1`. |
 | `.\developer_tools\*.py` | Maintenance helpers (code extraction / comment removal). |
-| `.\ssl-certificate\` | Free self-signed code signing: Create-CodeSigningCert.ps1 (one-time), Sign-File.ps1 (used by Build.cmd), public .cer + thumbprint.txt (COMMITTED on purpose: every build embeds the update pin). Optional `trusted-thumbprints.txt` = extra trusted signers (one per line, e.g. SignPath). `private\` is git-ignored. |
+| `.\ssl-certificate\` | Free self-signed code signing: Create-CodeSigningCert.ps1 (one-time), Sign-File.ps1 (used by Build.cmd), thumbprint.txt (COMMITTED on purpose, a hash: every build embeds the update pin). Optional `trusted-thumbprints.txt` = extra trusted signers (one per line, e.g. SignPath). The .cer and the private-key backup live in the private vault, never here (docs\SENSITIVE_DATA.md). |
 | `.\.github\workflows\build.yml` | CI (GitHub Actions, free): Strings.resx check + tests (the desktop smoke test skips itself) + unsigned installer artifact on push/PR to main; SignPath signing step runs once its secret/variables exist. Releases still come from build.cmd on the release PC. |
 | `.\LICENSE` | MIT (needed for free open-source signing). Epic's outfit artwork in `Skin_Icons\` is excluded. |
 | `Epic-Games_Account_Switcher-Client\` | **WPF UI Layer** (assembly `Epic-Games_Account_Switcher.exe`). |
@@ -119,7 +122,7 @@ Distribution: one signed single-file installer EXE published on GitHub Releases;
    rules at the top of that file). Never edit released sections or docs\CHANGELOG.md by hand.
 4. Keep this file current: new/removed/renamed files go into section 3, new rules into section 4.
 5. Never change the version by hand (build.cmd bumps the patch on release; see docs\RELEASING.md section 1). Never rename release assets (updater contract, see docs\RELEASING.md).
-6. Never commit secrets: ssl-certificate\private\, *.pfx, passwords. Never commit Payload\ or compiled\. Do commit the public .cer and thumbprint.txt.
+6. Never put secrets or personal data in this folder, not even git-ignored: keys, certificates (.pfx/.cer), passwords, real account ids, player names, e-mails, the GitHub owner. They live in the private vault (docs\SENSITIVE_DATA.md). Never commit Payload\ or compiled\. Do commit thumbprint.txt (a public hash). Check with the sanitizer (docs\SENSITIVE_DATA.md "Checking").
 7. All user-facing messages go through CustomMessageBox; never block the UI thread with network or disk work.
 8. Borderless dialogs call DialogWindowHelper.FitToScreen + DragMove (CustomMessageBox.xaml.cs) so they can be moved, never exceed the screen and follow the zoom.
 9. After adding or changing UI text run `developer_tools\Extract-Strings.ps1` and commit the regenerated `Strings.resx`.

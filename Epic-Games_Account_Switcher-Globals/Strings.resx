@@ -1503,6 +1503,9 @@ Use SHOW LOGS for details.</value>
   <data name="This backup is password-protected. Enter the password that was chosen when it was created." xml:space="preserve">
     <value>This backup is password-protected. Enter the password that was chosen when it was created.</value>
   </data>
+  <data name="This build does not know where updates are published, so it cannot check for updates." xml:space="preserve">
+    <value>This build does not know where updates are published, so it cannot check for updates.</value>
+  </data>
   <data name="This file could not be opened as a picture. Try a JPG or PNG photo." xml:space="preserve">
     <value>This file could not be opened as a picture. Try a JPG or PNG photo.</value>
   </data>

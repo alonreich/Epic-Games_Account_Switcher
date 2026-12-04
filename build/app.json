@@ -26,10 +26,11 @@
     { "move": { "from": "obj/_packer/SingleFilePacker.exe", "to": "compiled/Epic-Games_Account_Switcher.exe" } },
     { "delete": ["obj/_packer", "SingleFilePacker/payload.zip", "SingleFilePacker/payload.sha256"] },
     { "sign": ["compiled/Epic-Games_Account_Switcher.exe"] },
-    { "sha256": ["compiled/Epic-Games_Account_Switcher.exe"] }
+    { "sha256": ["compiled/Epic-Games_Account_Switcher.exe"] },
+    { "title": "Public certificate from the private vault", "run": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "developer_tools/Copy-PublicCertificate.ps1", "-Mode", "{mode}"] }
   ],
   "outputs": ["compiled/Epic-Games_Account_Switcher.exe", "compiled/Epic-Games_Account_Switcher.exe.sha256"],
-  "assets": ["compiled/Epic-Games_Account_Switcher.exe", "compiled/Epic-Games_Account_Switcher.exe.sha256", "ssl-certificate/EpicGamesAccountSwitcher-CodeSigning.cer"],
+  "assets": ["compiled/Epic-Games_Account_Switcher.exe", "compiled/Epic-Games_Account_Switcher.exe.sha256", "compiled/EpicGamesAccountSwitcher-CodeSigning.cer"],
   "sign": { "thumbprintFiles": ["ssl-certificate/thumbprint.txt"] },
   "release": { "publish": "local", "keep": 5, "files": ["docs/changes.md", "docs/CHANGELOG.md"] },
   "devRun": {

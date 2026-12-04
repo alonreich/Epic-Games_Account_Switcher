@@ -1002,7 +1002,7 @@ namespace Epic_Games_Account_Switcher_Client
                 key.SetValue("DisplayVersion", Globals.Version);
                 key.SetValue("InstallLocation", targetDir);
                 key.SetValue("Publisher", "Epic Games Account Switcher Team");
-                key.SetValue("URLInfoAbout", "https://github.com/" + UpdateService.RepositoryOwner + "/" + UpdateService.RepositoryName);
+                if (UpdateService.RepositoryUrl != null) key.SetValue("URLInfoAbout", UpdateService.RepositoryUrl);
                 key.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd"));
                 key.SetValue("EstimatedSize", (int)Math.Max(1, payloadBytes / 1024), RegistryValueKind.DWord);
                 key.SetValue("NoModify", 1, RegistryValueKind.DWord);

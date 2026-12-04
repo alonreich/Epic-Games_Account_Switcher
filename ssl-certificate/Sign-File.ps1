@@ -5,7 +5,7 @@
 .DESCRIPTION
   Certificate lookup order:
     1. Cert:\CurrentUser\My, matched by ssl-certificate\thumbprint.txt (no password needed).
-    2. ssl-certificate\private\codesign.pfx, password from $env:EGAS_SIGN_PFX_PASSWORD or an interactive prompt.
+    2. <vault>\ssl-certificate\private\codesign.pfx (outside the repo, docs\SENSITIVE_DATA.md), password from $env:EGAS_SIGN_PFX_PASSWORD or an interactive prompt.
   A timestamp is added when a timestamp server is reachable, so signatures stay valid after the certificate expires.
 
   Exit codes: 0 = signed, 2 = no certificate configured (skipped), 1 = error.
@@ -19,6 +19,10 @@ $ErrorActionPreference = 'Stop'
 # powershell.exe -File passes "a","b" as one string 'a,b'; normalize to a real list.
 $Path = @($Path | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim().Trim('"') } | Where-Object { $_ })
 $dir = $PSScriptRoot
+# Private files live OUTSIDE the repository, in the private vault (docs\SENSITIVE_DATA.md):
+# ..\Projects_Sensitive_Data\Epic-Games_Account_Switcher next to the repo, or $env:EGAS_SENSITIVE_DIR.
+$vault = if ($env:EGAS_SENSITIVE_DIR) { $env:EGAS_SENSITIVE_DIR } else { Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'Projects_Sensitive_Data\Epic-Games_Account_Switcher' }
+$certDir = Join-Path $vault 'ssl-certificate'
 $thumbFile = Join-Path $dir 'thumbprint.txt'
 
 if (-not (Test-Path $thumbFile)) {
@@ -30,12 +34,12 @@ $thumb = ((Get-Content -Raw $thumbFile) -replace '[^0-9A-Fa-f]', '').ToUpperInva
 
 $cert = Get-ChildItem 'Cert:\CurrentUser\My' | Where-Object { $_.Thumbprint -eq $thumb -and $_.HasPrivateKey } | Select-Object -First 1
 if (-not $cert) {
-    $pfx = Join-Path $dir 'private\codesign.pfx'
+    $pfx = Join-Path $certDir 'private\codesign.pfx'
     if (-not (Test-Path $pfx)) {
-        Write-Host "[SIGN] ERROR: certificate $thumb is not in Cert:\CurrentUser\My and private\codesign.pfx is missing." -ForegroundColor Red
+        Write-Host "[SIGN] ERROR: certificate $thumb is not in Cert:\CurrentUser\My and $pfx is missing." -ForegroundColor Red
         exit 1
     }
-    if ([string]::IsNullOrEmpty($env:EGAS_SIGN_PFX_PASSWORD)) { $secure = Read-Host 'Password for ssl-certificate\private\codesign.pfx' -AsSecureString }
+    if ([string]::IsNullOrEmpty($env:EGAS_SIGN_PFX_PASSWORD)) { $secure = Read-Host "Password for $pfx" -AsSecureString }
     else { $secure = ConvertTo-SecureString $env:EGAS_SIGN_PFX_PASSWORD -AsPlainText -Force }
     $flags = [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::Exportable -bor [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::PersistKeySet
     $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($pfx, $secure, $flags)

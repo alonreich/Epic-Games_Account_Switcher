@@ -4,12 +4,13 @@
 
 .DESCRIPTION
   - Creates an RSA-3072 / SHA-256 code-signing certificate in Cert:\CurrentUser\My (private key stays in your Windows profile).
-  - Exports a password-protected BACKUP of the private key to ssl-certificate\private\codesign.pfx  (git-ignored, never commit).
-  - Exports the PUBLIC certificate to ssl-certificate\EpicGamesAccountSwitcher-CodeSigning.cer      (safe to commit and publish).
-  - Writes the PUBLIC thumbprint to ssl-certificate\thumbprint.txt                                    (safe to commit).
+  - Exports a password-protected BACKUP of the private key to <vault>\ssl-certificate\private\codesign.pfx (outside the repo).
+  - Exports the PUBLIC certificate to <vault>\ssl-certificate\EpicGamesAccountSwitcher-CodeSigning.cer     (outside the repo; attached to releases).
+  - Writes the PUBLIC thumbprint to ssl-certificate\thumbprint.txt in the repo                          (committed: a hash, not a secret).
+  <vault> = ..\Projects_Sensitive_Data\Epic-Games_Account_Switcher next to the repo, or $env:EGAS_SENSITIVE_DIR (docs\SENSITIVE_DATA.md).
     Builds embed this thumbprint so the in-app updater only accepts installers signed with THIS certificate.
 
-  IMPORTANT: back up private\codesign.pfx and its password somewhere safe (password manager / offline USB).
+  IMPORTANT: back up <vault>\ssl-certificate\private\codesign.pfx and its password somewhere safe (password manager / offline USB).
   If you lose it, users must reinstall manually once, because older versions will refuse updates signed with a new key.
 
 .PARAMETER Years          Validity in years (default 5).
@@ -24,9 +25,13 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $dir = $PSScriptRoot
-$privateDir = Join-Path $dir 'private'
+# Private files live OUTSIDE the repository, in the private vault (docs\SENSITIVE_DATA.md):
+# ..\Projects_Sensitive_Data\Epic-Games_Account_Switcher next to the repo, or $env:EGAS_SENSITIVE_DIR.
+$vault = if ($env:EGAS_SENSITIVE_DIR) { $env:EGAS_SENSITIVE_DIR } else { Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'Projects_Sensitive_Data\Epic-Games_Account_Switcher' }
+$certDir = Join-Path $vault 'ssl-certificate'
+$privateDir = Join-Path $certDir 'private'
 $thumbFile = Join-Path $dir 'thumbprint.txt'
-$cerFile = Join-Path $dir 'EpicGamesAccountSwitcher-CodeSigning.cer'
+$cerFile = Join-Path $certDir 'EpicGamesAccountSwitcher-CodeSigning.cer'
 $pfxFile = Join-Path $privateDir 'codesign.pfx'
 
 if ((Test-Path $thumbFile) -and -not $Force) {
@@ -41,7 +46,7 @@ $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject $Subject `
     -KeyExportPolicy Exportable -KeyUsage DigitalSignature `
     -CertStoreLocation 'Cert:\CurrentUser\My' -NotAfter (Get-Date).AddYears($Years)
 
-New-Item -ItemType Directory -Path $privateDir -Force | Out-Null
+New-Item -ItemType Directory -Path $privateDir -Force | Out-Null   # also creates the vault's ssl-certificate folder
 $password = Read-Host 'Choose a strong password to protect the private-key backup (codesign.pfx)' -AsSecureString
 Export-PfxCertificate -Cert $cert -FilePath $pfxFile -Password $password | Out-Null
 Export-Certificate -Cert $cert -FilePath $cerFile -Type CERT | Out-Null
@@ -55,6 +60,6 @@ if ($TrustOnThisPC) {
 
 Write-Host ''
 Write-Host "[CERT] Done. Thumbprint: $($cert.Thumbprint)" -ForegroundColor Green
-Write-Host "[CERT] Public files (commit these): thumbprint.txt, EpicGamesAccountSwitcher-CodeSigning.cer"
+Write-Host "[CERT] Commit ssl-certificate\thumbprint.txt. Public certificate (kept in the vault, attached to releases): $cerFile"
 Write-Host "[CERT] PRIVATE backup (NEVER commit, back it up offline): $pfxFile" -ForegroundColor Yellow
 Write-Host "[CERT] Next: run Build.cmd - binaries are now signed automatically."

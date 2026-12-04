@@ -4,7 +4,7 @@
   <p><strong>A lightning-fast, zero-friction desktop utility for atomic Epic Games account session switching.</strong></p>
 
   <p>
-    <a href="https://github.com/dev-user/Epic-Games_Account_Switcher/releases/latest/download/Epic-Games_Account_Switcher.exe"><img alt="Download Latest" src="https://img.shields.io/github/v/release/dev-user/Epic-Games_Account_Switcher?label=Download&style=for-the-badge&logo=github&color=2ea043"></a>
+    <a href="../../releases/latest/download/Epic-Games_Account_Switcher.exe"><img alt="Download Latest" src="https://img.shields.io/badge/Download-latest-2ea043?style=for-the-badge&logo=github"></a>
   </p>
   
   <p>
@@ -34,7 +34,7 @@ Switch accounts instantly from a stunning, responsive dashboard without ever re-
 
 ## 📥 Download & Install
 
-**[Download the latest version](https://github.com/dev-user/Epic-Games_Account_Switcher/releases/latest/download/Epic-Games_Account_Switcher.exe)** · [All releases & release notes](https://github.com/dev-user/Epic-Games_Account_Switcher/releases) · [What's new](docs/CHANGELOG.md)
+**[Download the latest version](../../releases/latest/download/Epic-Games_Account_Switcher.exe)** · [All releases & release notes](../../releases) · [What's new](docs/CHANGELOG.md)
 
 **Installation Requirements:**
 - Windows 10/11 (x64)
@@ -88,7 +88,7 @@ Release.cmd 3.0.1
 | `Epic-Games_Account_Switcher-Client\` | The WPF presentation and view-model orchestration layer. |
 | `Epic-Games_Account_Switcher-Globals\`| Core algorithmic engine handling atomic path swaps and binary serialization. |
 | `SingleFilePacker\` | Single-file installer bootstrapper (payload integrity check, safe extraction). |
-| `ssl-certificate\` | Free self-signed code-signing scripts and public certificate. |
+| `ssl-certificate\` | Free self-signed code-signing scripts and the certificate pin (`thumbprint.txt`). Certificate files live outside the repository (`docs\SENSITIVE_DATA.md`). |
 | `docs\` | Release process, internal change log and public changelog. |
 
 ## 🛡️ Security Posture

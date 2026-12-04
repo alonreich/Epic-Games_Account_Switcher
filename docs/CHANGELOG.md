@@ -1,7 +1,7 @@
 # What's New in Epic Games Account Switcher
 
 Release notes for every public version, newest first. Older versions are never removed from this page.
-Download the latest version from the [Releases page](https://github.com/dev-user/Epic-Games_Account_Switcher/releases/latest).
+Download the latest version from the [Releases page](../../../releases/latest).
 
 <!-- releases:start -->
 

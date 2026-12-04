@@ -114,12 +114,15 @@ if ($after -lt $MinimumPublicHistory) { Write-Host "[NOTES] NOTE: public history
 
 # ---- GitHub release body ---------------------------------------------------------------------
 if ($NotesOut) {
-    $repoUrl = 'https://github.com/dev-user/Epic-Games_Account_Switcher'
+    # The repository address comes from git itself (never written in the source: personal data, docs\SENSITIVE_DATA.md).
+    $remote = (& git -C $root remote get-url origin 2>$null) | Select-Object -First 1
+    $repoUrl = if ($remote) { ($remote.Trim() -replace '^git@github\.com:', 'https://github.com/') -replace '\.git$', '' } else { $null }
+    $historyLink = if ($repoUrl) { "$repoUrl/blob/main/docs/CHANGELOG.md" } else { 'docs/CHANGELOG.md' }
     $release = ($publicSection -replace '(?m)^## .*\n\n?', '') +
         "`n---`n" +
         "**Already installed?** The app offers this update automatically (Options -> Check for updates).`n`n" +
         "**Verify your download:** compare the SHA-256 in ``Epic-Games_Account_Switcher.exe.sha256`` with ``Get-FileHash .\Epic-Games_Account_Switcher.exe``.`n`n" +
-        "[Full release history]($repoUrl/blob/main/docs/CHANGELOG.md)`n"
+        "[Full release history]($historyLink)`n"
     $outPath = if ([System.IO.Path]::IsPathRooted($NotesOut)) { $NotesOut } else { Join-Path $root $NotesOut }
     New-Item -ItemType Directory -Force -Path (Split-Path $outPath -Parent) | Out-Null
     [System.IO.File]::WriteAllText($outPath, $release, $utf8)

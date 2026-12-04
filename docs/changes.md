@@ -14,7 +14,9 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
 
 ## [Unreleased]
 ### Security
-- The public signing certificate and `ssl-certificate\thumbprint.txt` are committed again (removed from `.gitignore`), so every build embeds the update pin. Without it `UpdateService.VerifySignature` falls back to SHA-256 only, and that hash comes from the same release.
+- Private vault outside the repository (`docs/SENSITIVE_DATA.md`): `..\Projects_Sensitive_Data\Epic-Games_Account_Switcher` or `EGAS_SENSITIVE_DIR`. The private-key backup (`codesign.pfx`) and the public `.cer` moved there; `Create-CodeSigningCert.ps1` / `Sign-File.ps1` use it; the release copies the `.cer` from it (`developer_tools/Copy-PublicCertificate.ps1`, build step in `build/app.json`). The GitHub owner is no longer in the source: `Directory.Build.props` embeds it from `GITHUB_REPOSITORY_OWNER` (CI) or `<vault>\repository-owner.txt` as `AssemblyMetadata("RepositoryOwner")`; `UpdateService.RepositoryOwner` / `RepositoryUrl` / `HasUpdateSource` (a build without it runs normally, update check off). README / CHANGELOG use relative release links; `Release-Notes.ps1` takes the address from `git remote`. Real account ids and player names in tests replaced. Git history rewritten with the sanitizer (author identity, owner name, test data). New `docs/GAME_SYNC_FLOW.md` (add-on call flow and dependencies for agents).
+  - Public: -
+- `ssl-certificate\thumbprint.txt` is committed again (removed from `.gitignore`; the certificate files themselves live in the private vault), so every build embeds the update pin. Without it `UpdateService.VerifySignature` falls back to SHA-256 only, and that hash comes from the same release.
   - Public: Every build of the app now checks that updates are signed by the project's own certificate.
 - `UpdateService.PinnedSigningThumbprints` accepts several pinned signers (`thumbprint.txt` + optional `ssl-certificate\trusted-thumbprints.txt`, joined in `Directory.Build.props`), so a future signing certificate can be trusted before releases switch to it.
   - Public: -
@@ -75,7 +77,7 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
   - Public: Frame mode now stays put while you switch accounts instead of collapsing and wrapping again.
 
 ### Fixed
-- Repository owner corrected from a placeholder to `dev-user` in `UpdateService.RepositoryOwner` (update check + uninstall entry "About" link), `developer_tools\Release-Notes.ps1` (release-body history link), `README.md` download links and the `docs\CHANGELOG.md` header link.
+- Repository owner corrected from a placeholder to the real GitHub owner in `UpdateService.RepositoryOwner` (update check + uninstall entry "About" link), `developer_tools\Release-Notes.ps1` (release-body history link), `README.md` download links and the `docs\CHANGELOG.md` header link.
   - Public: Update checks and download links now point to the project's real GitHub page.
 - Startup no longer blocks the UI thread waiting for the launcher (`PrepareLauncherForInitialSync` runs in the background after the window shows; `MainWindow.StartLauncherAndDetectAsync`).
   - Public: The app opens right away and picks up the signed-in account as soon as Epic Games Launcher is ready.

@@ -1,4 +1,4 @@
-# NEVER commit private key material. Only the PUBLIC certificate (.cer), thumbprint.txt, scripts and README belong in Git.
+# NEVER keep key or certificate files here, not even ignored: they live in the private vault (docs/SENSITIVE_DATA.md). Only thumbprint.txt, scripts and README belong in Git.
 private/
 *.pfx
 *.p12
@@ -6,3 +6,4 @@ private/
 *.key
 *.pem
 *.snk
+*.cer

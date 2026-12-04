@@ -1,14 +1,16 @@
 # Code signing (free, self-signed)
 
-This folder holds everything needed to digitally sign the app and its installer **without paying for a certificate**.
+This folder holds the scripts and the public pin needed to digitally sign the app and its installer **without paying for a certificate**.
+The certificate files themselves are **not** here: they live in the private vault outside the repository (`docs\SENSITIVE_DATA.md`):
+`..\Projects_Sensitive_Data\Epic-Games_Account_Switcher\ssl-certificate\` next to the repo, or `$env:EGAS_SENSITIVE_DIR\ssl-certificate\`.
 
 | File | Public? | Purpose |
 | :--- | :--- | :--- |
 | `Create-CodeSigningCert.ps1` | yes | One-time setup: creates the certificate on the release PC. |
 | `Sign-File.ps1` | yes | Called by `Build.cmd` to sign `Epic-Games_Account_Switcher.exe`, `-Globals.dll` and the installer. |
 | `thumbprint.txt` | yes (committed) | Certificate fingerprint. Builds embed it so the **in-app updater only accepts installers signed by this exact certificate**. |
-| `EpicGamesAccountSwitcher-CodeSigning.cer` | yes (committed) | Public certificate. Attached to each GitHub release so users can verify the signature or choose to trust it. |
-| `private/codesign.pfx` | **NO, git-ignored** | Password-protected backup of the private key. Back it up offline. |
+| `<vault>\ssl-certificate\EpicGamesAccountSwitcher-CodeSigning.cer` | public, but kept in the vault | Public certificate. `developer_tools\Copy-PublicCertificate.ps1` copies it to `compiled\` during the build and the release attaches it, so users can verify the signature or choose to trust it. |
+| `<vault>\ssl-certificate\private\codesign.pfx` | **NO, never in the repo** | Password-protected backup of the private key. Back it up offline. The signing key itself lives in `Cert:\CurrentUser\My` on the release PC; builds need no file. |
 
 ## One-time setup (release PC)
 
@@ -16,7 +18,7 @@ This folder holds everything needed to digitally sign the app and its installer 
 powershell -ExecutionPolicy Bypass -File .\ssl-certificate\Create-CodeSigningCert.ps1
 ```
 
-Then commit `thumbprint.txt` and the `.cer` file. From now on `Build.cmd` signs automatically. Signing is **mandatory** once `thumbprint.txt` exists, because every build pins it.
+Then commit `thumbprint.txt` only (the script writes the `.cer` and `.pfx` into the vault). From now on `Build.cmd` signs automatically. Signing is **mandatory** once `thumbprint.txt` exists, because every build pins it.
 
 ## What a self-signed signature does and does not do
 
@@ -46,7 +48,7 @@ What only the owner can do (free):
 
 ## Never
 
-- Never commit `private/`, `*.pfx`, `*.key` or passwords. `.gitignore` here and at the repo root block them.
+- Never put `private/`, `*.pfx`, `*.cer`, `*.key` or passwords inside the repository folder, not even git-ignored: they belong in the vault. `.gitignore` here and at the repo root still block them as a safety net.
 - Never replace the certificate casually. Older app versions pin the old thumbprint, so they cannot auto-update to builds signed with a new key. Users would need to reinstall manually once.
 
 ## Non-interactive signing (optional)

@@ -49,11 +49,32 @@ namespace Epic_Games_Account_Switcher_Globals
     /// </summary>
     public static class UpdateService
     {
-        public const string RepositoryOwner = "dev-user";
+        /// <summary>
+        /// GitHub owner of the release repository. Not in the source (personal data): embedded at build time by
+        /// Directory.Build.props from GITHUB_REPOSITORY_OWNER (GitHub Actions) or the private vault file
+        /// repository-owner.txt (docs\SENSITIVE_DATA.md). Empty in a build without it: update checks are then off.
+        /// </summary>
+        public static string RepositoryOwner => BuildMetadata("RepositoryOwner");
         public const string RepositoryName = "Epic-Games_Account_Switcher";
         public const string InstallerAssetName = "Epic-Games_Account_Switcher.exe";
         public const string ChecksumAssetName = "Epic-Games_Account_Switcher.exe.sha256";
-        private const string LatestReleaseApi = "https://api.github.com/repos/" + RepositoryOwner + "/" + RepositoryName + "/releases/latest";
+        private static string LatestReleaseApi => "https://api.github.com/repos/" + RepositoryOwner + "/" + RepositoryName + "/releases/latest";
+
+        /// <summary>True when this build knows where its releases are published.</summary>
+        public static bool HasUpdateSource => !string.IsNullOrWhiteSpace(RepositoryOwner);
+
+        /// <summary>The repository's web page, or null when this build has no update source.</summary>
+        public static string RepositoryUrl => HasUpdateSource ? "https://github.com/" + RepositoryOwner + "/" + RepositoryName : null;
+
+        private static string BuildMetadata(string key)
+        {
+            try
+            {
+                return typeof(UpdateService).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+                    .FirstOrDefault(a => string.Equals(a.Key, key, StringComparison.OrdinalIgnoreCase))?.Value?.Trim() ?? "";
+            }
+            catch { return ""; }
+        }
         private static readonly TimeSpan CheckTimeout = TimeSpan.FromSeconds(10);
         private const long MinimumFreeSpaceBytes = 64L * 1024L * 1024L;
 
@@ -97,6 +118,8 @@ namespace Epic_Games_Account_Switcher_Globals
         {
             if (!NetworkInterface.GetIsNetworkAvailable())
                 return new UpdateCheckResult { Status = UpdateCheckStatus.Offline, Message = L.T("You appear to be offline.") };
+            if (!HasUpdateSource)
+                return new UpdateCheckResult { Status = UpdateCheckStatus.Failed, Message = L.T("This build does not know where updates are published, so it cannot check for updates.") };
             try
             {
                 using (var client = CreateClient(CheckTimeout))

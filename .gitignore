@@ -16,8 +16,8 @@ SingleFilePacker/payload.sha256
 *.user
 *.log
 
-# Code-signing secrets: NEVER commit. The public .cer and thumbprint.txt ARE committed on purpose:
-# every build then embeds the update pin (without it the updater would trust the SHA-256 file alone).
+# Code-signing files and personal data live in the private vault OUTSIDE the repo (docs/SENSITIVE_DATA.md).
+# These patterns are only a safety net. thumbprint.txt IS committed on purpose (a public hash: every build embeds the update pin).
 ssl-certificate/private/
 *.pfx
 *.p12

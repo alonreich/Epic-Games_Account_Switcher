@@ -35,4 +35,26 @@
       <_Parameter2>$(SigningThumbprint)</_Parameter2>
     </AssemblyAttribute>
   </ItemGroup>
+
+  <!--
+    PRIVATE VAULT (docs\SENSITIVE_DATA.md). Personal data, keys and certificates never live in this folder.
+    They live in ..\Projects_Sensitive_Data\Epic-Games_Account_Switcher (next to the repository), or wherever
+    the EGAS_SENSITIVE_DIR environment variable points.
+    The GitHub owner of the release repository (used by the in-app updater) is embedded at build time from:
+      1. GITHUB_REPOSITORY_OWNER (set automatically by GitHub Actions), else
+      2. <vault>\repository-owner.txt.
+    Without either the app builds and runs normally; only the update check is off ("does not know where updates are published").
+  -->
+  <PropertyGroup>
+    <EgasSensitiveDir Condition="'$(EgasSensitiveDir)' == '' And '$(EGAS_SENSITIVE_DIR)' != ''">$(EGAS_SENSITIVE_DIR)</EgasSensitiveDir>
+    <EgasSensitiveDir Condition="'$(EgasSensitiveDir)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\Projects_Sensitive_Data\Epic-Games_Account_Switcher'))</EgasSensitiveDir>
+    <EgasRepositoryOwner Condition="'$(EgasRepositoryOwner)' == '' And '$(GITHUB_REPOSITORY_OWNER)' != ''">$(GITHUB_REPOSITORY_OWNER)</EgasRepositoryOwner>
+    <EgasRepositoryOwner Condition="'$(EgasRepositoryOwner)' == '' And Exists('$(EgasSensitiveDir)\repository-owner.txt')">$([System.IO.File]::ReadAllText('$(EgasSensitiveDir)\repository-owner.txt').Trim())</EgasRepositoryOwner>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(EgasRepositoryOwner)' != ''">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>RepositoryOwner</_Parameter1>
+      <_Parameter2>$(EgasRepositoryOwner)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
 </Project>

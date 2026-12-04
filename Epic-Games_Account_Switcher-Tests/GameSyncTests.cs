@@ -116,7 +116,7 @@ namespace Epic_Games_Account_Switcher_Tests
         public void Compare_TieHasNoMajority_TwoAccountStarterTest()
         {
             // Starter test is two accounts: any difference is a tie.
-            var diffs = SettingsCompare.Compare(new[] { Read("bot38", ("WINDOW MODE", "Fullscreen")), Read("bot37", ("WINDOW MODE", "Windowed Fullscreen")) });
+            var diffs = SettingsCompare.Compare(new[] { Read("playerA", ("WINDOW MODE", "Fullscreen")), Read("playerB", ("WINDOW MODE", "Windowed Fullscreen")) });
             Assert.AreEqual(1, diffs.Count);
             Assert.IsFalse(diffs[0].HasMajority);
             Assert.AreEqual(2, diffs[0].Outliers.Count);
@@ -184,13 +184,13 @@ namespace Epic_Games_Account_Switcher_Tests
             {
                 var store = new ReadingStore(dir);
                 Assert.AreEqual(0, store.Load().Count);
-                store.Record("A1", "Player-A", VideoTabParser.Parse(VideoScreen()), DateTime.UtcNow);
-                store.Record("a1", "Player-A", new[] { new SettingRow { Section = "GRAPHICS QUALITY", Label = "SHADOWS", Value = "Off" } }, DateTime.UtcNow);
-                store.Record("B2", "Player-B", VideoTabParser.Parse(VideoScreen("Fullscreen")), DateTime.UtcNow);
+                store.Record("A1", "player-a", VideoTabParser.Parse(VideoScreen()), DateTime.UtcNow);
+                store.Record("a1", "player-a", new[] { new SettingRow { Section = "GRAPHICS QUALITY", Label = "SHADOWS", Value = "Off" } }, DateTime.UtcNow);
+                store.Record("B2", "player-b", VideoTabParser.Parse(VideoScreen("Fullscreen")), DateTime.UtcNow);
 
                 var loaded = new ReadingStore(dir).Load();
                 Assert.AreEqual(2, loaded.Count, "Account ids match case-insensitively.");
-                Assert.AreEqual(7, loaded.Single(a => a.AccountName == "Player-A").Settings.Count);
+                Assert.AreEqual(7, loaded.Single(a => a.AccountName == "player-a").Settings.Count);
                 var diff = SettingsCompare.Compare(loaded);
                 CollectionAssert.AreEquivalent(new[] { "WINDOW MODE", "SHADOWS" }, diff.Select(d => d.Label).ToArray());
 
