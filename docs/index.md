@@ -1,6 +1,6 @@
 # Documentation Index
 
-Start with **`../project_structure.txt`**. It is the mandatory onboarding file for humans and AI agents: architecture, file map, rules and the change-logging workflow.
+AI agents: first read the private agent notes in the vault (`AGENT_NOTES.md`, see `SENSITIVE_DATA.md`). Then start with **`../project_structure.txt`**. It is the mandatory onboarding file for humans and AI agents: architecture, file map, rules and the change-logging workflow.
 
 | Document | Audience | Purpose |
 | :--- | :--- | :--- |

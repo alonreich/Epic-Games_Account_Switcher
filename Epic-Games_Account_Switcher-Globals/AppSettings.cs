@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Newtonsoft.Json;
 
 namespace Epic_Games_Account_Switcher_Globals
@@ -26,6 +27,8 @@ namespace Epic_Games_Account_Switcher_Globals
             }
         }
 
+        // Replace: Newtonsoft would otherwise ADD the saved entries to this default list, growing the file on every load/save (QA #4).
+        [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
         public List<string> RegistryKeysToSwap { get; set; } = new List<string>
         {
             @"HKCU\Software\Epic Games\Unreal Engine\Identifiers:AccountId",
@@ -57,6 +60,7 @@ namespace Epic_Games_Account_Switcher_Globals
         /// </summary>
         public bool KeepLauncherWindowPlacement { get; set; } = true;
 
+        [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
         public List<string> DismissedUnsavedLoginIds { get; set; } = new List<string>();
 
         public int WindowWidth { get; set; } = 1250;
@@ -75,11 +79,7 @@ namespace Epic_Games_Account_Switcher_Globals
             {
                 try
                 {
-                    if (File.Exists(SettingsPath))
-                    {
-                        var json = File.ReadAllText(SettingsPath);
-                        _instance = JsonConvert.DeserializeObject<AppSettings>(json);
-                    }
+                    if (File.Exists(SettingsPath)) _instance = FromJson(File.ReadAllText(SettingsPath));
                 }
                 catch (Exception ex)
                 {
@@ -87,9 +87,29 @@ namespace Epic_Games_Account_Switcher_Globals
                 }
 
                 if (_instance == null) _instance = new AppSettings();
-                if (_instance.DismissedUnsavedLoginIds == null) _instance.DismissedUnsavedLoginIds = new List<string>();
-                if (_instance.ZoomFactor < 0.35 || _instance.ZoomFactor > 2.50) _instance.ZoomFactor = 1.0;
+                Normalize(_instance);
             }
+        }
+
+        /// <summary>Reads settings JSON exactly as <see cref="LoadSettings"/> does (lists replaced, not appended; values cleaned).</summary>
+        public static AppSettings FromJson(string json)
+        {
+            var settings = JsonConvert.DeserializeObject<AppSettings>(json);
+            if (settings != null) Normalize(settings);
+            return settings;
+        }
+
+        /// <summary>
+        /// Repairs loaded values: no duplicate list entries (files written by versions with the list-growth bug shrink on the
+        /// next save), the default registry keys when the list is missing, and a zoom inside the supported range.
+        /// </summary>
+        private static void Normalize(AppSettings s)
+        {
+            s.RegistryKeysToSwap = s.RegistryKeysToSwap == null
+                ? new AppSettings().RegistryKeysToSwap
+                : s.RegistryKeysToSwap.Where(k => !string.IsNullOrWhiteSpace(k)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            s.DismissedUnsavedLoginIds = (s.DismissedUnsavedLoginIds ?? new List<string>()).Where(k => !string.IsNullOrWhiteSpace(k)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (s.ZoomFactor < 0.35 || s.ZoomFactor > 2.50) s.ZoomFactor = 1.0;
         }
 
         public static void SaveSettings()

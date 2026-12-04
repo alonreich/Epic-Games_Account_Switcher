@@ -87,7 +87,9 @@ namespace Epic_Games_Account_Switcher_Globals
                             foreach (var account in accounts)
                             {
                                 cancellationToken.ThrowIfCancellationRequested();
-                                fileCount += AddFolderToArchive(archive, Path.Combine(BaseDataPath, account.Id), account.Id, cancellationToken);
+                                // An unsafe id would read a folder outside EG into the backup; its list entry is still kept.
+                                if (!TryGetProfileFolder(account.Id, out var profile)) { Globals.WriteToLog("[BACKUP] Skipped the folder of an account with an unsafe id."); continue; }
+                                fileCount += AddFolderToArchive(archive, profile, account.Id, cancellationToken);
                             }
 
                             var included = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -134,6 +136,8 @@ namespace Epic_Games_Account_Switcher_Globals
                     SessionOperationLock.Wait(cancellationToken);
                     lockTaken = true;
                     cancellationToken.ThrowIfCancellationRequested();
+                    // Never delete EG_rb below while it is the only copy of the accounts (an earlier restore was interrupted).
+                    RecoverInterruptedRestore();
                     Globals.WriteToLog("[RESTORE] Starting account restore. Zip=" + zip + "; Target=" + BaseDataPath);
                     if (Directory.Exists(staging)) try { Globals.ForceDeleteDirectory(staging); } catch { }
                     Directory.CreateDirectory(staging);
@@ -164,6 +168,11 @@ namespace Epic_Games_Account_Switcher_Globals
 
                 var aJson = Path.Combine(staging, "accounts.json");
                 if (!File.Exists(aJson)) throw new InvalidDataException("Backup is invalid: accounts.json is missing.");
+                var accs = JsonConvert.DeserializeObject<List<Account>>(File.ReadAllText(aJson)) ?? new List<Account>();
+                Globals.WriteToLog("[RESTORE] Backup accounts parsed. Count=" + accs.Count);
+                // Ids become folder paths: refuse the whole backup before anything changes when one is not a plain folder name.
+                if (accs.Any(a => a == null || !IsSafeAccountId(a.Id)))
+                    throw new InvalidDataException("Backup is invalid: it contains an account with an unsafe id.");
 
                 // Avatars and settings live outside the account folder: take them out of the staging tree.
                 RestoreBackupSkins(staging);
@@ -176,8 +185,6 @@ namespace Epic_Games_Account_Switcher_Globals
                     File.Move(stagedSettings, settingsCopy);
                 }
 
-                var accs = JsonConvert.DeserializeObject<List<Account>>(File.ReadAllText(aJson)) ?? new List<Account>();
-                Globals.WriteToLog("[RESTORE] Backup accounts parsed. Count=" + accs.Count);
                 foreach (var a in accs)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -259,6 +266,47 @@ namespace Epic_Games_Account_Switcher_Globals
                 if (Directory.Exists(staging)) try { Globals.ForceDeleteDirectory(staging); } catch { }
                 if (lockTaken) SessionOperationLock.Release();
             }
+        }
+
+        /// <summary>
+        /// Repairs what an interrupted restore (crash, power loss, killed process) left behind: when the account folder was
+        /// already moved aside to EG_rb but the restored one never took its place, EG_rb is put back as EG. A folder found in
+        /// EG's place without an account list is kept aside as EG_interrupted_&lt;time&gt;, never deleted. Leftover staging folders
+        /// and settings copies are removed. Runs at startup and before every restore. Returns true when accounts came back.
+        /// </summary>
+        public static bool RecoverInterruptedRestore()
+        {
+            var recovered = false;
+            try
+            {
+                var rb = BaseDataPath + "_rb";
+                if (Directory.Exists(rb) && !File.Exists(AccountsJsonPath) && File.Exists(Path.Combine(rb, "accounts.json")))
+                {
+                    if (Directory.Exists(BaseDataPath))
+                    {
+                        var aside = BaseDataPath + "_interrupted_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + "_" + GetShortId();
+                        Directory.Move(BaseDataPath, aside);
+                        Globals.WriteToLog("[RESTORE] Incomplete account folder from an interrupted restore kept aside as " + aside);
+                    }
+                    Directory.Move(rb, BaseDataPath);
+                    recovered = true;
+                    Globals.WriteToLog("[RESTORE] An interrupted restore was found; the previous accounts were put back from " + rb);
+                }
+            }
+            catch (Exception ex) { Globals.WriteToLog("[RESTORE] Could not recover from an interrupted restore", ex); }
+
+            try
+            {
+                if (Directory.Exists(Globals.UserDataFolder))
+                {
+                    foreach (var dir in Directory.GetDirectories(Globals.UserDataFolder, "EG_restore_*"))
+                        try { Globals.ForceDeleteDirectory(dir); Globals.WriteToLog("[RESTORE] Removed leftover staging folder " + Path.GetFileName(dir)); } catch { }
+                    foreach (var file in Directory.GetFiles(Globals.UserDataFolder, "appsettings.restore_*.json"))
+                        try { File.Delete(file); } catch { }
+                }
+            }
+            catch (Exception ex) { Globals.WriteToLog("[RESTORE] Could not remove restore leftovers", ex); }
+            return recovered;
         }
 
         /// <summary>

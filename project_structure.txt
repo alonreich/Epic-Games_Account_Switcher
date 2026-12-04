@@ -1,5 +1,7 @@
 # EPIC GAMES ACCOUNT SWITCHER - ARCHITECTURAL GUIDE & PROJECT STRUCTURE
 # (Mandatory onboarding file for humans and AI agents. Read fully before changing anything.)
+# STEP 0 (AI agents, before ANY work): read the private agent notes `..\Projects_Sensitive_Data\Epic-Games_Account_Switcher\AGENT_NOTES.md`
+# (vault outside the repo; `EGAS_SENSITIVE_DIR` overrides; docs\SENSITIVE_DATA.md). Never copy their content into the repo. Can't read it? Stop and ask the user.
 
 ## 1) PROJECT OVERVIEW
 Epic Games Account Switcher is a Windows (.NET 10, C# 14, WPF, x64) session manager for the Epic Games Launcher.
@@ -21,6 +23,7 @@ Distribution: one signed single-file installer EXE published on GitHub Releases;
 ## 3) AI AGENT MINIMAP (NAVIGATION & PURPOSE)
 | Path | Purpose / Role |
 | :--- | :--- |
+| `.\AGENTS.md`, `.\CLAUDE.md`, `.\GEMINI.md` | Auto-loaded agent instructions (identical): read the vault's `AGENT_NOTES.md` first, then this guide. |
 | `.\project_structure.txt` | This guide. Root reference for goals, rules and navigation. Keep it current (rule 6.4). |
 | `.\Epic-Games_Account_Switcher.sln` | Solution: Client, Globals, Tests, GameSync (add-on). SingleFilePacker is built on its own by build.cmd. |
 | `.\README.md` | User docs: download, install, verify, update. |
@@ -37,6 +40,7 @@ Distribution: one signed single-file installer EXE published on GitHub Releases;
 | `.\developer_tools\Copy-PublicCertificate.ps1` | Build step (build\app.json): copies the public .cer from the private vault into compiled\ for the release assets (error in release mode when missing). |
 | `.\developer_tools\Extract-Strings.ps1` | Regenerates `Globals\Strings.resx` from all `L.T("...")` / `{local:T '...'}` texts. `-Check` only verifies it is current. Run after adding or changing UI text. |
 | `.\developer_tools\Run-Checks.ps1` | The safety net: Strings.resx check + build + all tests. `-Fast` skips the app smoke test. Run by the git hooks. |
+| `.\developer_tools\Run-Tests.ps1` | Runs the tests one test file at a time: `logs\<TestFile>.log` (latest run only, overwritten) + `logs\<TestFile>\` (TRX, emptied first). `-Fast` skips Smoke, `-File A,B` picks files. `logs\` is git-ignored. |
 | `.\developer_tools\Install-GitHooks.ps1` | Run once per clone: `git config core.hooksPath .githooks`. |
 | `.\.githooks\pre-commit`, `pre-push` | pre-commit: `Run-Checks.ps1 -Fast` (only when code/markup/project/resource files are staged). pre-push: full `Run-Checks.ps1`. |
 | `.\developer_tools\*.py` | Maintenance helpers (code extraction / comment removal). |
@@ -80,7 +84,7 @@ Distribution: one signed single-file installer EXE published on GitHub Releases;
 | `  - AccountModel.cs`, `CredentialService.cs`, `Registry.cs`, `Windows.cs` | Account model + DPAPI, Credential Manager, registry helpers, Win32 interop. |
 | `Epic-Games_Account_Switcher-GameSync\` | **Game settings compare add-on (#10, beta)**: separate WPF exe. Reads each account's Fortnite settings file and refreshes them automatically (switch, start game, close); FIX IN GAME changes approved settings in the game's menus (local OCR + clicks through GameInput.cs). Debug builds copy it to `AddOns\GameSync` next to the app; never in the installer. Details and rules: docs\GAME_SYNC.md. |
 | `SingleFilePacker\` | Installer bootstrapper (asInvoker): payload SHA-256 check, extraction (user %TEMP% or admin-only Program Files folder when elevated), waits for setup, cleans up. |
-| `Epic-Games_Account_Switcher-Tests\` | MSTest: backup encryption, restore safety, path traversal, cache filter, uploaded-photo backup round trip, auth validation, version comparison, localization lookup, launcher window value rewriting, launcher-log identity, identity rules, frame lifecycle, "In use now". `UiContractTests`: XAML handlers/commands exist, Settings layout, removed buttons stay removed. `StringCoverageTests`: every UI text is in Strings.resx. `AppSmokeTests` (category Smoke): starts the built app in dev mode with temp data, checks the window and Settings via UI Automation, exits it gracefully. Run by Build.cmd and the git hooks. |
+| `Epic-Games_Account_Switcher-Tests\` | MSTest: backup encryption, restore safety, path traversal, cache filter, uploaded-photo backup round trip, auth validation, version comparison, localization lookup, launcher window value rewriting, launcher-log identity, identity rules, frame lifecycle, "In use now". `UiContractTests`: XAML handlers/commands exist, Settings layout, removed buttons stay removed. `StringCoverageTests`: every UI text is in Strings.resx. `AppSmokeTests` (category Smoke): starts the built app in dev mode with temp data, checks the window and Settings via UI Automation, exits it gracefully. `QaRegressionTests`: QA audit regressions for unsafe account ids, interrupted restore, damaged add-on readings and settings list growth (`[KnownDefect("QA #n")]` marks a confirmed defect not fixed yet: runs, reports Skipped with the real failure, FAILS once it unexpectedly passes) + account list / delete / startup cleanup / backup integrity / cancelled restore coverage. Run by Build.cmd and the git hooks. |
 | `Skin_Icons\`, `Application_Icons\` | Shipped avatars (copied to `<install>\Skin_Icons`; 29 incl. 20 popular Fortnite outfits, 512x512 JPEG) and app icons. |
 | `Payload\`, `compiled\` | Build outputs (git-ignored). |
 
@@ -109,6 +113,9 @@ Distribution: one signed single-file installer EXE published on GitHub Releases;
 - `%LOCALAPPDATA%\EpicAccountSwitcher\appsettings.json`: settings (incl. AutoCheckForUpdates, SkippedUpdateVersion, ExperimentalLauncherFrame, KeepLauncherWindowPlacement, WindowMaximized, ZoomFactor).
 - `%LOCALAPPDATA%\EpicAccountSwitcher\Updates\<version>\`: verified update downloads (old ones cleaned at startup).
 - `EG\accounts.json.unreadable_<time>`: safety copy made when accounts.json can't be parsed (never auto-deleted).
+- `EG_rb\` (restore rollback), `EG_restore_<id>\` (staging): exist only during a restore; after an interruption `AccountService.RecoverInterruptedRestore` puts `EG_rb` back at the next start. `EG_interrupted_<time>\`: a half-restored folder kept aside then (never auto-deleted).
+- Account ids are folder names under `EG` and must pass `AccountService.IsSafeAccountId` before any path use.
+- `GameSync\fortnite-video.json.unreadable_<time>`: safety copy of an unreadable add-on readings file (never auto-deleted).
 - `%TEMP%\EpicSwitcherWebView2_<guid>\`: temporary sign-in browser profile; erased on close + startup sweep (older than 10 min).
 - `%PROGRAMDATA%\Epic-Games_Account_Switcher\Epic-Games_Account_Switcher.log`: app log (folder overridable with `--log-dir`).
 - `%ProgramFiles%\Epic-Games_Account_Switcher\`: install folder. HKLM `...\Uninstall\Epic-Games_Account_Switcher`: Windows uninstall entry.

@@ -291,8 +291,49 @@ namespace Epic_Games_Account_Switcher_Globals
             if (t == null) return;
             accs.Remove(t);
             SaveAccounts(accs);
-            var f = Path.Combine(BaseDataPath, t.Id);
+            // Only an id that is one plain folder name inside EG may lead to a delete (QA #1: a crafted id once deleted any folder).
+            if (!TryGetProfileFolder(t.Id, out var f))
+            {
+                Globals.WriteToLog("[ACC] Deleted an account with an unsafe id; no folder was removed.");
+                return;
+            }
             if (Directory.Exists(f)) try { Globals.ForceDeleteDirectory(f); } catch { }
+        }
+
+        private static readonly Regex SafeAccountIdPattern = new Regex("^[A-Za-z0-9-]{1,128}$", RegexOptions.CultureInvariant);
+        private static readonly HashSet<string> ReservedDeviceNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+            "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+        };
+
+        /// <summary>
+        /// An account id names its profile folder under EG, so it must be one plain folder name: letters, digits and '-'
+        /// (Epic ids are 32 hex characters). No path separators, drive letters, dots, Windows device names, and no '_'
+        /// (startup cleanup treats "_n…", "_r…" folders as leftovers).
+        /// </summary>
+        public static bool IsSafeAccountId(string id)
+        {
+            return !string.IsNullOrEmpty(id) && SafeAccountIdPattern.IsMatch(id) && !ReservedDeviceNames.Contains(id);
+        }
+
+        /// <summary>The account's profile folder, only when the id is safe and the folder is directly inside EG.</summary>
+        private static bool TryGetProfileFolder(string id, out string folder)
+        {
+            folder = null;
+            if (!IsSafeAccountId(id)) return false;
+            var root = Path.GetFullPath(BaseDataPath).TrimEnd(Path.DirectorySeparatorChar);
+            var full = Path.GetFullPath(Path.Combine(root, id));
+            if (!string.Equals(Path.GetDirectoryName(full), root, StringComparison.OrdinalIgnoreCase)) return false;
+            folder = full;
+            return true;
+        }
+
+        /// <summary>Like <see cref="TryGetProfileFolder"/>, but throws for an unsafe id.</summary>
+        private static string GetProfileFolder(string id)
+        {
+            if (!TryGetProfileFolder(id, out var folder)) throw new InvalidDataException("The saved account has an unsafe id and can't be used.");
+            return folder;
         }
 
         private static string GetDeterministicColor(string input)

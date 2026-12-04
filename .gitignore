@@ -25,3 +25,6 @@ ssl-certificate/private/
 *.snk
 
 .dev-run/
+
+# Test run logs (developer_tools/Run-Tests.ps1): latest result per test file only.
+logs/

@@ -69,16 +69,24 @@ namespace Epic_Games_Account_Switcher_GameSync
 
         public static string DefaultPath => Path.Combine(Globals.UserDataFolder, "GameSync", "ingame-map.json");
 
+        // True when the file on disk could not be read nor copied aside: saving would destroy it (QA #3).
+        private bool _saveBlocked;
+
         public static LearnedMap Load(string path = null)
         {
             path = path ?? DefaultPath;
             try { return File.Exists(path) ? JsonConvert.DeserializeObject<LearnedMap>(File.ReadAllText(path)) ?? new LearnedMap() : new LearnedMap(); }
-            catch (Exception ex) { Globals.WriteToLog("[GAMESYNC] Learned settings map unreadable; starting empty (file kept)", ex); return new LearnedMap(); }
+            catch (Exception ex)
+            {
+                Globals.WriteToLog("[GAMESYNC] Learned settings map unreadable; starting empty", ex);
+                return new LearnedMap { _saveBlocked = !UnreadableFile.Preserve(path) };
+            }
         }
 
         public void Save(string path = null)
         {
             path = path ?? DefaultPath;
+            if (_saveBlocked && File.Exists(path)) { Globals.WriteToLog("[GAMESYNC] Learned settings map not saved: the unreadable file on disk could not be kept"); return; }
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path));

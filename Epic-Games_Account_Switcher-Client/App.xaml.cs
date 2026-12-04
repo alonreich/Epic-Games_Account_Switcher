@@ -110,8 +110,10 @@ namespace Epic_Games_Account_Switcher_Client
             ThemeManager.Initialize(HasArg(e.Args, "--force-high-contrast"));
             Globals.CreateDataFolder(false);
             Directory.SetCurrentDirectory(Globals.UserDataFolder);
-            AccountService.CleanOrphanedTempFolders();
+            // Only the single running instance may repair or clean shared data: a second launch during a switch or restore
+            // must not touch folders that are still in use.
             IsRunningAlready(isDevMode);
+            AccountService.CleanOrphanedTempFolders();
             StartShowRequestListener(isDevMode);
             StartShutdownListener(isDevMode);
             UpdateService.CleanupOldDownloads();

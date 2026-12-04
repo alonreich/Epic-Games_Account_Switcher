@@ -9,6 +9,7 @@ not even git-ignored. Local tools, AI agents, zip/backup copies and the sanitize
 <parent folder>\
   Epic-Games_Account_Switcher\                      ← this repository (public)
   Projects_Sensitive_Data\Epic-Games_Account_Switcher\   ← the vault (never in git)
+    AGENT_NOTES.md                                  private notes every AI agent reads before any work (AGENTS.md / CLAUDE.md / GEMINI.md)
     repository-owner.txt                            GitHub owner of the release repository (one line)
     ssl-certificate\EpicGamesAccountSwitcher-CodeSigning.cer      public certificate (attached to releases)
     ssl-certificate\private\codesign.pfx            password-protected private-key backup (offline backup!)
@@ -19,6 +20,7 @@ below uses the same rule: `EGAS_SENSITIVE_DIR`, else `<repo>\..\Projects_Sensiti
 ## Who reads the vault
 | Consumer | Reads | Without it |
 | :--- | :--- | :--- |
+| AI agents (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `project_structure.txt` step 0) | `AGENT_NOTES.md`, before any work | The agent stops and asks the user. Never copy its content into the repository. |
 | `Directory.Build.props` (every build) | `repository-owner.txt` → `AssemblyMetadata("RepositoryOwner")`. On GitHub Actions `GITHUB_REPOSITORY_OWNER` is used instead (set automatically). | App builds and runs normally; `UpdateService.HasUpdateSource` is false: "Check for updates" says the build does not know where updates are published, and the uninstall entry has no About link. |
 | `UpdateService.RepositoryOwner` / `RepositoryUrl` (runtime) | the embedded metadata above | see above |
 | `developer_tools\Copy-PublicCertificate.ps1` (build step in `build\app.json`) | `ssl-certificate\EpicGamesAccountSwitcher-CodeSigning.cer` → copied to `compiled\` and attached to the release | dev build: warning only; release build: error |

@@ -1538,6 +1538,9 @@ A safety backup will be saved to your Downloads folder first, so you can bring t
   <data name="This row has no value to choose." xml:space="preserve">
     <value>This row has no value to choose.</value>
   </data>
+  <data name="This saved account has an invalid id and can't be used. Delete it and add the account again." xml:space="preserve">
+    <value>This saved account has an invalid id and can't be used. Delete it and add the account again.</value>
+  </data>
   <data name="This setting is stored as data, not as a value on a settings screen." xml:space="preserve">
     <value>This setting is stored as data, not as a value on a settings screen.</value>
   </data>

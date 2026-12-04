@@ -559,6 +559,7 @@ namespace Epic_Games_Account_Switcher_Globals
 
         public static void CleanOrphanedTempFolders()
         {
+            RecoverInterruptedRestore();
             try
             {
                 if (!Directory.Exists(BaseDataPath)) return;
@@ -680,7 +681,7 @@ namespace Epic_Games_Account_Switcher_Globals
                 acc.AccentColor = GetDeterministicColor(acc.Name ?? acc.Id);
                 StampAccountUsage(acc, true);
                 progress?.Invoke(L.T("Capturing session..."));
-                var target = Path.Combine(BaseDataPath, acc.Id);
+                var target = GetProfileFolder(acc.Id);
                 tmp = target + "_n" + GetShortId();
                 await CaptureSessionToFolder(EpicSavedPath, tmp, cancellationToken);
                 var capturedValidation = ValidateSession(tmp, acc.Id);
@@ -728,7 +729,7 @@ namespace Epic_Games_Account_Switcher_Globals
             acc.LauncherWindowSettingsByPath = GetLauncherWindowSettingsByPath();
             acc.LauncherWindowSettings = acc.LauncherWindowSettingsByPath.Values.FirstOrDefault();
             StampAccountUsage(acc, false);
-            var target = Path.Combine(BaseDataPath, acc.Id);
+            if (!TryGetProfileFolder(acc.Id, out var target)) return;
             var tmp = target + "_r" + GetShortId();
             try
             {
@@ -1085,7 +1086,12 @@ namespace Epic_Games_Account_Switcher_Globals
                     return false;
                 }
                 NormalizeAccount(t);
-                var src = Path.Combine(BaseDataPath, t.Id);
+                if (!TryGetProfileFolder(t.Id, out var src))
+                {
+                    SetLastSwitchFailure(L.T("This saved account has an invalid id and can't be used. Delete it and add the account again."));
+                    LogSwitch(operationId, "FAILED Unsafe account id.");
+                    return false;
+                }
                 LogSwitch(operationId, "Target resolved. Target=" + Globals.SafeLogId(t.Id) + "; SourceState=" + PathStateSummary(src));
                 if (!Directory.Exists(src))
                 {

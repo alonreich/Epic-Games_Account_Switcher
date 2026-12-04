@@ -14,6 +14,8 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
 
 ## [Unreleased]
 ### Security
+- Account ids are checked before they become folder paths (`AccountService.IsSafeAccountId` / `TryGetProfileFolder`: letters, digits, '-', max 128, no device names). `RestoreAccounts` refuses a backup with an unsafe id before changing anything; `DeleteAccount`, `SwitchToAccount`, capture/refresh, `BackupAccounts` and the add-on's `ClientSettingsFile.PathFor` never use an unsafe id as a path (a crafted legacy .zip could make Delete remove any folder). QA #1.
+  - Public: A backup made by someone else can no longer make the app delete or read folders outside its own data.
 - Private vault outside the repository (`docs/SENSITIVE_DATA.md`): `..\Projects_Sensitive_Data\Epic-Games_Account_Switcher` or `EGAS_SENSITIVE_DIR`. The private-key backup (`codesign.pfx`) and the public `.cer` moved there; `Create-CodeSigningCert.ps1` / `Sign-File.ps1` use it; the release copies the `.cer` from it (`developer_tools/Copy-PublicCertificate.ps1`, build step in `build/app.json`). The GitHub owner is no longer in the source: `Directory.Build.props` embeds it from `GITHUB_REPOSITORY_OWNER` (CI) or `<vault>\repository-owner.txt` as `AssemblyMetadata("RepositoryOwner")`; `UpdateService.RepositoryOwner` / `RepositoryUrl` / `HasUpdateSource` (a build without it runs normally, update check off). README / CHANGELOG use relative release links; `Release-Notes.ps1` takes the address from `git remote`. Real account ids and player names in tests replaced. Git history rewritten with the sanitizer (author identity, owner name, test data). New `docs/GAME_SYNC_FLOW.md` (add-on call flow and dependencies for agents).
   - Public: -
 - `ssl-certificate\thumbprint.txt` is committed again (removed from `.gitignore`; the certificate files themselves live in the private vault), so every build embeds the update pin. Without it `UpdateService.VerifySignature` falls back to SHA-256 only, and that hash comes from the same release.
@@ -77,6 +79,12 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
   - Public: Frame mode now stays put while you switch accounts instead of collapsing and wrapping again.
 
 ### Fixed
+- Interrupted restore: new `AccountService.RecoverInterruptedRestore` (run by `CleanOrphanedTempFolders` at startup and at the start of every `RestoreAccounts`) moves `EG_rb` back when `EG` has no account list (a partial `EG` is kept as `EG_interrupted_<time>`), and removes leftover `EG_restore_*` / `appsettings.restore_*.json`. Before, the accounts vanished without a message and the next restore deleted the only copy. `App.OnStartup` now runs the cleanup after the single-instance check, so a second launch never touches folders in use. QA #2.
+  - Public: If the PC or app stops during a restore, your accounts come back on the next start instead of disappearing.
+- Game settings add-on: `ReadingStore` keeps an unreadable `fortnite-video.json` as `fortnite-video.json.unreadable_<time>` (once per content) before the next save, and refuses to save when no copy could be made; the learned map `ingame-map.json` (`LearnedMap`) does the same. Shared helper `UnreadableFile.Preserve`. QA #3.
+  - Public: -
+- `AppSettings`: `RegistryKeysToSwap` / `DismissedUnsavedLoginIds` use `ObjectCreationHandling.Replace` (Newtonsoft appended the saved entries to the defaults, so `appsettings.json` grew by six lines on every load/save); new `AppSettings.FromJson` + normalization removes duplicates from files written by older versions. QA #4.
+  - Public: The settings file no longer grows a little every time the app starts.
 - Repository owner corrected from a placeholder to the real GitHub owner in `UpdateService.RepositoryOwner` (update check + uninstall entry "About" link), `developer_tools\Release-Notes.ps1` (release-body history link), `README.md` download links and the `docs\CHANGELOG.md` header link.
   - Public: Update checks and download links now point to the project's real GitHub page.
 - Startup no longer blocks the UI thread waiting for the launcher (`PrepareLauncherForInitialSync` runs in the background after the window shows; `MainWindow.StartLauncherAndDetectAsync`).
@@ -115,6 +123,8 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
   - Public: -
 
 ### Internal
+- Agent onboarding: new `AGENTS.md` / `CLAUDE.md` / `GEMINI.md` and `project_structure.txt` step 0 send every AI agent to the private vault's `AGENT_NOTES.md` before any work (`docs/SENSITIVE_DATA.md`, `docs/index.md`). Some background notes on the game add-on moved there; the add-on's rules are unchanged (input only through `GameInput.cs`, no randomization, no memory access). Git history rewritten to match.
+- QA audit (2026-12-04): new `Epic-Games_Account_Switcher-Tests\QaRegressionTests.cs` with the `KnownDefect` expected-failure marker (regression guards for QA #1-#4, see ### Security / ### Fixed) and coverage for account list persistence, delete, startup cleanup, tampered/truncated backups and cancelled restore. New `developer_tools\Run-Tests.ps1` (one log per test file in `logs\`, git-ignored; the PC name, user name and profile path are replaced with placeholders, and there is no MSTest deployment folder).
 - Build: `dev.cmd`, `dev_build.cmd`, `build.cmd` are one identical argument-free wrapper over `build/Bootstrap.ps1` and the shared C# tool `build/RepoBuild` (configured by `build/app.json`). `Release.cmd` is gone: `build.cmd` releases (automatic patch bump, full preflight incl. green CI and leak scan, red RELEASE BLOCKED banner, draft-first SHA-256-verified publish, retention). `dev_build.cmd` now runs the tests; `dev.cmd` keeps the dev data between runs.
 - New `UpdateServiceTests` (thumbprint list parsing).
 - Removed dead `<exe dir>\Payload\Skin_Icons` lookups from `AccountService.NormalizeProfileImagePath` / `FindSkinByFileName` (no install or dev build has that folder; matches `SkinLibrary`).

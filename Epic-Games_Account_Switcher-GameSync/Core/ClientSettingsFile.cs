@@ -7,6 +7,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using Epic_Games_Account_Switcher_Globals;
 
 namespace Epic_Games_Account_Switcher_GameSync
 {
@@ -50,7 +51,12 @@ namespace Epic_Games_Account_Switcher_GameSync
         private const uint Magic = 0x44464345; // "ECFD"
 
         public static string CloudFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FortniteGame", "Saved", "Cloud");
-        public static string PathFor(string accountId) => Path.Combine(CloudFolder, accountId ?? "", "ClientSettings.Sav");
+        /// <summary>The account's settings file. The id must be a plain folder name (QA #1): never a path out of the Cloud folder.</summary>
+        public static string PathFor(string accountId)
+        {
+            if (!AccountService.IsSafeAccountId(accountId)) throw new InvalidDataException("The account has an unsafe id.");
+            return Path.Combine(CloudFolder, accountId, "ClientSettings.Sav");
+        }
 
         // ---------- decode ----------
 
