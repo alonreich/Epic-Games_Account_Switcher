@@ -5,13 +5,13 @@
 Epic Games Account Switcher is a Windows (.NET 10, C# 14, WPF, x64) session manager for the Epic Games Launcher.
 The app ships self-contained + ReadyToRun (no .NET install needed). NativeAOT/trimming are NOT possible (WPF does not support them).
 The installer bootstrapper (SingleFilePacker) deliberately stays on .NET Framework 4.8, which every Windows 10/11 has.
-Runtime prerequisites: Microsoft Edge WebView2 Runtime (only for the in-app "Sign in to add" window). Build: .NET 10 SDK.
+Runtime prerequisites: Microsoft Edge WebView2 Runtime (only for the sign-in window opened from ADD ACCOUNT). Build: .NET 10 SDK.
 It switches accounts without login prompts by atomically swapping session tokens, embedded-browser sign-in data (cookies/storage; disposable cache excluded) and registry identifiers.
 Distribution: one signed single-file installer EXE published on GitHub Releases; the app updates itself from there.
 
 ## 2) PROJECT STATUS (version: see Directory.Build.props)
 - Versioning: SemVer, single source of truth = Directory.Build.props (VersionPrefix). Legacy calendar versions (2026.x) compare as older.
-- Release pipeline: Build.cmd (tests, signing, payload hash, SHA-256) + Release.cmd (notes promotion, annotated tag, gh release).
+- Release pipeline: build.cmd (preflight, tests, signing, payload hash, SHA-256, notes promotion, GitHub release). Details: docs\RELEASING.md section 3.
 - Installer: two-phase, staged swap + rollback (details: docs\RELEASING.md section 5; rules: section 4 items 5-7).
 - Updates: in-app GitHub Releases updater (daily quiet check, Update/Later/Skip banner, SHA-256 + pinned signature verification).
 - Experimental: "launcher frame" mode (opt-in) wraps the window around the Epic Games Launcher.
@@ -22,17 +22,15 @@ Distribution: one signed single-file installer EXE published on GitHub Releases;
 | Path | Purpose / Role |
 | :--- | :--- |
 | `.\project_structure.txt` | This guide. Root reference for goals, rules and navigation. Keep it current (rule 6.4). |
-| `.\Epic-Games_Account_Switcher.sln` | Solution: Client, Globals, Tests, SingleFilePacker. |
+| `.\Epic-Games_Account_Switcher.sln` | Solution: Client, Globals, Tests. SingleFilePacker is built on its own by build.cmd. |
 | `.\README.md` | User docs: download, install, verify, update. |
 | `.\docs\index.md` | Index of all documentation. |
 | `.\docs\changes.md` | INTERNAL technical change log. Every change adds an [Unreleased] entry + plain-English "Public:" line. |
 | `.\docs\CHANGELOG.md` | PUBLIC "What's new" history (generated at release, never truncated). |
 | `.\docs\RELEASING.md` | Versioning, build, signing, release and update pipeline in detail. |
 | `.\Directory.Build.props` | SINGLE version source (VersionPrefix) + signing thumbprint pin for all projects. |
-| `.\Build.cmd` | Release build pipeline (details: docs\RELEASING.md section 2). `--dev` skips tests/clean. No `pause` (10s timeout). Pins the Windows PowerShell module path (PowerShell 7 parents hide `Cert:`/`Get-FileHash`). |
-| `.\dev_build.cmd` | Wrapper for `Build.cmd --dev` (local installer build, never touches Git). |
-| `.\dev.cmd` | `dev.cmd` (watch) / `dev.cmd run` (single): Debug launch with isolated data (`--dev --user-data %TMP%\...`). Each launch wipes dev data + logs, force-stops dev instances from this repo, deletes Client/Globals bin+obj. Also `build`, `restore`, `clean`. Use this to test; never test against real profiles. |
-| `.\Release.cmd` | `Release.cmd X.Y.Z`: clean-tree/main checks, version bump, notes check, Build.cmd, notes promotion, commit, annotated tag, push, `gh release create`. Sets the Windows PowerShell module path like Build.cmd. |
+| `.\dev.cmd`, `.\dev_build.cmd`, `.\build.cmd` | Run, local build, release. What each does: docs\RELEASING.md section 2 (the only place the commands are documented). |
+| `.\build\` | `Bootstrap.ps1` + the shared `RepoBuild` tool (identical in every repo, do not edit here); `app.json` = this repo's build/test/sign/release config. |
 | `.\developer_tools\Release-Notes.ps1` | Validates/promotes docs\changes.md -> docs\CHANGELOG.md + GitHub release body. Enforces jargon-free Public lines and history growth. |
 | `.\developer_tools\Extract-Strings.ps1` | Regenerates `Globals\Strings.resx` from all `L.T("...")` / `{local:T '...'}` texts. `-Check` only verifies it is current. Run after adding or changing UI text. |
 | `.\developer_tools\Run-Checks.ps1` | The safety net: Strings.resx check + build + all tests. `-Fast` skips the app smoke test. Run by the git hooks. |
@@ -40,7 +38,7 @@ Distribution: one signed single-file installer EXE published on GitHub Releases;
 | `.\.githooks\pre-commit`, `pre-push` | pre-commit: `Run-Checks.ps1 -Fast` (only when code/markup/project/resource files are staged). pre-push: full `Run-Checks.ps1`. |
 | `.\developer_tools\*.py` | Maintenance helpers (code extraction / comment removal). |
 | `.\ssl-certificate\` | Free self-signed code signing: Create-CodeSigningCert.ps1 (one-time), Sign-File.ps1 (used by Build.cmd), public .cer + thumbprint.txt (COMMITTED on purpose: every build embeds the update pin). Optional `trusted-thumbprints.txt` = extra trusted signers (one per line, e.g. SignPath). `private\` is git-ignored. |
-| `.\.github\workflows\build.yml` | CI (GitHub Actions, free): Strings.resx check + tests (the desktop smoke test skips itself) + unsigned installer artifact on push/PR to main; SignPath signing step runs once its secret/variables exist. Releases still come from Release.cmd. |
+| `.\.github\workflows\build.yml` | CI (GitHub Actions, free): Strings.resx check + tests (the desktop smoke test skips itself) + unsigned installer artifact on push/PR to main; SignPath signing step runs once its secret/variables exist. Releases still come from build.cmd on the release PC. |
 | `.\LICENSE` | MIT (needed for free open-source signing). Epic's outfit artwork in `Skin_Icons\` is excluded. |
 | `Epic-Games_Account_Switcher-Client\` | **WPF UI Layer** (assembly `Epic-Games_Account_Switcher.exe`). |
 | `  - App.xaml.cs` | App lifecycle, single-instance mutex, named events `Local\EpicGamesAccountSwitcher.ShutdownRequest` (graceful exit) and `.ShowRequest` (second launch shows the window), INSTALLER (user phase + elevated machine phase) and UNINSTALLER. |
@@ -48,7 +46,7 @@ Distribution: one signed single-file installer EXE published on GitHub Releases;
 | `  - MainViewModel.Updates.cs` | Update banner/commands (check, Update now, Later, Skip, What's new). |
 | `  - MainViewModel.LauncherFrame.cs` | Experimental launcher-frame setting + left/right card lists. |
 | `  - LauncherFrameController.cs` | Wraps the main window around the Epic launcher: WinEvent hooks (timer fallback), one-call SetWindowPos placement, frame drag/resize moves the launcher, fade/slide transitions (off when Windows animations are off). |
-| `  - MainWindow.xaml(.cs)` | Dashboard: card grid (+ ⋯ card menu, arrow-key navigation), frame layout, update/unsaved banners, Settings popup (general, launcher, updates, exit), tray, zoom (capped to what fits the window), maximize inside the work area, off-screen recovery. |
+| `  - MainWindow.xaml(.cs)` | Dashboard: card grid (+ ⋯ card menu, arrow-key navigation), frame layout, update/unsaved banners, Settings popup from the title-bar gear (general, launcher, profile pictures, updates, data, exit), tray, zoom (capped to what fits the window), maximize inside the work area, off-screen recovery. |
 | `  - CaptureAccountWindow.xaml(.cs)` | Wizard for adding/editing profiles. |
 | `  - ImageCropWindow.xaml(.cs)` | Upload + crop an own photo (round mask, live previews, EXIF rotation) -> 512x512 JPEG in `Skin_Icons\Custom`. `PickCropAndSave` is used by the avatar picker and Settings. |
 | `  - EmbeddedLoginWindow.xaml(.cs)` | WebView2 direct Epic login (exchange code capture). |
@@ -113,11 +111,11 @@ Distribution: one signed single-file installer EXE published on GitHub Releases;
 
 ## 6) AGENT WORKFLOW (MANDATORY FOR EVERY TASK)
 1. Read this file, then the files you will touch. For release/installer work also read docs\RELEASING.md.
-2. Test with `dev.cmd run` (isolated data). Build with `dev_build.cmd`; run tests with `dotnet test Epic-Games_Account_Switcher-Tests`.
+2. Test with `dev.cmd` (isolated data); verify with `developer_tools\Run-Checks.ps1` (`-Fast` for quick). Build an installer with `dev_build.cmd`.
 3. In the SAME change, add an entry to docs\changes.md under `## [Unreleased]` (category + technical line + plain-English `Public:` line;
    rules at the top of that file). Never edit released sections or docs\CHANGELOG.md by hand.
 4. Keep this file current: new/removed/renamed files go into section 3, new rules into section 4.
-5. Never change the version by hand (Release.cmd owns it). Never rename release assets (updater contract, see docs\RELEASING.md).
+5. Never change the version by hand (build.cmd bumps the patch on release; see docs\RELEASING.md section 1). Never rename release assets (updater contract, see docs\RELEASING.md).
 6. Never commit secrets: ssl-certificate\private\, *.pfx, passwords. Never commit Payload\ or compiled\. Do commit the public .cer and thumbprint.txt.
 7. All user-facing messages go through CustomMessageBox; never block the UI thread with network or disk work.
 8. Borderless dialogs call DialogWindowHelper.FitToScreen + DragMove (CustomMessageBox.xaml.cs) so they can be moved, never exceed the screen and follow the zoom.

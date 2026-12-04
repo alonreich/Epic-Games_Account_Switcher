@@ -6,34 +6,34 @@
 - MAJOR = breaking change or data-format change, MINOR = new feature, PATCH = fixes only.
 - Legacy calendar versions (`2026.x.y.z`) always compare as older than 3.0.0.
 
-## 2. Day-to-day
+## 2. Commands (the only place they are documented)
+All three are one identical, argument-free wrapper over `build/Bootstrap.ps1` and the shared tool `build/RepoBuild`, configured by `build/app.json`.
+
 | Command | What it does |
 | :--- | :--- |
-| `dev.cmd` (watch) / `dev.cmd run` (single) | Debug launch with isolated data in `%TMP%\Epic_Games_Account_Switcher_DEV` (never touches real profiles). Every launch wipes that dev data + logs, force-stops dev instances from this repo and deletes Client/Globals `bin`+`obj`. Also `dev.cmd build`, `restore`, `clean`. |
-| `dev_build.cmd` | Local installer build (`Build.cmd --dev`): no tests, no Git. |
-| `Build.cmd` | Full release build: clean -> tests -> publish self-contained + ReadyToRun for win-x64 (no .pdb) -> sign -> pack (+payload SHA-256) -> installer -> sign -> `compiled\*.exe.sha256`. Needs the .NET 10 SDK. Works from cmd, Windows PowerShell and PowerShell 7 (it pins the Windows PowerShell module path). |
-| `Release.cmd 3.0.1` | Everything below, end to end. |
+| `dev.cmd` | Debug launch with isolated dev data (never touches real profiles). The dev data is kept between runs. |
+| `dev_build.cmd` | Local installer build, tests included. Never publishes. |
+| `build.cmd` | Release: see section 3. |
+| `developer_tools\Run-Checks.ps1` | Strings.resx check + build + all tests (`-Fast` skips the app smoke test). The git hooks run it. |
 
 Every change must add an entry to `docs\changes.md` -> `## [Unreleased]` (rules at the top of that file).
 
 Runtime facts (.NET 10 self-contained, net48 bootstrapper, no NativeAOT): see `../project_structure.txt` section 1. Installer ≈ 68 MB.
 
-## 3. Release (Release.cmd)
-1. Refuses a dirty tree, any branch other than `main`, or being behind `origin/main`.
-2. Bumps `VersionPrefix` if a version argument is given (must be higher).
-3. Validates `docs\changes.md` [Unreleased]: entries exist, every user-facing entry has a jargon-free `Public:` line.
-4. Runs `Build.cmd` (tests + signing are mandatory once `ssl-certificate\thumbprint.txt` exists).
-5. `developer_tools\Release-Notes.ps1 -Promote`:
+## 3. Release (build.cmd)
+1. Bumps the patch number in `VersionPrefix`.
+2. Full preflight, including green CI and a leak scan. Any failure stops the release with a red RELEASE BLOCKED banner.
+3. Validates `docs\changes.md` [Unreleased] (`developer_tools\Release-Notes.ps1 -Check`): entries exist, every user-facing entry has a jargon-free `Public:` line.
+4. Tests, then publish self-contained + ReadyToRun for win-x64 (no .pdb) -> sign -> pack (+payload SHA-256) -> installer -> sign -> `compiled\*.exe.sha256`.
+5. `Release-Notes.ps1 -Promote`:
    - `changes.md`: `[Unreleased]` -> `[x.y.z] - date`, fresh empty `[Unreleased]`.
    - `CHANGELOG.md`: prepends the consumer notes. Never removes older versions (aborts if the count would not grow by exactly one).
-   - Writes `compiled\release-notes.md` for GitHub.
-6. Commits `chore(release): vX.Y.Z`, creates an **annotated** tag, pushes both.
-7. `gh release create` uploads `Epic-Games_Account_Switcher.exe`, `.exe.sha256` and the public `.cer`.
+6. Publishes to GitHub draft-first and verifies SHA-256 before the release goes live: `Epic-Games_Account_Switcher.exe`, `.exe.sha256` and the public `.cer`. Old local builds are pruned (retention).
 
 Asset names are a contract with the in-app updater (`UpdateService.InstallerAssetName` / `ChecksumAssetName`). Do not rename them.
 
 ## 4. How users receive updates
-- The app checks `releases/latest` at most once a day at startup (10 s timeout; silent when offline) plus SETTINGS -> *Check for updates now*.
+- The app checks `releases/latest` at most once a day at startup (10 s timeout; silent when offline), and on demand from the Settings gear -> Updates.
 - The banner offers **Update now / Later (24 h) / Skip version / What's new**. Nothing downloads until *Update now*.
 - The download is verified with SHA-256, plus the Authenticode signature pinned to `ssl-certificate\thumbprint.txt` (+ any extra signer in optional `ssl-certificate\trusted-thumbprints.txt`). A verified download is reused instead of downloaded again.
 - Changing the signing certificate: first release a version whose `trusted-thumbprints.txt` lists the new thumbprint, then sign with the new certificate. Otherwise existing installs reject the update.
@@ -46,6 +46,5 @@ Asset names are a contract with the in-app updater (`UpdateService.InstallerAsse
 - **Uninstall** keeps accounts by default; deleting them requires confirmation and makes a verified backup first.
 
 ## 6. If a release goes wrong
-- Build or tests fail: nothing is committed or published; `Release.cmd` reverts the version/notes edits.
-- Push or `gh` fails after tagging: the script prints the exact command to finish.
+- A failed preflight, build or test shows RELEASE BLOCKED and publishes nothing.
 - Bad release already published: publish a higher PATCH version with the fix. Never delete or re-use a published tag, because users' updaters compare versions.

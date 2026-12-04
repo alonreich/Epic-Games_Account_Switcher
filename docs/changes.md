@@ -8,7 +8,7 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
 4. Line 2 ("  - Public: ...") is ONE short plain-English sentence a non-technical user understands:
    no file names, no class/method names, no jargon (registry, mutex, exception, DPAPI, ...), max 160 chars.
    Use "  - Public: -" for changes users never notice. ### Internal entries need no Public line.
-5. Never edit released sections ("## [x.y.z] - date"). Release.cmd moves [Unreleased] into a version section,
+5. Never edit released sections ("## [x.y.z] - date"). build.cmd moves [Unreleased] into a version section,
    and developer_tools\Release-Notes.ps1 publishes the Public lines to docs\CHANGELOG.md and the GitHub release.
 -->
 
@@ -65,6 +65,8 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
   - Public: Frame mode now stays put while you switch accounts instead of collapsing and wrapping again.
 
 ### Fixed
+- Repository owner corrected from a placeholder to `dev-user` in `UpdateService.RepositoryOwner` (update check + uninstall entry "About" link), `developer_tools\Release-Notes.ps1` (release-body history link), `README.md` download links and the `docs\CHANGELOG.md` header link.
+  - Public: Update checks and download links now point to the project's real GitHub page.
 - Startup no longer blocks the UI thread waiting for the launcher (`PrepareLauncherForInitialSync` runs in the background after the window shows; `MainWindow.StartLauncherAndDetectAsync`).
   - Public: The app opens right away and picks up the signed-in account as soon as Epic Games Launcher is ready.
 - Adding an account no longer prefills a name/email belonging to another saved account (`IdentityRules`, used by `CaptureCurrentAccount`, `GetDetectedMetadata`, `CaptureAccountWindow`); a saved account keeps its own name/email on recapture.
@@ -107,9 +109,9 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
 - `AccountService.cs` (~3,000 lines) split into partial files by area: `AccountService.cs` (accounts, avatars, shared paths), `.Session.cs` (validation, INI, current account), `.Switch.cs` (Epic processes, safe moves, capture, switching), `.Registry.cs`, `.Backup.cs`. No behaviour change.
 - New tests: `CacheFilterOnlyMatchesBrowserCache`, `BackupSkipsBrowserCacheAndRoundTripsUploadedPhoto`, `LegacyPerAccountAvatarCopyMapsToShippedAvatar`.
 - `Epic-Games_Account_Switcher-Tests/LocalizationTests.cs` (text lookup, placeholders, case variants, account labels) and `LauncherWindowPlacementTests.cs` (window value rewriting).
-- UI/UX audit of 2026-11-12 (18 findings) resolved; live checks used a dev instance with fake accounts and a stand-in launcher window.
 - Regression safety net: `UiContractTests` (XAML handlers/commands exist, Settings layout, removed buttons stay removed, CustomMessageBox rule), `StringCoverageTests`, `SwitchingRulesTests` (launcher log, identity rules, frame lifecycle, "In use now", startup command) and `AppSmokeTests` (starts the built app in dev mode with temp data, checks it through UI Automation, exits it via the shutdown event). `developer_tools\Run-Checks.ps1`, `.githooks\pre-commit` (fast) / `pre-push` (full), `developer_tools\Install-GitHooks.ps1`; CI runs the Strings.resx check. The test project references the client (build order only) and uses WPF for UI Automation.
-- CI: `retention-days: 7` on both artifact uploads in `.github/workflows/build.yml` (uploads had failed with "Artifact storage quota has been hit").
+- CI: artifact uploads in `.github/workflows/build.yml` are kept 7 days (`retention-days: 7`) to stay within the free storage quota.
+- Docs: release/build docs follow `build.cmd` (Release.cmd is gone); commands are documented only in `docs\RELEASING.md` section 2; `build\` added to the file map; solution contents, sign-in, Settings and test-workflow descriptions corrected.
 
 ## [3.1.0] - 2026-10-24
 ### Changed
