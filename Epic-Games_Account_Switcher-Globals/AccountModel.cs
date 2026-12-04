@@ -74,9 +74,12 @@ namespace Epic_Games_Account_Switcher_Globals
             get => _isActive; 
             set
             {
+                if (_isActive == value) return;
                 _isActive = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(RecencyLabel));
+                OnPropertyChanged(nameof(LastPlayedDisplay));
+                OnPropertyChanged(nameof(LastUsedLine));
                 OnPropertyChanged(nameof(AccessibleName));
                 OnPropertyChanged(nameof(SwitchActionName));
             }
@@ -131,6 +134,8 @@ namespace Epic_Games_Account_Switcher_Globals
         {
             get
             {
+                // The signed-in account is in use right now; its last switch time ("2 days ago") would read as stale.
+                if (IsActive) return L.T("In use now");
                 if (!HasUsageHistory) return L.T("Never used");
                 var now = DateTime.Now;
                 var span = now - LastPlayed;
@@ -146,7 +151,7 @@ namespace Epic_Games_Account_Switcher_Globals
 
         /// <summary>The "last used" line of a card. Always has text, so every card has the same height.</summary>
         [Newtonsoft.Json.JsonIgnore]
-        public string LastUsedLine => HasUsageHistory ? L.T("Last used: {0}", LastPlayedDisplay) : L.T("Not used yet");
+        public string LastUsedLine => IsActive ? L.T("In use now") : HasUsageHistory ? L.T("Last used: {0}", LastPlayedDisplay) : L.T("Not used yet");
 
         /// <summary>Re-evaluates the time-relative labels ("5 min ago", RECENT) so they don't go stale while the app stays open.</summary>
         public void RefreshTimeLabels()

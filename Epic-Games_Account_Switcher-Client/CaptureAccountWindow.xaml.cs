@@ -46,8 +46,9 @@ namespace Epic_Games_Account_Switcher_Client
         // What the dialog opened with, to tell whether closing would lose anything.
         private readonly string _initialName, _initialEmail, _initialDescription, _initialPassword, _initialImage;
         private DispatcherTimer _copiedTimer;
-        public string EmailLabel => _enforceStrictRequiredFields ? L.T("Epic account email *") : L.T("Epic account email");
-        public bool IsEmailRequired => _enforceStrictRequiredFields;
+        // Switching never needs the email (it is only shown on the card), so it is optional: a guessed email is worse than none.
+        public string EmailLabel => L.T("Email (optional)");
+        public bool IsEmailRequired => false;
         public string DialogTitle => _enforceStrictRequiredFields ? L.T("ADD ACCOUNT") : L.T("EDIT ACCOUNT");
         public string SaveButtonText => _enforceStrictRequiredFields ? L.T("SAVE ACCOUNT") : L.T("SAVE CHANGES");
 
@@ -61,7 +62,10 @@ namespace Epic_Games_Account_Switcher_Client
             catch (Exception ex) { Globals.WriteToLog("Could not read saved accounts for name checks", ex); _otherAccounts = new List<Account>(); }
             AccountName = blankIdentityInputs ? "" : NormalizeDetectedField(name);
             AccountDescription = desc ?? "";
-            AccountEmail = blankIdentityInputs ? "" : NormalizeDetectedField(email);
+            // A detected email that another saved account already uses is a leftover of that account: never prefill it.
+            AccountEmail = blankIdentityInputs ? ""
+                : enforceStrictRequiredFields ? IdentityRules.FilterDetectedEmail(email, _targetAccountId, _otherAccounts) ?? ""
+                : NormalizeDetectedField(email);
             ProfileImagePath = image;
             AccountPassword = pass;
 
@@ -93,12 +97,7 @@ namespace Epic_Games_Account_Switcher_Client
             OnPropertyChanged(property);
         }
 
-        private static string NormalizeDetectedField(string value)
-        {
-            if (string.IsNullOrWhiteSpace(value)) return "";
-            var trimmed = value.Trim();
-            return string.Equals(trimmed, "N/A", StringComparison.OrdinalIgnoreCase) ? "" : trimmed;
-        }
+        private static string NormalizeDetectedField(string value) => IdentityRules.Clean(value) ?? "";
 
         private void TextBox_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
@@ -214,7 +213,6 @@ namespace Epic_Games_Account_Switcher_Client
             }
             else if (columnName == nameof(AccountEmail))
             {
-                if (_enforceStrictRequiredFields && string.IsNullOrWhiteSpace(AccountEmail)) return L.T("Enter the account's email address.");
                 if (!string.IsNullOrWhiteSpace(AccountEmail))
                 {
                     var email = AccountEmail.Trim();

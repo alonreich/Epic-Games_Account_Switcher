@@ -334,7 +334,8 @@ namespace Epic_Games_Account_Switcher_Globals
 
         private static void SetEmailSurgically(string email)
         {
-            if (string.IsNullOrWhiteSpace(email)) return;
+            email = IdentityRules.Clean(email);
+            if (email == null) return;
             try
             {
                 foreach (var ini in GetGameUserSettingsFiles())

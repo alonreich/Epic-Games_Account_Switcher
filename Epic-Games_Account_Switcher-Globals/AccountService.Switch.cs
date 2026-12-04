@@ -669,11 +669,10 @@ namespace Epic_Games_Account_Switcher_Globals
                     Globals.WriteToLog("[CAPTURE] Live session invalid: " + liveValidation.Message);
                     return new Tuple<bool, string>(false, L.T("Epic Games Launcher's sign-in looks incomplete or expired. Open Epic Games Launcher, sign in again (tick \"Remember me\"), then try again."));
                 }
-                var acc = existing ?? new Account(det.Item1, nameOverride ?? (det.Item2 == "N/A" ? "Epic Account" : det.Item2));
-                if (!string.IsNullOrWhiteSpace(nameOverride)) acc.Name = nameOverride.Trim();
-                else if (!string.IsNullOrWhiteSpace(det.Item2) && det.Item2 != "N/A") acc.Name = det.Item2;
-                if (emailOverride != null) acc.Email = emailOverride.Trim();
-                else if (!string.IsNullOrWhiteSpace(det.Item3) && det.Item3 != "N/A") acc.Email = det.Item3;
+                var acc = existing ?? new Account(det.Item1, "");
+                // A saved account keeps the name and email the user gave it; detected values from Epic's files can be
+                // left over from another account and only fill empty fields (IdentityRules).
+                IdentityRules.ApplyDetectedIdentity(acc, existing == null, nameOverride, emailOverride, det.Item2, det.Item3, accounts);
                 if (descriptionOverride != null) acc.Description = descriptionOverride;
                 if (passwordOverride != null) acc.Password = passwordOverride;
                 if (!string.IsNullOrWhiteSpace(imagePathOverride)) acc.ProfileImagePath = imagePathOverride;
@@ -758,15 +757,30 @@ namespace Epic_Games_Account_Switcher_Globals
             if (incrementUsage) account.UsageCount = Math.Max(0, account.UsageCount) + 1;
         }
 
-        public static async Task<Tuple<bool, string>> CaptureFromExchangeCodeAsync(string exchangeCode, Action<string> progress, CancellationToken cancellationToken = default(CancellationToken))
+        /// <summary>Id of the account the last successful sign-in window capture saved (null before the first one).</summary>
+        public static string LastExchangeCapturedAccountId { get; private set; }
+
+        /// <summary>
+        /// Saves the account signed in through the sign-in window. The sign-in of the account that was active before is
+        /// saved first (its tokens may have been renewed since it was last saved), and an account that is already saved is
+        /// only replaced after <paramref name="confirmOverwrite"/> agrees (null = never replace). Result Item2 null = cancelled.
+        /// </summary>
+        public static async Task<Tuple<bool, string>> CaptureFromExchangeCodeAsync(string exchangeCode, Action<string> progress, CancellationToken cancellationToken = default(CancellationToken), Func<string, Task<bool>> confirmOverwrite = null)
         {
+            LastExchangeCapturedAccountId = null;
             await SessionOperationLock.WaitAsync(cancellationToken);
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                var previousId = GetCurrentAccountId();
                 progress?.Invoke(L.T("Closing Epic Games..."));
                 if (!await EnsureEpicIsClosed(60000, cancellationToken))
                     return new Tuple<bool, string>(false, L.T("Epic Games Launcher could not be closed. Close it yourself (also from the notification area), then try again."));
+
+                // The live sign-in is about to be cleared: keep the newest tokens of the account that was signed in.
+                try { await RefreshSnapshotOfCurrentSavedAccount(GetAccounts(), null, previousId, progress, cancellationToken); }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex) { Globals.WriteToLog("[EXCHANGE] Could not refresh the previous account's saved sign-in", ex); }
 
                 // Purge existing auth state to ensure clean capture
                 try
@@ -830,41 +844,98 @@ namespace Epic_Games_Account_Switcher_Globals
             }
 
             // Now capture the account normally (CaptureCurrentAccount acquires the lock again)
-            var captureResult = await CaptureCurrentAccount(null, null, null, null, null, progress, null, true, cancellationToken, null);
-            
+            // Never replace a saved account silently: confirmOverwrite decides (null = keep the saved one).
+            var captureResult = await CaptureCurrentAccount(null, null, null, null, null, progress, confirmOverwrite ?? (_ => Task.FromResult(false)), false, cancellationToken, null);
+            if (captureResult.Item1) LastExchangeCapturedAccountId = GetCurrentAccountId();
+
             // Try to close Epic again so it doesn't linger
             try { await EnsureEpicIsClosed(15000, cancellationToken); } catch { }
-            
+
             return captureResult;
         }
 
-        public static void PrepareLauncherForInitialSync(int maxWaitMs = 8000)
+        private static string LauncherLogPath { get { return Path.Combine(EpicSavedPath, "Logs", "EpicGamesLauncher.log"); } }
+
+        /// <summary>
+        /// True when the running launcher's own log names <paramref name="expectedAccountId"/> as signed in. Falls back to true
+        /// only when, after 20 seconds, the log holds no identity at all (Epic changed its log format): the switch must not
+        /// fail forever because of a log change, but a log that names ANOTHER account always fails.
+        /// </summary>
+        private static bool LauncherConfirms(string expectedAccountId, long elapsedMs)
+        {
+            var live = LauncherLog.ReadLive(LauncherLogPath);
+            if (live != null && live.HasIdentity) return live.LoggedIn == true && LauncherLog.Matches(expectedAccountId, live.ShortAccountId);
+            return elapsedMs >= 20000;
+        }
+
+        /// <summary>Who is signed in right now, and how sure that is.</summary>
+        public sealed class LiveIdentity
+        {
+            /// <summary>The signed-in account id, or null when nobody is signed in or it can't be told.</summary>
+            public string AccountId { get; set; }
+            /// <summary>True when the running launcher's own log confirmed <see cref="AccountId"/>.</summary>
+            public bool ConfirmedByLauncher { get; set; }
+            public bool LauncherRunning { get; set; }
+        }
+
+        /// <summary>
+        /// The account that is signed in. While the launcher runs, its own log decides (a value the switcher wrote can't
+        /// confirm itself); while it is closed, the account it will open with (registry / auth files) is reported.
+        /// </summary>
+        public static LiveIdentity GetLiveIdentity(IEnumerable<string> savedAccountIds)
+        {
+            var registryId = GetCurrentAccountId();
+            var running = Globals.IsProcessRunning("EpicGamesLauncher");
+            var result = new LiveIdentity { AccountId = registryId, LauncherRunning = running };
+            if (!running) return result;
+
+            var live = LauncherLog.ReadLive(LauncherLogPath);
+            if (live == null || !live.HasIdentity) return result; // still starting, or the log is unreadable
+            if (live.LoggedIn == false) { result.AccountId = null; return result; }
+            var resolved = LauncherLog.ResolveAccountId(live.ShortAccountId, savedAccountIds, registryId);
+            if (resolved != null) { result.AccountId = resolved; result.ConfirmedByLauncher = true; return result; }
+            // Signed in to an account that isn't saved: only the registry id can name it, and only if it fits the log.
+            result.AccountId = LauncherLog.Matches(registryId, live.ShortAccountId) ? registryId : null;
+            result.ConfirmedByLauncher = result.AccountId != null;
+            return result;
+        }
+
+        /// <summary>
+        /// Starts Epic Games Launcher and waits (up to <paramref name="maxWaitMs"/>) until it has signed in or reports that
+        /// nobody is signed in. Blocks: call it from a background task, never the UI thread.
+        /// </summary>
+        public static void PrepareLauncherForInitialSync(int maxWaitMs = 30000)
         {
             try
             {
-                var waitMs = Math.Max(0, maxWaitMs);
                 var beforeId = GetCurrentAccountId();
                 var launcherStarted = AutoLaunchEpicLauncher(false);
+                if (!launcherStarted) return;
 
-                if (waitMs == 0 || (!launcherStarted && string.IsNullOrWhiteSpace(beforeId))) return;
-
-                var deadline = DateTime.UtcNow.AddMilliseconds(waitMs);
-                var shortDeadline = DateTime.UtcNow.AddMilliseconds(Math.Min(waitMs, 3000));
-                while (DateTime.UtcNow < deadline)
+                var sw = Stopwatch.StartNew();
+                while (sw.ElapsedMilliseconds < Math.Max(0, maxWaitMs))
                 {
-                    var launcherRunning = Globals.IsProcessRunning("EpicGamesLauncher");
-                    var currentId = GetCurrentAccountId();
-                    if (launcherRunning && !string.IsNullOrWhiteSpace(currentId)) break;
-                    if (launcherRunning && !string.IsNullOrWhiteSpace(beforeId) && DateTime.UtcNow >= shortDeadline) break;
+                    var live = LauncherLog.ReadLive(LauncherLogPath);
+                    if (live != null && (live.IsSignedIn || (live.LoggedIn == false && sw.ElapsedMilliseconds > 10000))) break;
                     Thread.Sleep(500);
                 }
 
-                Globals.WriteToLog("[SYNC] Initial launcher sync. Before=" + (string.IsNullOrWhiteSpace(beforeId) ? "NULL" : beforeId) + "; After=" + (GetCurrentAccountId() ?? "NULL"));
+                Globals.WriteToLog("[SYNC] Initial launcher sync. Before=" + Globals.SafeLogId(beforeId) + "; After=" + Globals.SafeLogId(GetCurrentAccountId()) + "; ElapsedMs=" + sw.ElapsedMilliseconds);
             }
             catch (Exception ex)
             {
                 Globals.WriteToLog("[SYNC] Initial launcher sync failed", ex);
             }
+        }
+
+        /// <summary>
+        /// Shows the window of the RUNNING launcher (e.g. when it is hidden in Epic's own tray icon). Epic handles its link
+        /// by bringing the existing window forward; no second launcher is started.
+        /// </summary>
+        public static void BringLauncherToFront()
+        {
+            try { Process.Start(new ProcessStartInfo { FileName = "com.epicgames.launcher://store", UseShellExecute = true }); }
+            catch (Exception ex) { Globals.WriteToLog("[LAUNCHER] Could not bring the launcher to the front", ex); }
         }
 
         public static bool AutoLaunchEpicLauncher(bool minimized = true)
@@ -957,14 +1028,17 @@ namespace Epic_Games_Account_Switcher_Globals
 
                 var currentId = GetCurrentAccountId();
                 var session = ValidateSession(EpicSavedPath, expectedAccountId);
-                var status = "LauncherRunning=True; Current=" + Globals.SafeLogId(currentId) + "; " + ValidationSummary(session);
+                // The registry and auth files were written by the switch itself, so they can't prove who the launcher signed
+                // in. Its own log can: wait until it names the expected account (LauncherConfirms).
+                var launcherConfirms = LauncherConfirms(expectedAccountId, sw.ElapsedMilliseconds);
+                var status = "LauncherRunning=True; Current=" + Globals.SafeLogId(currentId) + "; LauncherLog=" + launcherConfirms + "; " + ValidationSummary(session);
                 if (!string.Equals(status, lastStatus, StringComparison.Ordinal) || sw.ElapsedMilliseconds - lastStatusLogAt >= 5000)
                 {
                     Globals.WriteToLog("[VERIFY] Poll " + status + "; ElapsedMs=" + sw.ElapsedMilliseconds);
                     lastStatus = status;
                     lastStatusLogAt = sw.ElapsedMilliseconds;
                 }
-                if (string.Equals(currentId, expectedAccountId, StringComparison.OrdinalIgnoreCase) && session.IsValid)
+                if (string.Equals(currentId, expectedAccountId, StringComparison.OrdinalIgnoreCase) && session.IsValid && launcherConfirms)
                 {
                     if (!healthySince.HasValue)
                     {
@@ -1332,6 +1406,15 @@ namespace Epic_Games_Account_Switcher_Globals
                     }
                 }
                 catch { }
+                // Epic's files keep the email/name of earlier sign-ins (the switcher writes LastCheckedEmail on every switch),
+                // so never offer a value that already belongs to another saved account.
+                try
+                {
+                    var saved = GetAccounts();
+                    name = IdentityRules.FilterDetectedName(name, id, saved) ?? "N/A";
+                    email = IdentityRules.FilterDetectedEmail(email, id, saved) ?? "N/A";
+                }
+                catch (Exception ex) { Globals.WriteToLog("[DETECT] Could not compare the detected name/email with saved accounts", ex); }
                 var res = new Tuple<string, string, string>(id, name, email);
                 lock (_metadataLock) { _lastDetected = res; }
                 return res;

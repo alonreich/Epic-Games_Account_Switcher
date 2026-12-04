@@ -6,6 +6,10 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <Platforms>x64</Platforms>
     <PlatformTarget>x64</PlatformTarget>
+    <!-- UI Automation (System.Windows.Automation) for the end-to-end smoke test. -->
+    <UseWPF>true</UseWPF>
+    <!-- The app is referenced only so it is built before the tests run (the smoke test starts its exe). -->
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
   </PropertyGroup>
 
   <ItemGroup>
@@ -17,5 +21,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Epic-Games_Account_Switcher-Globals\Epic-Games_Account_Switcher-Globals.csproj" />
+    <ProjectReference Include="..\Epic-Games_Account_Switcher-Client\Epic-Games_Account_Switcher-Client.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 </Project>

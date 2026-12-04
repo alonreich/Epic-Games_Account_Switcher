@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -17,6 +18,12 @@ namespace Epic_Games_Account_Switcher_Client
         private CancellationTokenSource _cts = new CancellationTokenSource();
         private const string ProfileFolderPrefix = "EpicSwitcherWebView2_";
         private readonly string _userDataFolder = Path.Combine(Path.GetTempPath(), ProfileFolderPrefix + Guid.NewGuid().ToString("N"));
+
+        /// <summary>True when the signed-in account was already saved and the user chose to keep the saved one.</summary>
+        public bool KeptExistingAccount { get; private set; }
+
+        /// <summary>True while any sign-in window is open: Epic Games Launcher is closed and restarted on purpose meanwhile.</summary>
+        public static bool IsAnyOpen => Application.Current?.Windows.OfType<EmbeddedLoginWindow>().Any() == true;
 
         public EmbeddedLoginWindow()
         {
@@ -80,7 +87,7 @@ namespace Epic_Games_Account_Switcher_Client
             catch (Exception ex)
             {
                 Globals.WriteToLog("Embedded sign-in: WebView2 initialization failed", ex);
-                new CustomMessageBox(L.T("Sign-In Window Unavailable"), L.T("The sign-in window needs the Microsoft Edge WebView2 Runtime, which could not be started.\n\nInstall or repair \"Microsoft Edge WebView2 Runtime\" from Microsoft, then try again. You can still use ADD SIGNED-IN ACCOUNT with Epic Games Launcher."), MessageBoxVisualStyle.Error).ShowDialog();
+                new CustomMessageBox(L.T("Sign-In Window Unavailable"), L.T("The sign-in window needs the Microsoft Edge WebView2 Runtime, which could not be started.\n\nInstall or repair \"Microsoft Edge WebView2 Runtime\" from Microsoft, then try again. You can also sign in to Epic Games Launcher, then use ADD ACCOUNT."), MessageBoxVisualStyle.Error).ShowDialog();
                 Close();
             }
         }
@@ -185,13 +192,23 @@ namespace Epic_Games_Account_Switcher_Client
                 var result = await AccountService.CaptureFromExchangeCodeAsync(exchangeCode, msg =>
                 {
                     Dispatcher.Invoke(() => LoadingText.Text = msg);
-                }, _cts.Token);
+                }, _cts.Token, existingName => Task.FromResult(Dispatcher.Invoke(() =>
+                    new CustomMessageBox(L.T("Account Already Saved"),
+                        L.T("'{0}' is already saved.\n\nOverwrite its saved sign-in with this one? Its name, email, avatar and notes are kept.", existingName),
+                        L.T("Overwrite"), L.T("Keep Saved One"), null, MessageBoxVisualStyle.Danger).ShowDialog() == true)));
 
                 Dispatcher.Invoke(() =>
                 {
                     if (result.Item1)
                     {
                         DialogResult = true;
+                        Close();
+                    }
+                    else if (result.Item2 == null)
+                    {
+                        // The user kept the account that was already saved: nothing to report as an error.
+                        KeptExistingAccount = true;
+                        DialogResult = false;
                         Close();
                     }
                     else

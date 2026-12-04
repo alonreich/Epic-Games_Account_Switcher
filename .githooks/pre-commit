@@ -1,0 +1,7 @@
+#!/bin/sh
+# Fast safety net before every commit: Strings.resx check, build, unit + contract tests (developer_tools/Run-Checks.ps1 -Fast).
+# Skipped when the commit touches no code, markup, project or resource file.
+if ! git diff --cached --name-only | grep -qiE '\.(cs|xaml|csproj|props|resx|json)$'; then
+  exit 0
+fi
+exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File developer_tools/Run-Checks.ps1 -Fast

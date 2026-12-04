@@ -28,6 +28,8 @@ namespace Epic_Games_Account_Switcher_Client
     public partial class App
     {
         public static string StartPage = "";
+        /// <summary>Started by "Start with Windows": stay in the notification area and don't open Epic Games Launcher.</summary>
+        public static bool StartedFromWindowsStartup { get; private set; }
         private static Mutex _appMutex;
         private static EventWaitHandle _shutdownEvent;
         private static EventWaitHandle _showEvent;
@@ -112,11 +114,10 @@ namespace Epic_Games_Account_Switcher_Client
             UpdateService.CleanupOldDownloads();
             System.Threading.Tasks.Task.Run(() => EmbeddedLoginWindow.CleanupLeftoverProfiles());
             System.Threading.Tasks.Task.Run(() => AccountService.PruneSavedProfileCaches());
-            if (AppSettings.Instance.OpenEpicLauncherOnStartup)
-            {
-                AccountService.PrepareLauncherForInitialSync();
-            }
-            try { new MainWindow().Show(); } catch (Exception ex) { Globals.WriteToLog("[LAUNCH_ERROR]", ex); if (_appMutex != null) { try { _appMutex.Dispose(); } catch { } _appMutex = null; } Environment.Exit(1); }
+            // Opening Epic Games Launcher (setting or frame mode) now happens in the background after the window is shown
+            // (MainWindow.StartLauncherAndDetectAsync), so the window appears at once instead of after up to ~16 seconds.
+            StartedFromWindowsStartup = HasArg(e.Args, StartupRegistration.TrayArgument);
+            try { var window = new MainWindow(); if (StartedFromWindowsStartup) window.StartHiddenInTray(); else window.Show(); } catch (Exception ex) { Globals.WriteToLog("[LAUNCH_ERROR]", ex); if (_appMutex != null) { try { _appMutex.Dispose(); } catch { } _appMutex = null; } Environment.Exit(1); }
         }
 
         public static void IsRunningAlready(bool devMode = false)
@@ -1116,6 +1117,8 @@ namespace Epic_Games_Account_Switcher_Client
             else log("CLEANUP: Saved accounts were kept in " + Globals.UserDataFolder);
             RemovePerUserShortcuts(log);
             try { Registry.CurrentUser.DeleteSubKeyTree(RegPath, false); } catch { }
+            // "Start with Windows" must not point at a removed program.
+            if (StartupRegistration.Set(false, "")) log("CLEANUP: Removed the start-with-Windows entry (if any).");
             _progress.UpdateProgress(100);
             log("SUCCESS: Uninstall complete.");
 

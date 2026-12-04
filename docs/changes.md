@@ -19,6 +19,14 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
 - `UpdateService.PinnedSigningThumbprints` accepts several pinned signers (`thumbprint.txt` + optional `ssl-certificate\trusted-thumbprints.txt`, joined in `Directory.Build.props`), so a future signing certificate can be trusted before releases switch to it.
   - Public: -
 ### Added
+- "Start with Windows" setting (default off): `StartupRegistration` writes HKCU Run `"<exe>" --tray`; `--tray` starts hidden in the notification area (`MainWindow.StartHiddenInTray`). Uninstall removes the value.
+  - Public: The app can now start with Windows, hidden next to the clock (off unless you turn it on).
+- `LauncherLog` reads the running launcher's own log (`EpicAccountId=abc...xyz`, `[EOS SDK: LoggedIn]`) as identity proof; `AccountService.GetLiveIdentity` / `LauncherConfirms` use it for the active card and to confirm a switch. `MainViewModel.RefreshActiveAccountAsync` re-checks every 5 s.
+  - Public: The app now shows which account is really signed in, also when Epic Games Launcher opens after the app.
+- The active card says "In use now" (`Account.LastPlayedDisplay` / `LastUsedLine`).
+  - Public: The account you are signed in to now says "In use now" instead of when it was last used.
+- `LauncherFrameLifecycle` (single rule table) + rewritten `LauncherFrameController`: frame mode follows the launcher when it is minimized, maximized (fit to the work area) or hidden to its tray; the frame X hides both; the switcher exits when the user closes Epic, but holds through planned restarts (switch, sign-in, capture).
+  - Public: In attached mode the app and Epic Games Launcher now move, minimize, hide and close together.
 - `LICENSE` (MIT; Epic's outfit artwork excluded) and `.github/workflows/build.yml` (free GitHub Actions CI: tests + unsigned installer artifact; SignPath signing step activates once its secret/variables exist). Prerequisites for the free SignPath Foundation open-source signing program; steps in `ssl-certificate/README.md`.
   - Public: -
 - Own profile photos: "UPLOAD PHOTO…" in the avatar picker and "ADD YOUR OWN PHOTO…" in Settings open `ImageCropWindow` (drag/wheel/slider/arrow-key crop under a round mask with live previews, EXIF rotation, 512×512 JPEG). Photos are stored in `<user data>\Skin_Icons\Custom` (`SkinLibrary`); uploaded photos can be removed from the picker (right-click or Delete) unless a profile uses them.
@@ -39,6 +47,10 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
   - Public: You can now zoom with Ctrl and the plus, minus and zero keys.
 
 ### Changed
+- One "+ ADD ACCOUNT" button (`MainViewModel.StartCapture`): offers "Save {name}" or "Sign In to Another" when Epic has an unsaved account, else opens the sign-in window. Removed SIGN IN TO ADD… and EXIT FRAME MODE (`DisableLauncherFrameCommand`).
+  - Public: Adding an account is now one button that offers the right next step.
+- Settings: one gear in the title bar (both layouts); BACKUP…, RESTORE…, SHOW LOGS moved into a new DATA section; shorter setting labels; card menu "FIX SIGN-IN…" and "OVERWRITE WITH EPIC'S SIGN-IN…".
+  - Public: Settings now opens from the gear at the top right and also holds backup, restore and logs; labels are shorter.
 - Runtime: all projects except the installer bootstrapper move from .NET Framework 4.8 / C# 7.3 to .NET 10 (`net10.0-windows`, C# 14). The app ships self-contained with ReadyToRun (`Build.cmd` publish), so users need no .NET install; the installer grows from ~2 MB to ~68 MB. `SingleFilePacker` stays on .NET Framework 4.8 (always present on Windows) so the installer itself starts anywhere. NativeAOT/trimming are not used (WPF does not support them).
   - Public: The app now runs on the latest .NET and starts faster. No separate .NET download is needed.
 - Backups are written in one streaming pass (files → ZIP → AES → disk) without temp copies, skip browser cache (`CacheFilter`), store shipped avatars by name and include uploaded photos (`Skin_Icons/Custom`); verify/restore decrypt in memory (temp file only above 64 MB) and restore swaps a staging folder in with a rename (`AccountService.Backup.cs`). Same `EGASBKP2` file format, so older backups still restore and older versions can read new ones. Measured on 9 real profiles: 713 MB → 10.7 MB, backup under 1 s, check 20 ms.
@@ -53,6 +65,12 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
   - Public: Frame mode now stays put while you switch accounts instead of collapsing and wrapping again.
 
 ### Fixed
+- Startup no longer blocks the UI thread waiting for the launcher (`PrepareLauncherForInitialSync` runs in the background after the window shows; `MainWindow.StartLauncherAndDetectAsync`).
+  - Public: The app opens right away and picks up the signed-in account as soon as Epic Games Launcher is ready.
+- Adding an account no longer prefills a name/email belonging to another saved account (`IdentityRules`, used by `CaptureCurrentAccount`, `GetDetectedMetadata`, `CaptureAccountWindow`); a saved account keeps its own name/email on recapture.
+  - Public: Adding an account no longer fills in the email of a different account.
+- Embedded sign-in of an already-saved account asks before overwriting it (`CaptureFromExchangeCodeAsync` confirm callback) and snapshots the previous account before Epic's files are cleared.
+  - Public: Signing in to an account you already saved now asks before replacing it, and the previous account's sign-in is kept safe.
 - Launcher frame reacted slowly: `LauncherFrameController` waited 4 s after the launcher closed/minimized before restoring the normal layout, and enter/exit checks waited for a 250 ms background timer. Exit debounce is now 600 ms, enter 250 ms, with a one-shot check at the exact deadline (account-switch hold unchanged).
   - Public: The switcher now wraps around and releases the Epic Games Launcher almost instantly when it opens or closes.
 - Manual BACKUP said "Backup Saved" without reading the file back: `MainViewModel` now calls `AccountService.VerifyBackupFile` after `BackupAccounts` (a failed check shows "Backup Failed") and reports the verified profile count.
@@ -90,6 +108,7 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
 - New tests: `CacheFilterOnlyMatchesBrowserCache`, `BackupSkipsBrowserCacheAndRoundTripsUploadedPhoto`, `LegacyPerAccountAvatarCopyMapsToShippedAvatar`.
 - `Epic-Games_Account_Switcher-Tests/LocalizationTests.cs` (text lookup, placeholders, case variants, account labels) and `LauncherWindowPlacementTests.cs` (window value rewriting).
 - UI/UX audit of 2026-11-12 (18 findings) resolved; live checks used a dev instance with fake accounts and a stand-in launcher window.
+- Regression safety net: `UiContractTests` (XAML handlers/commands exist, Settings layout, removed buttons stay removed, CustomMessageBox rule), `StringCoverageTests`, `SwitchingRulesTests` (launcher log, identity rules, frame lifecycle, "In use now", startup command) and `AppSmokeTests` (starts the built app in dev mode with temp data, checks it through UI Automation, exits it via the shutdown event). `developer_tools\Run-Checks.ps1`, `.githooks\pre-commit` (fast) / `pre-push` (full), `developer_tools\Install-GitHooks.ps1`; CI runs the Strings.resx check. The test project references the client (build order only) and uses WPF for UI Automation.
 
 ## [3.1.0] - 2026-10-24
 ### Changed

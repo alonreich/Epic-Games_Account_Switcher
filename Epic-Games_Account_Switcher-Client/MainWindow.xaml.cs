@@ -53,7 +53,16 @@ namespace Epic_Games_Account_Switcher_Client
         /// True while an account operation runs and for a short time after it: a switch closes and reopens the launcher, and
         /// the frame should wait for it to come back instead of collapsing to the normal layout in between.
         /// </summary>
-        public bool IsLauncherRestartExpected => (ViewModel != null && ViewModel.IsBusy) || DateTime.UtcNow - _busyEndedAt < TimeSpan.FromSeconds(12);
+        public bool IsLauncherRestartExpected => (ViewModel != null && ViewModel.IsBusy)
+            || DateTime.UtcNow - _busyEndedAt < TimeSpan.FromSeconds(12)
+            || AccountService.SessionOperationLock.CurrentCount == 0
+            || EmbeddedLoginWindow.IsAnyOpen
+            || DateTime.UtcNow < _launcherStartExpectedUntil;
+
+        /// <summary>Set while the app itself is starting Epic Games Launcher (a slow start must not look like "closed").</summary>
+        private DateTime _launcherStartExpectedUntil = DateTime.MinValue;
+        private DispatcherTimer _activeAccountTimer;
+        private bool _initialized;
 
         public MainWindow()
         {
@@ -65,10 +74,13 @@ namespace Epic_Games_Account_Switcher_Client
             ViewModel.OnAccountsChanged += () => ViewModel.RefreshFrameAccounts();
             ViewModel.PropertyChanged += ViewModel_PropertyChanged;
             ViewModel.SwitchCompleted += ViewModel_SwitchCompleted;
+            ViewModel.ActiveAccountChanged += () => { UpdateTrayToolTip(); UpdateTrayContextMenu(); };
             SettingsPopup.CustomPopupPlacementCallback = (popupSize, targetSize, offset) =>
                 new[] { new CustomPopupPlacement(new Point(targetSize.Width - popupSize.Width, targetSize.Height), PopupPrimaryAxis.Horizontal) };
             Activated += (s, e) => _launcherFrame?.OnActivated();
             Loaded += MainWindow_Loaded;
+            // Frame mode: stay invisible until the launcher window is there, so both appear together (see LauncherFrameController).
+            if (AppSettings.Instance.ExperimentalLauncherFrame && !App.StartedFromWindowsStartup) Opacity = 0;
             SizeChanged += (s, e) => UpdateZoomFitLimit();
             if (!ApplySavedWindowPlacement(AppSettings.Instance)) WindowStartupLocation = WindowStartupLocation.CenterScreen;
         }
@@ -342,11 +354,23 @@ namespace Epic_Games_Account_Switcher_Client
         {
             // A click on the button while the popup is open first closes it (light dismiss); don't reopen it straight away.
             if (DateTime.UtcNow - _settingsClosedAt < TimeSpan.FromMilliseconds(250)) return;
-            // The same popup serves the normal header button and the frame-mode button.
-            _settingsOpenedFrom = sender as Button ?? SettingsButton;
-            SettingsPopup.PlacementTarget = _settingsOpenedFrom;
-            SettingsPopup.Placement = ReferenceEquals(_settingsOpenedFrom, SettingsButton) ? PlacementMode.Custom : PlacementMode.Top;
+            // One gear in the title bar serves both the normal and the frame layout.
+            _settingsOpenedFrom = SettingsButton;
+            SettingsPopup.PlacementTarget = SettingsButton;
+            SettingsPopup.Placement = PlacementMode.Custom;
             SettingsPopup.IsOpen = true;
+        }
+
+        private void SettingsBackup_Click(object sender, RoutedEventArgs e)
+        {
+            SettingsPopup.IsOpen = false;
+            if (ViewModel.BackupCommand.CanExecute(null)) ViewModel.BackupCommand.Execute(null);
+        }
+
+        private void SettingsRestore_Click(object sender, RoutedEventArgs e)
+        {
+            SettingsPopup.IsOpen = false;
+            if (ViewModel.RestoreCommand.CanExecute(null)) ViewModel.RestoreCommand.Execute(null);
         }
 
         private void SettingsPopup_Opened(object sender, EventArgs e)
@@ -391,21 +415,101 @@ namespace Epic_Games_Account_Switcher_Client
         {
             ViewModel.IsToastHeld = ToastBorder.IsMouseOver || ToastBorder.IsKeyboardFocusWithin;
         }
-        private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
+        private async void MainWindow_Loaded(object sender, RoutedEventArgs e) => await InitializeAsync();
+
+        /// <summary>One-time startup work. Runs on first show, or right away when the app starts hidden ("Start with Windows").</summary>
+        private async Task InitializeAsync()
         {
+            if (_initialized) return;
+            _initialized = true;
             try
             {
                 await ViewModel.LoadAccountsAsync();
-                await ViewModel.PromptForUnsavedLoginIfNeeded();
                 UpdateTrayIconVisibility();
+                var frame = AppSettings.Instance.ExperimentalLauncherFrame;
+                ApplyLauncherFrameSetting(frame);
+                // Frame mode ties the two windows together, so opening the switcher opens the launcher too.
+                var openLauncher = !App.StartedFromWindowsStartup && (AppSettings.Instance.OpenEpicLauncherOnStartup || frame);
+                if (frame && !App.StartedFromWindowsStartup) _launcherFrame.BeginStartupGate();
+                if (openLauncher) _ = StartLauncherAndDetectAsync();
+                await ViewModel.PromptForUnsavedLoginIfNeeded();
                 StartUnsavedLoginMonitor();
                 _ = ViewModel.CheckForUpdatesOnStartupAsync();
-                ApplyLauncherFrameSetting(AppSettings.Instance.ExperimentalLauncherFrame);
             }
             catch (Exception ex)
             {
                 Globals.WriteToLog("Main window startup load failed", ex);
+                Opacity = 1;
             }
+        }
+
+        /// <summary>
+        /// Opens Epic Games Launcher in the background and, once it has signed in, moves the ACTIVE NOW badge to the right
+        /// card. Never blocks the window (it used to wait up to ~16 seconds before the window even appeared).
+        /// </summary>
+        private async Task StartLauncherAndDetectAsync()
+        {
+            _launcherStartExpectedUntil = DateTime.UtcNow.AddSeconds(45);
+            try
+            {
+                await Task.Run(() => AccountService.PrepareLauncherForInitialSync());
+                await ViewModel.RefreshActiveAccountAsync();
+                await ViewModel.PromptForUnsavedLoginIfNeeded();
+            }
+            catch (Exception ex) { Globals.WriteToLog("Opening Epic Games Launcher at startup failed", ex); }
+            finally { _launcherStartExpectedUntil = DateTime.MinValue; }
+        }
+
+        /// <summary>"Start with Windows": no window, only the notification area icon (frame mode shows the window with the launcher).</summary>
+        public void StartHiddenInTray()
+        {
+            if (!AppSettings.Instance.MinimizeToTray)
+            {
+                // Without the tray icon a hidden window could never be reached: start minimized instead.
+                WindowState = WindowState.Minimized;
+                Show();
+                return;
+            }
+            new WindowInteropHelper(this).EnsureHandle();
+            _ = InitializeAsync();
+        }
+
+        /// <summary>Frame mode: the launcher appeared or was restored, so the switcher shows with it (without stealing focus).</summary>
+        public void ShowWithLauncher()
+        {
+            var activated = ShowActivated;
+            ShowActivated = false;
+            if (!IsVisible) Show();
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            ShowActivated = activated;
+        }
+
+        /// <summary>Frame mode: the launcher was minimized, so the switcher follows.</summary>
+        public void MinimizeWithLauncher()
+        {
+            if (WindowState != WindowState.Minimized) WindowState = WindowState.Minimized;
+        }
+
+        /// <summary>Frame mode: the launcher window was hidden (or the frame was closed): hide the switcher too.</summary>
+        public void HideWithLauncher()
+        {
+            SettingsPopup.IsOpen = false;
+            if (AppSettings.Instance.MinimizeToTray && _notifyIcon != null) HideToTray();
+            else if (WindowState != WindowState.Minimized) WindowState = WindowState.Minimized;
+        }
+
+        /// <summary>Frame mode: the user closed Epic Games Launcher, so the switcher closes too (never during a switch).</summary>
+        public void ExitBecauseLauncherClosed()
+        {
+            if (IsLauncherRestartExpected) return;
+            ExitApplication();
+        }
+
+        /// <summary>Frame mode startup: the launcher didn't open in time, so the normal dashboard is shown instead.</summary>
+        public void OnLauncherDidNotOpen()
+        {
+            Opacity = 1;
+            if (IsVisible) ViewModel?.ShowToast(L.T("Epic Games Launcher didn't open yet. It will be wrapped as soon as it does."));
         }
 
         private void StartUnsavedLoginMonitor()
@@ -421,6 +525,16 @@ namespace Epic_Games_Account_Switcher_Client
                 finally { _isUnsavedLoginScanRunning = false; }
             };
             _unsavedLoginTimer.Start();
+
+            // Who is signed in can change at any time (the launcher finishes signing in late, or the user signs in to
+            // another account inside it): re-check every few seconds so ACTIVE NOW never stays on the wrong card.
+            _activeAccountTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+            _activeAccountTimer.Tick += async (s, args) =>
+            {
+                if (_isDragInProgress || ViewModel == null || ViewModel.IsBusy || AccountService.SessionOperationLock.CurrentCount == 0) return;
+                await ViewModel.RefreshActiveAccountAsync();
+            };
+            _activeAccountTimer.Start();
 
             _clockTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
             _clockTimer.Tick += (s, args) => { if (IsVisible && !_isDragInProgress) ViewModel?.RefreshRelativeTimes(); };
@@ -449,6 +563,9 @@ namespace Epic_Games_Account_Switcher_Client
         {
             base.OnStateChanged(e);
             UpdateMaximizeButton();
+            // Frame mode: the two windows minimize and restore together.
+            if (WindowState == WindowState.Minimized) _launcherFrame?.OnSwitcherMinimized();
+            else _launcherFrame?.OnSwitcherRestored();
             if (WindowState == WindowState.Minimized && AppSettings.Instance.MinimizeToTray)
             {
                 HideToTray();
@@ -476,6 +593,7 @@ namespace Epic_Games_Account_Switcher_Client
         public void SetFrameLayout(bool frame)
         {
             ViewModel?.RefreshFrameAccounts();
+            if (ViewModel != null) ViewModel.IsFrameActive = frame;
             FrameContent.Visibility = frame ? Visibility.Visible : Visibility.Collapsed;
             NormalContent.Visibility = frame ? Visibility.Collapsed : Visibility.Visible;
             // The frame takes its size from the launcher, so maximizing it makes no sense.
@@ -537,6 +655,13 @@ namespace Epic_Games_Account_Switcher_Client
 
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
+            // Frame mode: the close button hides both windows. Nothing is closed, so downloads and games keep running.
+            if (!_isExplicitExit && _launcherFrame != null && _launcherFrame.IsActive)
+            {
+                e.Cancel = true;
+                _launcherFrame.HideBoth();
+                return;
+            }
             if (AppSettings.Instance.MinimizeToTray && !_isExplicitExit)
             {
                 e.Cancel = true;
@@ -565,6 +690,7 @@ namespace Epic_Games_Account_Switcher_Client
             try { ViewModel.Shutdown(); } catch { }
             try { if (_unsavedLoginTimer != null) _unsavedLoginTimer.Stop(); } catch { }
             try { if (_clockTimer != null) _clockTimer.Stop(); } catch { }
+            try { if (_activeAccountTimer != null) _activeAccountTimer.Stop(); } catch { }
             SaveWindowPlacement();
             AppSettings.SaveSettings();
             base.OnClosing(e);
@@ -692,6 +818,7 @@ namespace Epic_Games_Account_Switcher_Client
         {
             Show();
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            else _launcherFrame?.OnSwitcherRestored(); // state didn't change (hidden while Normal): bring the launcher back too
             Activate();
             Focus();
         }
@@ -760,6 +887,7 @@ namespace Epic_Games_Account_Switcher_Client
         private void Close_Click(object sender, RoutedEventArgs e) => Close();
         private void ShowLogs_Click(object sender, RoutedEventArgs e)
         {
+            SettingsPopup.IsOpen = false;
             try
             {
                 var logPath = Globals.GetLogPath();

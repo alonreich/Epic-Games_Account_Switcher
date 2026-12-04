@@ -25,7 +25,11 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Test
+      - name: Strings.resx up to date
+        shell: pwsh
+        run: ./developer_tools/Extract-Strings.ps1 -Check
+
+      - name: Test (unit, contract, strings; the desktop smoke test skips itself in CI)
         run: dotnet test Epic-Games_Account_Switcher-Tests/Epic-Games_Account_Switcher-Tests.csproj -c Release -r win-x64 -v minimal
 
       - name: Publish app (self-contained, ReadyToRun)

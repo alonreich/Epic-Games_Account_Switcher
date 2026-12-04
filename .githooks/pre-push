@@ -1,0 +1,3 @@
+#!/bin/sh
+# Full safety net before every push: everything in pre-commit plus the end-to-end smoke test of the real app.
+exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File developer_tools/Run-Checks.ps1

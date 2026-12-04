@@ -117,7 +117,7 @@ namespace Epic_Games_Account_Switcher_Globals
                 {
                     var accs = JsonConvert.DeserializeObject<List<Account>>(File.ReadAllText(AccountsJsonPath)) ?? new List<Account>();
                     foreach (var a in accs) NormalizeAccount(a);
-                    MarkActiveAccount(accs, GetCurrentAccountId());
+                    MarkActiveAccount(accs, GetLiveIdentity(accs.Select(a => a.Id)).AccountId);
                     _accountsFileUnreadableAndUnsaved = false;
                     return accs;
                 }

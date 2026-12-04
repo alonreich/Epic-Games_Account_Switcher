@@ -29,9 +29,9 @@
                     <TextBlock Text="&#xE8C8;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource IconFill}" FontSize="14"/>
                 </MenuItem.Icon>
             </MenuItem>
-            <MenuItem Header="{local:T 'RELOAD SAVED SIGN-IN…'}" Command="{Binding PlacementTarget.Tag.ReloadSignInCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+            <MenuItem Header="{local:T 'FIX SIGN-IN…'}" Command="{Binding PlacementTarget.Tag.ReloadSignInCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
                       Visibility="{Binding IsActive, Converter={StaticResource BooleanToVisibilityConverter}}"
-                      ToolTip="{local:T 'Closes Epic Games Launcher and restores this account\'s saved sign-in again. Use it when the launcher asks you to sign in.'}">
+                      ToolTip="{local:T 'Reopens Epic Games Launcher with this account\'s saved sign-in. Use it when Epic asks you to sign in.'}">
                 <MenuItem.Icon>
                     <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource IconFill}" FontSize="14"/>
                 </MenuItem.Icon>
@@ -48,7 +48,7 @@
                 </MenuItem.Icon>
             </MenuItem>
             <Separator/>
-            <MenuItem Header="{local:T 'REPLACE WITH CURRENT EPIC LOGIN…'}" Command="{Binding PlacementTarget.Tag.SaveCurrentProfileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" Foreground="{DynamicResource WarningForeground}" ToolTip="{local:T 'Overwrites this account\'s saved sign-in with the account currently signed in to Epic Games Launcher.'}">
+            <MenuItem Header="{local:T 'OVERWRITE WITH EPIC\'S SIGN-IN…'}" Command="{Binding PlacementTarget.Tag.SaveCurrentProfileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" Foreground="{DynamicResource WarningForeground}" ToolTip="{local:T 'Overwrites this account\'s saved sign-in with the account signed in to Epic Games Launcher now.'}">
                 <MenuItem.Icon>
                     <TextBlock Text="&#xE895;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource WarningForeground}" FontSize="14"/>
                 </MenuItem.Icon>
@@ -319,6 +319,8 @@
                     <TextBlock Text="{Binding AppVersionLabel}" Foreground="{DynamicResource SubTextForeground}" FontSize="11" Margin="10,0,0,0" ToolTip="{local:T 'Installed version'}"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <!-- One Settings button for both layouts, in the title bar where every app keeps it. -->
+                    <Button x:Name="SettingsButton" Content="&#xE713;" FontFamily="Segoe MDL2 Assets" Width="40" Click="Settings_Click" Style="{StaticResource BtnMin}" ToolTip="{local:T 'Settings'}" AutomationProperties.Name="{local:T 'Settings'}"/>
                     <Button Content="&#xE921;" FontFamily="Segoe MDL2 Assets" Width="40" Click="Minimize_Click" Style="{StaticResource BtnMin}" ToolTip="{local:T 'Minimize'}" AutomationProperties.Name="{local:T 'Minimize window'}"/>
                     <Button x:Name="MaximizeButton" Content="&#xE922;" FontFamily="Segoe MDL2 Assets" Width="40" Click="Maximize_Click" Style="{StaticResource BtnMin}" ToolTip="{local:T 'Maximize'}" AutomationProperties.Name="{local:T 'Maximize window'}"/>
                     <Button Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" Width="40" Click="Close_Click" Style="{StaticResource BtnClose}" ToolTip="{Binding CloseButtonToolTip}" AutomationProperties.Name="{local:T 'Close window'}"/>
@@ -340,7 +342,7 @@
             </Grid.RowDefinitions>
             <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding UsageTrackerSummary}" Foreground="{DynamicResource SubTextForeground}" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="12,0"/>
             <!-- Frame mode keeps the two notices of the normal layout as compact buttons in the side bands. -->
-            <Button Grid.Row="0" Grid.Column="0" Content="{local:T '+ SAVE SIGNED-IN ACCOUNT'}" Command="{Binding CaptureUnsavedLoginCommand}" Style="{StaticResource OkButton}" Padding="10,4" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center"
+            <Button Grid.Row="0" Grid.Column="0" Content="{local:T '+ SAVE ACCOUNT'}" Command="{Binding CaptureUnsavedLoginCommand}" Style="{StaticResource OkButton}" Padding="10,4" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center"
                     Visibility="{Binding HasUnsavedLoginSuggestion, Converter={StaticResource BooleanToVisibilityConverter}}"
                     ToolTip="{Binding UnsavedLoginToolTip}" AutomationProperties.Name="{local:T 'Save signed-in account'}"/>
             <Button Grid.Row="0" Grid.Column="2" Command="{Binding InstallUpdateCommand}" Style="{StaticResource OkButton}" Background="{DynamicResource SuccessBackground}" Padding="10,4" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -373,15 +375,7 @@
                 <ItemsControl ItemsSource="{Binding FrameRightAccounts}" ItemTemplate="{StaticResource CompactCardTemplate}" Margin="0,4"/>
             </ScrollViewer>
             <StackPanel Grid.Row="2" Grid.ColumnSpan="3" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <Button Content="{local:T 'SIGN IN TO ADD…'}" Style="{StaticResource SecondaryButton}" Padding="18,7" FontSize="11" Command="{Binding FastLoginCommand}" Margin="0,0,10,0" ToolTip="{local:T 'Sign in to an Epic account in a secure window and save it, without opening Epic Games Launcher.'}" AutomationProperties.Name="{local:T 'Sign in to add an account'}"/>
-                <Button Content="{local:T '+ ADD SIGNED-IN ACCOUNT'}" Style="{StaticResource OkButton}" Padding="18,7" FontSize="11" Command="{Binding AddAccountCommand}" Margin="0,0,10,0" ToolTip="{local:T 'Save the account currently signed in to Epic Games Launcher.'}" AutomationProperties.Name="{local:T 'Add the account signed in to Epic Games Launcher'}"/>
-                <Button Style="{StaticResource SecondaryButton}" Padding="14,7" FontSize="11" Margin="0,0,10,0" Click="Settings_Click" ToolTip="{local:T 'Show settings'}" AutomationProperties.Name="{local:T 'Settings'}">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBlock Text="{local:T 'SETTINGS'}" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Button>
-                <Button Content="{local:T 'EXIT FRAME MODE'}" Style="{StaticResource SecondaryButton}" Padding="18,7" FontSize="11" Command="{Binding DisableLauncherFrameCommand}" ToolTip="{local:T 'Turn off the experimental launcher frame.'}" AutomationProperties.Name="{local:T 'Exit frame mode'}"/>
+                <Button Content="{local:T '+ ADD ACCOUNT'}" Style="{StaticResource OkButton}" Padding="18,7" FontSize="11" Command="{Binding AddAccountCommand}" ToolTip="{local:T 'Save the Epic account you are signed in to, or sign in to another one.'}" AutomationProperties.Name="{local:T 'Add account'}"/>
             </StackPanel>
         </Grid>
 
@@ -410,18 +404,9 @@
                     <TextBlock Text="{Binding UsageTrackerSummary}" Foreground="{DynamicResource SubTextForeground}" FontSize="14" Margin="0,5,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Button Content="{local:T 'SIGN IN TO ADD…'}" Style="{StaticResource SecondaryButton}" Padding="18,9" Command="{Binding FastLoginCommand}" FontSize="13" Margin="0,0,10,0"
+                    <Button Content="{local:T '+ ADD ACCOUNT'}" Style="{StaticResource OkButton}" Padding="18,9" Command="{Binding AddAccountCommand}" FontSize="13"
                             Visibility="{Binding HasAccounts, Converter={StaticResource BooleanToVisibilityConverter}}"
-                            ToolTip="{local:T 'Sign in to an Epic account in a secure window and save it, without opening Epic Games Launcher.'}" AutomationProperties.Name="{local:T 'Sign in to add an account'}"/>
-                    <Button Content="{local:T '+ ADD SIGNED-IN ACCOUNT'}" Style="{StaticResource OkButton}" Padding="18,9" Command="{Binding AddAccountCommand}" FontSize="13" Margin="0,0,10,0"
-                            Visibility="{Binding HasAccounts, Converter={StaticResource BooleanToVisibilityConverter}}"
-                            ToolTip="{local:T 'Save the account currently signed in to Epic Games Launcher.'}" AutomationProperties.Name="{local:T 'Add the account signed in to Epic Games Launcher'}"/>
-                    <Button x:Name="SettingsButton" Style="{StaticResource SecondaryButton}" Padding="14,9" FontSize="13" Click="Settings_Click" ToolTip="{local:T 'Show settings'}" AutomationProperties.Name="{local:T 'Settings'}">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBlock Text="{local:T 'SETTINGS'}" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
+                            ToolTip="{local:T 'Save the Epic account you are signed in to, or sign in to another one.'}" AutomationProperties.Name="{local:T 'Add account'}"/>
                 </StackPanel>
             </Grid>
             </Border>
@@ -482,10 +467,8 @@
                 <TextBlock Text="&#xE8FA;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource IconFill}" FontSize="48" HorizontalAlignment="Center" Margin="0,0,0,15"/>
                 <TextBlock Text="{Binding EmptyStateTitle}" Foreground="{DynamicResource PrimaryTextForeground}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
                 <TextBlock Text="{Binding EmptyStateSubtitle}" Foreground="{DynamicResource SubTextForeground}" FontSize="14" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="620" Margin="20,8,20,18"/>
-                <Button Content="{local:T '+ ADD SIGNED-IN ACCOUNT'}" Command="{Binding AddAccountCommand}" Style="{StaticResource OkButton}" Padding="26,11" FontSize="14" HorizontalAlignment="Center"
-                        ToolTip="{local:T 'Save the account currently signed in to Epic Games Launcher.'}" AutomationProperties.Name="{local:T 'Add the account signed in to Epic Games Launcher'}"/>
-                <Button Content="{local:T 'Or sign in to another Epic account…'}" Command="{Binding FastLoginCommand}" Style="{StaticResource SecondaryButton}" Padding="16,7" FontSize="12" HorizontalAlignment="Center" Margin="0,12,0,0"
-                        ToolTip="{local:T 'Sign in to an Epic account in a secure window and save it, without opening Epic Games Launcher.'}" AutomationProperties.Name="{local:T 'Sign in to add an account'}"/>
+                <Button Content="{local:T '+ ADD ACCOUNT'}" Command="{Binding AddAccountCommand}" Style="{StaticResource OkButton}" Padding="26,11" FontSize="14" HorizontalAlignment="Center"
+                        ToolTip="{local:T 'Save the Epic account you are signed in to, or sign in to another one.'}" AutomationProperties.Name="{local:T 'Add account'}"/>
             </StackPanel>
 
             <Border x:Name="UpdateBanner" Grid.Row="3" HorizontalAlignment="Center" Margin="30,8,30,0" Padding="18,14" CornerRadius="12" MaxWidth="820"
@@ -527,29 +510,17 @@
                 </Grid>
             </Border>
 
+            <!-- Backup, restore and logs live in Settings (reachable in both layouts); only zoom stays here. -->
             <Grid Grid.Row="4" Margin="30,12,30,18">
-                <!-- Side groups take their own width and the zoom group the rest, so the groups can never overlap in a narrow window. -->
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <Button Grid.Column="0" Content="{local:T 'SHOW LOGS'}" Click="ShowLogs_Click" MinWidth="118" Height="34" Padding="16,8" HorizontalAlignment="Left" Style="{StaticResource SecondaryButton}" FontSize="11" ToolTip="{local:T 'Open the app\'s log file, useful when reporting a problem.'}" AutomationProperties.Name="{local:T 'Open app log file'}"/>
-
-                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12,0">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12,0">
                     <Button Content="-" Command="{Binding ZoomOutCommand}" Width="36" Height="34" Padding="0" Style="{StaticResource SecondaryButton}" FontSize="16" FontWeight="Bold" ToolTip="{local:T 'Zoom out (Ctrl + Minus, or Ctrl + mouse wheel down)'}" AutomationProperties.Name="{local:T 'Zoom out'}"/>
                     <Button Content="{Binding ZoomDisplayLabel}" Command="{Binding ZoomResetCommand}" MinWidth="64" Height="34" Padding="12,6" Margin="8,0,8,0" Style="{StaticResource SecondaryButton}" FontSize="11" FontWeight="Bold" ToolTip="{local:T 'Reset zoom to 100% (Ctrl + 0)'}" AutomationProperties.Name="{local:T 'Reset zoom to 100 percent'}"/>
                     <Button Content="+" Command="{Binding ZoomInCommand}" Width="36" Height="34" Padding="0" Style="{StaticResource SecondaryButton}" FontSize="16" FontWeight="Bold" ToolTip="{Binding ZoomInToolTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{local:T 'Zoom in'}"/>
                 </StackPanel>
-
-                <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Content="{local:T 'RESTORE'}" Command="{Binding RestoreCommand}" MinWidth="118" Height="34" Padding="16,8" Margin="0,0,10,0" Style="{StaticResource SecondaryButton}" FontSize="11" ToolTip="{local:T 'Replace your saved accounts with the ones in a backup file.'}" AutomationProperties.Name="{local:T 'Restore backup'}"/>
-                    <Button Content="{local:T 'BACKUP'}" Command="{Binding BackupCommand}" MinWidth="118" Height="34" Padding="16,8" Style="{StaticResource SecondaryButton}" FontSize="11" ToolTip="{Binding BackupToolTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{local:T 'Create backup'}" AutomationProperties.HelpText="{Binding BackupToolTip}"/>
-                </StackPanel>
             </Grid>
         </Grid>
 
-        <!-- Shared by the header SETTINGS button and the frame-mode SETTINGS button (placement set when opened). -->
+        <!-- Opened by the title-bar gear in both layouts. -->
         <Popup x:Name="SettingsPopup" PlacementTarget="{Binding ElementName=SettingsButton}" Placement="Custom" StaysOpen="False" AllowsTransparency="True"
                Opened="SettingsPopup_Opened" Closed="SettingsPopup_Closed">
             <Border Background="{DynamicResource BtnBackgroundActive}" BorderBrush="{DynamicResource BtnBorder}" BorderThickness="1" CornerRadius="8" Padding="18" Margin="0,6,8,8" Width="430"
@@ -572,53 +543,68 @@
                     </CheckBox>
                     <CheckBox IsChecked="{Binding PromptOnUnsavedLoginSetting, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                               Margin="0,0,0,8"
-                              AutomationProperties.Name="{local:T 'Offer to save a signed-in account that is not saved yet'}"
+                              AutomationProperties.Name="{local:T 'Offer to save new sign-ins'}"
                               ToolTip="{local:T 'Shows a banner when the account signed in to Epic Games Launcher is not saved here yet.'}">
-                        <TextBlock Text="{local:T 'Offer to save a signed-in account that isn\'t saved yet'}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{local:T 'Offer to save new sign-ins'}" TextWrapping="Wrap"/>
                     </CheckBox>
                     <CheckBox IsChecked="{Binding MinimizeToTraySetting, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                              Margin="0,0,0,14"
-                              AutomationProperties.Name="{local:T 'Keep running in the notification area when closed or minimized'}"
+                              Margin="0,0,0,8"
+                              AutomationProperties.Name="{local:T 'Keep running in tray'}"
                               ToolTip="{local:T 'Closing or minimizing hides the window to the notification area (next to the clock), where you can switch accounts from the icon\'s menu.'}">
-                        <TextBlock Text="{local:T 'Keep running in the notification area when closed or minimized'}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{local:T 'Keep running in tray'}" TextWrapping="Wrap"/>
+                    </CheckBox>
+                    <CheckBox IsChecked="{Binding StartWithWindowsSetting, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                              Margin="0,0,0,14"
+                              AutomationProperties.Name="{local:T 'Start with Windows'}"
+                              ToolTip="{local:T 'Starts hidden in the notification area when you sign in to Windows.'}">
+                        <TextBlock Text="{local:T 'Start with Windows'}" TextWrapping="Wrap"/>
                     </CheckBox>
 
                     <TextBlock Text="{local:T 'EPIC GAMES LAUNCHER'}" Style="{StaticResource SettingsHeading}"/>
                     <CheckBox IsChecked="{Binding OpenEpicLauncherOnStartupSetting, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                               Margin="0,0,0,8"
-                              AutomationProperties.Name="{local:T 'Open Epic Games Launcher when this app starts'}"
+                              AutomationProperties.Name="{local:T 'Open launcher on start'}"
                               ToolTip="{local:T 'Helps detect the signed-in account, but may show that account as online to friends.'}">
-                        <TextBlock Text="{local:T 'Open Epic Games Launcher when this app starts (detects the signed-in account more reliably)'}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{local:T 'Open launcher on start'}" TextWrapping="Wrap"/>
                     </CheckBox>
                     <CheckBox IsChecked="{Binding KeepLauncherWindowPlacementSetting, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                               Margin="0,0,0,8"
-                              AutomationProperties.Name="{local:T 'Keep Epic Games Launcher in the same place for every account'}"
+                              AutomationProperties.Name="{local:T 'Keep launcher position'}"
                               ToolTip="{local:T 'After a switch the launcher reopens with the size and position it had just before. Turn off to let every account bring back its own launcher window size and position.'}">
-                        <TextBlock Text="{local:T 'Keep Epic Games Launcher in the same place for every account'}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{local:T 'Keep launcher position'}" TextWrapping="Wrap"/>
                     </CheckBox>
                     <CheckBox IsChecked="{Binding ExperimentalLauncherFrameSetting, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                               Margin="0,0,0,14"
-                              AutomationProperties.Name="{local:T 'Wrap around Epic Games Launcher (experimental)'}"
-                              ToolTip="{local:T 'EXPERIMENTAL: when Epic Games Launcher is open, this window wraps around it like a frame with smaller account cards on both sides.'}">
-                        <TextBlock Text="{local:T 'Wrap around Epic Games Launcher when it is open (experimental)'}" TextWrapping="Wrap"/>
+                              AutomationProperties.Name="{local:T 'Attach to launcher (beta)'}"
+                              ToolTip="{local:T 'This window wraps around Epic Games Launcher like a frame, with account cards on both sides. They move, minimize and hide together.'}">
+                        <TextBlock Text="{local:T 'Attach to launcher (beta)'}" TextWrapping="Wrap"/>
                     </CheckBox>
 
                     <TextBlock Text="{local:T 'PROFILE PICTURES'}" Style="{StaticResource SettingsHeading}"/>
-                    <TextBlock Text="{local:T 'Add your own photos to the avatar collection. You choose how each photo fits the round frame. Backups include them.'}" TextWrapping="Wrap" Foreground="{DynamicResource SubTextForeground}" FontSize="12" Margin="0,0,0,8"/>
-                    <Button Content="{local:T 'ADD YOUR OWN PHOTO…'}" Click="AddPhoto_Click" Style="{StaticResource SecondaryButton}" Padding="16,6" FontSize="11" HorizontalAlignment="Left" Margin="0,0,0,14"
-                            ToolTip="{local:T 'Pick a picture, then move and zoom it to fit the circle. It then appears in every profile\'s avatar picker.'}" AutomationProperties.Name="{local:T 'Add your own photo'}"/>
+                    <Button Content="{local:T 'ADD PHOTO…'}" Click="AddPhoto_Click" Style="{StaticResource SecondaryButton}" Padding="16,6" FontSize="11" HorizontalAlignment="Left" Margin="0,0,0,14"
+                            ToolTip="{local:T 'Pick a picture, then move and zoom it to fit the circle. It then appears in every profile\'s avatar picker.'}" AutomationProperties.Name="{local:T 'Add photo'}"/>
 
                     <TextBlock Text="{local:T 'UPDATES'}" Style="{StaticResource SettingsHeading}"/>
                     <CheckBox IsChecked="{Binding AutoCheckForUpdatesSetting, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                               Margin="0,0,0,8"
-                              AutomationProperties.Name="{local:T 'Check for updates automatically'}"
+                              AutomationProperties.Name="{local:T 'Check for updates daily'}"
                               ToolTip="{local:T 'Checks GitHub for a newer version at most once a day. Nothing is downloaded or installed without your click.'}">
-                        <TextBlock Text="{local:T 'Check for updates automatically (once a day)'}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{local:T 'Check for updates daily'}" TextWrapping="Wrap"/>
                     </CheckBox>
-                    <Button Content="{local:T 'CHECK FOR UPDATES NOW'}" Command="{Binding CheckForUpdatesCommand}" Style="{StaticResource SecondaryButton}" Padding="16,6" FontSize="11" HorizontalAlignment="Left" ToolTip="{local:T 'Check GitHub for a newer version right now.'}" AutomationProperties.Name="{local:T 'Check for updates now'}"/>
+                    <Button Content="{local:T 'CHECK NOW'}" Command="{Binding CheckForUpdatesCommand}" Style="{StaticResource SecondaryButton}" Padding="16,6" FontSize="11" HorizontalAlignment="Left" Margin="0,0,0,14" ToolTip="{local:T 'Check GitHub for a newer version right now.'}" AutomationProperties.Name="{local:T 'Check for updates now'}"/>
+
+                    <TextBlock Text="{local:T 'DATA'}" Style="{StaticResource SettingsHeading}"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="{local:T 'BACKUP…'}" Click="SettingsBackup_Click" Style="{StaticResource SecondaryButton}" Padding="16,6" FontSize="11" Margin="0,0,8,0"
+                                ToolTip="{Binding BackupToolTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{local:T 'Create backup'}"/>
+                        <Button Content="{local:T 'RESTORE…'}" Click="SettingsRestore_Click" Style="{StaticResource SecondaryButton}" Padding="16,6" FontSize="11" Margin="0,0,8,0"
+                                ToolTip="{local:T 'Replace your saved accounts with the ones in a backup file.'}" AutomationProperties.Name="{local:T 'Restore backup'}"/>
+                        <Button Content="{local:T 'SHOW LOGS'}" Click="ShowLogs_Click" Style="{StaticResource SecondaryButton}" Padding="16,6" FontSize="11"
+                                ToolTip="{local:T 'Open the app\'s log file, useful when reporting a problem.'}" AutomationProperties.Name="{local:T 'Open app log file'}"/>
+                    </StackPanel>
 
                     <Separator Margin="0,14,0,12" Background="{DynamicResource BtnBorder}"/>
-                    <Button Content="{local:T 'EXIT APP'}" Click="ExitApp_Click" Style="{StaticResource SecondaryButton}" Padding="16,6" FontSize="11" HorizontalAlignment="Left" ToolTip="{local:T 'Close the app completely, even when it is set to keep running in the notification area.'}" AutomationProperties.Name="{local:T 'Exit the app'}"/>
+                    <Button Content="{local:T 'EXIT'}" Click="ExitApp_Click" Style="{StaticResource SecondaryButton}" Padding="16,6" FontSize="11" HorizontalAlignment="Left" ToolTip="{local:T 'Close the app completely, even when it is set to keep running in the notification area.'}" AutomationProperties.Name="{local:T 'Exit the app'}"/>
                 </StackPanel>
             </Border>
         </Popup>

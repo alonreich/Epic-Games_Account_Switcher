@@ -35,9 +35,12 @@ Distribution: one signed single-file installer EXE published on GitHub Releases;
 | `.\Release.cmd` | `Release.cmd X.Y.Z`: clean-tree/main checks, version bump, notes check, Build.cmd, notes promotion, commit, annotated tag, push, `gh release create`. Sets the Windows PowerShell module path like Build.cmd. |
 | `.\developer_tools\Release-Notes.ps1` | Validates/promotes docs\changes.md -> docs\CHANGELOG.md + GitHub release body. Enforces jargon-free Public lines and history growth. |
 | `.\developer_tools\Extract-Strings.ps1` | Regenerates `Globals\Strings.resx` from all `L.T("...")` / `{local:T '...'}` texts. `-Check` only verifies it is current. Run after adding or changing UI text. |
+| `.\developer_tools\Run-Checks.ps1` | The safety net: Strings.resx check + build + all tests. `-Fast` skips the app smoke test. Run by the git hooks. |
+| `.\developer_tools\Install-GitHooks.ps1` | Run once per clone: `git config core.hooksPath .githooks`. |
+| `.\.githooks\pre-commit`, `pre-push` | pre-commit: `Run-Checks.ps1 -Fast` (only when code/markup/project/resource files are staged). pre-push: full `Run-Checks.ps1`. |
 | `.\developer_tools\*.py` | Maintenance helpers (code extraction / comment removal). |
 | `.\ssl-certificate\` | Free self-signed code signing: Create-CodeSigningCert.ps1 (one-time), Sign-File.ps1 (used by Build.cmd), public .cer + thumbprint.txt (COMMITTED on purpose: every build embeds the update pin). Optional `trusted-thumbprints.txt` = extra trusted signers (one per line, e.g. SignPath). `private\` is git-ignored. |
-| `.\.github\workflows\build.yml` | CI (GitHub Actions, free): tests + unsigned installer artifact on push/PR to main; SignPath signing step runs once its secret/variables exist. Releases still come from Release.cmd. |
+| `.\.github\workflows\build.yml` | CI (GitHub Actions, free): Strings.resx check + tests (the desktop smoke test skips itself) + unsigned installer artifact on push/PR to main; SignPath signing step runs once its secret/variables exist. Releases still come from Release.cmd. |
 | `.\LICENSE` | MIT (needed for free open-source signing). Epic's outfit artwork in `Skin_Icons\` is excluded. |
 | `Epic-Games_Account_Switcher-Client\` | **WPF UI Layer** (assembly `Epic-Games_Account_Switcher.exe`). |
 | `  - App.xaml.cs` | App lifecycle, single-instance mutex, named events `Local\EpicGamesAccountSwitcher.ShutdownRequest` (graceful exit) and `.ShowRequest` (second launch shows the window), INSTALLER (user phase + elevated machine phase) and UNINSTALLER. |
@@ -65,12 +68,16 @@ Distribution: one signed single-file installer EXE published on GitHub Releases;
 | `  - AppVersion.cs` | Version read-back + SemVer/legacy comparison. |
 | `  - UpdateService.cs` | GitHub Releases check, download, SHA-256 + Authenticode/thumbprint verification, installer launch (`--installing --update`). |
 | `  - AppSettings.cs` | `appsettings.json` singleton (incl. update + experimental settings, `KeepLauncherWindowPlacement`, `WindowMaximized`). |
+| `  - LauncherLog.cs` | Reads who the RUNNING launcher signed in from its own log (`EpicAccountId=abc...xyz`, `[EOS SDK: LoggedIn]`): identity proof the switcher did not write itself. |
+| `  - IdentityRules.cs` | Detected name/email are trusted only when no other saved account owns them, and never replace what the user typed. |
+| `  - LauncherFrameLifecycle.cs` | Frame mode's single rule table (wrap, minimize, hide, hold for a planned restart, exit when the user closed Epic). Applied by `Client\LauncherFrameController.cs`. |
+| `  - StartupRegistration.cs` | "Start with Windows": HKCU Run value `"<exe>" --tray`. |
 | `  - LauncherWindowPlacement.cs` | Reads the launcher's real window rectangle before a switch stops it and rewrites the `MainLauncherWindow` setting with it. |
 | `  - L.cs`, `Strings.resx` | Localization: `L.T("English text", args)`; the English text is the resource key. `Strings.resx` is GENERATED (Extract-Strings.ps1); a translation is `Strings.<culture>.resx`. |
 | `  - Globals.cs` | I/O helpers, logging, install paths (`InstallDirectory`), shortcut creation, shell-folder probing. |
 | `  - AccountModel.cs`, `CredentialService.cs`, `Registry.cs`, `Windows.cs` | Account model + DPAPI, Credential Manager, registry helpers, Win32 interop. |
 | `SingleFilePacker\` | Installer bootstrapper (asInvoker): payload SHA-256 check, extraction (user %TEMP% or admin-only Program Files folder when elevated), waits for setup, cleans up. |
-| `Epic-Games_Account_Switcher-Tests\` | MSTest: backup encryption, restore safety, path traversal, cache filter, uploaded-photo backup round trip, auth validation, version comparison, localization lookup, launcher window value rewriting. Run by Build.cmd. |
+| `Epic-Games_Account_Switcher-Tests\` | MSTest: backup encryption, restore safety, path traversal, cache filter, uploaded-photo backup round trip, auth validation, version comparison, localization lookup, launcher window value rewriting, launcher-log identity, identity rules, frame lifecycle, "In use now". `UiContractTests`: XAML handlers/commands exist, Settings layout, removed buttons stay removed. `StringCoverageTests`: every UI text is in Strings.resx. `AppSmokeTests` (category Smoke): starts the built app in dev mode with temp data, checks the window and Settings via UI Automation, exits it gracefully. Run by Build.cmd and the git hooks. |
 | `Skin_Icons\`, `Application_Icons\` | Shipped avatars (copied to `<install>\Skin_Icons`; 29 incl. 20 popular Fortnite outfits, 512x512 JPEG) and app icons. |
 | `Payload\`, `compiled\` | Build outputs (git-ignored). |
 
@@ -88,6 +95,9 @@ Distribution: one signed single-file installer EXE published on GitHub Releases;
 11. **Launcher window placement**: With `KeepLauncherWindowPlacement` (default) a switch keeps the launcher's live `[WindowSettings] MainLauncherWindow` value, corrected with the real window rectangle read just before the launcher is stopped, instead of restoring the account's saved one.
 12. **No browser cache in profiles or backups**: copies of Epic state go through `CacheFilter.IsDisposable`. Never drop sign-in data (Cookies, Local Storage, IndexedDB, Session Storage).
 13. **Avatars are portable**: shipped avatars are referenced by file name; uploaded photos live in `<user data>\Skin_Icons\Custom` and are always included in backups. Never write avatars into the `EG` account folder.
+14. **Identity needs independent proof**: the registry and auth files are written by the switcher itself; "who is signed in" comes from the running launcher's log (`AccountService.GetLiveIdentity`). A detected name/email owned by another saved account is never used (`IdentityRules`).
+15. **Frame mode is one rule table**: the switcher and launcher windows show/minimize/hide together; only `LauncherFrameLifecycle.Decide` decides. Processes are never tied, except that the switcher exits when the user closed Epic (never during a planned restart).
+16. **Tests guard every change**: git hooks run `developer_tools\Run-Checks.ps1` before each commit (fast) and push (full). New logic goes into Globals as pure, unit-tested code; XAML handlers/commands are checked by `UiContractTests`.
 
 ## 5) DATA MODEL
 - `%LOCALAPPDATA%\EpicAccountSwitcher\EG\accounts.json` and `EG\<Id>\`: launcher Saved items at the root (`Config`, `Data`, `WebCaches`, …, auth files) + `EOS_Data\`, `Roaming_Data\`, `ProgramData_Data\Manifests\`: profiles.
@@ -112,8 +122,10 @@ Distribution: one signed single-file installer EXE published on GitHub Releases;
 7. All user-facing messages go through CustomMessageBox; never block the UI thread with network or disk work.
 8. Borderless dialogs call DialogWindowHelper.FitToScreen + DragMove (CustomMessageBox.xaml.cs) so they can be moved, never exceed the screen and follow the zoom.
 9. After adding or changing UI text run `developer_tools\Extract-Strings.ps1` and commit the regenerated `Strings.resx`.
+10. Turn the hooks on once per clone (`developer_tools\Install-GitHooks.ps1`); run `developer_tools\Run-Checks.ps1` after any change and never commit with failing checks or `--no-verify`.
 
 ## 7) COMMAND LINE (App.OnStartup)
+- Windows startup: `--tray` (starts hidden in the notification area; written by "Start with Windows").
 - Dev/test: `--dev`, `--user-data <dir>`, `--log-dir <dir>`, `--force-high-contrast` (shows the contrast-theme palette without changing Windows settings).
 - Install: `--installing`, `--update`, `--preserve`, `--clean`, `--allow-downgrade`, `--upgrade-backup <file>`.
 - Elevated: `--stage2`, `--bootstrapper <path>`, `--extract-dir <dir>`, `--keep-pid <pid>`.

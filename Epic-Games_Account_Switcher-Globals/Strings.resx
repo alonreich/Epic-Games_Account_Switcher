@@ -17,6 +17,11 @@
 
 Closing now could leave Epic Games Launcher half-switched. Wait for it to finish, or cancel it and close once it has stopped safely.</value>
   </data>
+  <data name="'{0}' (signed in to Epic Games Launcher) is already saved.&#xA;&#xA;Sign in to another account to add it." xml:space="preserve">
+    <value>'{0}' (signed in to Epic Games Launcher) is already saved.
+
+Sign in to another account to add it.</value>
+  </data>
   <data name="'{0}' could not be deleted. Close any program that might be using its files, then try again.&#xA;&#xA;Use SHOW LOGS for details." xml:space="preserve">
     <value>'{0}' could not be deleted. Close any program that might be using its files, then try again.
 
@@ -30,17 +35,25 @@ Use SHOW LOGS for details.</value>
 
 Replace its saved sign-in and details with the current login? The old saved sign-in can't be brought back.</value>
   </data>
+  <data name="'{0}' is already saved.&#xA;&#xA;Overwrite its saved sign-in with this one? Its name, email, avatar and notes are kept." xml:space="preserve">
+    <value>'{0}' is already saved.
+
+Overwrite its saved sign-in with this one? Its name, email, avatar and notes are kept.</value>
+  </data>
   <data name="'{0}' is already the active account in Epic Games Launcher." xml:space="preserve">
     <value>'{0}' is already the active account in Epic Games Launcher.</value>
   </data>
   <data name="'{0}' is already the active account. Opening Epic Games Launcher…" xml:space="preserve">
     <value>'{0}' is already the active account. Opening Epic Games Launcher…</value>
   </data>
-  <data name="+ ADD SIGNED-IN ACCOUNT" xml:space="preserve">
-    <value>+ ADD SIGNED-IN ACCOUNT</value>
+  <data name="'{0}' is signed in to Epic Games Launcher." xml:space="preserve">
+    <value>'{0}' is signed in to Epic Games Launcher.</value>
   </data>
-  <data name="+ SAVE SIGNED-IN ACCOUNT" xml:space="preserve">
-    <value>+ SAVE SIGNED-IN ACCOUNT</value>
+  <data name="+ ADD ACCOUNT" xml:space="preserve">
+    <value>+ ADD ACCOUNT</value>
+  </data>
+  <data name="+ SAVE ACCOUNT" xml:space="preserve">
+    <value>+ SAVE ACCOUNT</value>
   </data>
   <data name="1 account was saved to:&#xA;{0}&#xA;&#xA;Keep the password somewhere safe. Without it this backup can't be restored." xml:space="preserve">
     <value>1 account was saved to:
@@ -68,17 +81,17 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   <data name="ACTIVE NOW" xml:space="preserve">
     <value>ACTIVE NOW</value>
   </data>
-  <data name="ADD ACCOUNT" xml:space="preserve">
-    <value>ADD ACCOUNT</value>
-  </data>
-  <data name="ADD YOUR OWN PHOTO…" xml:space="preserve">
-    <value>ADD YOUR OWN PHOTO…</value>
+  <data name="ADD PHOTO…" xml:space="preserve">
+    <value>ADD PHOTO…</value>
   </data>
   <data name="ADJUST YOUR PHOTO" xml:space="preserve">
     <value>ADJUST YOUR PHOTO</value>
   </data>
   <data name="Account '{0}' saved." xml:space="preserve">
     <value>Account '{0}' saved.</value>
+  </data>
+  <data name="Account Already Saved" xml:space="preserve">
+    <value>Account Already Saved</value>
   </data>
   <data name="Account Not Saved" xml:space="preserve">
     <value>Account Not Saved</value>
@@ -89,23 +102,23 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   <data name="Account order updated." xml:space="preserve">
     <value>Account order updated.</value>
   </data>
+  <data name="Account saved. Check its name and avatar." xml:space="preserve">
+    <value>Account saved. Check its name and avatar.</value>
+  </data>
   <data name="Account saved. Click its card to switch to it." xml:space="preserve">
     <value>Account saved. Click its card to switch to it.</value>
   </data>
   <data name="Action Failed" xml:space="preserve">
     <value>Action Failed</value>
   </data>
-  <data name="Add the account signed in to Epic Games Launcher" xml:space="preserve">
-    <value>Add the account signed in to Epic Games Launcher</value>
+  <data name="Add Account" xml:space="preserve">
+    <value>Add Account</value>
+  </data>
+  <data name="Add photo" xml:space="preserve">
+    <value>Add photo</value>
   </data>
   <data name="Add the photo to your avatars (Enter)" xml:space="preserve">
     <value>Add the photo to your avatars (Enter)</value>
-  </data>
-  <data name="Add your own photo" xml:space="preserve">
-    <value>Add your own photo</value>
-  </data>
-  <data name="Add your own photos to the avatar collection. You choose how each photo fits the round frame. Backups include them." xml:space="preserve">
-    <value>Add your own photos to the avatar collection. You choose how each photo fits the round frame. Backups include them.</value>
   </data>
   <data name="Add your own picture. You can move and zoom it to fit the circle before it is saved." xml:space="preserve">
     <value>Add your own picture. You can move and zoom it to fit the circle before it is saved.</value>
@@ -146,6 +159,9 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   <data name="Another saved account already uses this name." xml:space="preserve">
     <value>Another saved account already uses this name.</value>
   </data>
+  <data name="Attach to launcher (beta)" xml:space="preserve">
+    <value>Attach to launcher (beta)</value>
+  </data>
   <data name="Avatar list" xml:space="preserve">
     <value>Avatar list</value>
   </data>
@@ -155,8 +171,8 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   <data name="Avatars" xml:space="preserve">
     <value>Avatars</value>
   </data>
-  <data name="BACKUP" xml:space="preserve">
-    <value>BACKUP</value>
+  <data name="BACKUP…" xml:space="preserve">
+    <value>BACKUP…</value>
   </data>
   <data name="Backup Failed" xml:space="preserve">
     <value>Backup Failed</value>
@@ -172,6 +188,9 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   </data>
   <data name="CANCEL DOWNLOAD" xml:space="preserve">
     <value>CANCEL DOWNLOAD</value>
+  </data>
+  <data name="CHECK NOW" xml:space="preserve">
+    <value>CHECK NOW</value>
   </data>
   <data name="CONTINUE" xml:space="preserve">
     <value>CONTINUE</value>
@@ -224,11 +243,8 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   <data name="Check GitHub for a newer version right now." xml:space="preserve">
     <value>Check GitHub for a newer version right now.</value>
   </data>
-  <data name="Check for updates automatically" xml:space="preserve">
-    <value>Check for updates automatically</value>
-  </data>
-  <data name="Check for updates automatically (once a day)" xml:space="preserve">
-    <value>Check for updates automatically (once a day)</value>
+  <data name="Check for updates daily" xml:space="preserve">
+    <value>Check for updates daily</value>
   </data>
   <data name="Check for updates now" xml:space="preserve">
     <value>Check for updates now</value>
@@ -256,6 +272,9 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   </data>
   <data name="Clean Install" xml:space="preserve">
     <value>Clean Install</value>
+  </data>
+  <data name="Click ADD ACCOUNT to save the Epic account you use. Repeat for every account you want to switch between." xml:space="preserve">
+    <value>Click ADD ACCOUNT to save the Epic account you use. Repeat for every account you want to switch between.</value>
   </data>
   <data name="Click an avatar to select it, or double-click to use it right away. Use UPLOAD PHOTO to add your own picture." xml:space="preserve">
     <value>Click an avatar to select it, or double-click to use it right away. Use UPLOAD PHOTO to add your own picture.</value>
@@ -286,9 +305,6 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   </data>
   <data name="Close without saving (Esc)" xml:space="preserve">
     <value>Close without saving (Esc)</value>
-  </data>
-  <data name="Closes Epic Games Launcher and restores this account's saved sign-in again. Use it when the launcher asks you to sign in." xml:space="preserve">
-    <value>Closes Epic Games Launcher and restores this account's saved sign-in again. Use it when the launcher asks you to sign in.</value>
   </data>
   <data name="Closing Epic Games..." xml:space="preserve">
     <value>Closing Epic Games...</value>
@@ -331,6 +347,9 @@ Try again. If it keeps failing, use SHOW LOGS and include the log when reporting
   </data>
   <data name="Creating backup…" xml:space="preserve">
     <value>Creating backup…</value>
+  </data>
+  <data name="DATA" xml:space="preserve">
+    <value>DATA</value>
   </data>
   <data name="DELETE…" xml:space="preserve">
     <value>DELETE…</value>
@@ -411,11 +430,8 @@ This can't be undone unless you restore a backup.</value>
   <data name="EPIC GAMES LAUNCHER" xml:space="preserve">
     <value>EPIC GAMES LAUNCHER</value>
   </data>
-  <data name="EXIT APP" xml:space="preserve">
-    <value>EXIT APP</value>
-  </data>
-  <data name="EXPERIMENTAL: when Epic Games Launcher is open, this window wraps around it like a frame with smaller account cards on both sides." xml:space="preserve">
-    <value>EXPERIMENTAL: when Epic Games Launcher is open, this window wraps around it like a frame with smaller account cards on both sides.</value>
+  <data name="Email (optional)" xml:space="preserve">
+    <value>Email (optional)</value>
   </data>
   <data name="Email not detected yet" xml:space="preserve">
     <value>Email not detected yet</value>
@@ -429,11 +445,11 @@ This can't be undone unless you restore a backup.</value>
   <data name="Enter a display name." xml:space="preserve">
     <value>Enter a display name.</value>
   </data>
-  <data name="Enter the account's email address." xml:space="preserve">
-    <value>Enter the account's email address.</value>
-  </data>
   <data name="Enter the password." xml:space="preserve">
     <value>Enter the password.</value>
+  </data>
+  <data name="Epic Account" xml:space="preserve">
+    <value>Epic Account</value>
   </data>
   <data name="Epic Account Switcher - {0}" xml:space="preserve">
     <value>Epic Account Switcher - {0}</value>
@@ -450,6 +466,11 @@ This can't be undone unless you restore a backup.</value>
   <data name="Epic Games Account Switcher was removed." xml:space="preserve">
     <value>Epic Games Account Switcher was removed.</value>
   </data>
+  <data name="Epic Games Launcher closes and reopens with the saved sign-in of '{0}'.&#xA;&#xA;Use it when Epic asks you to sign in although this account is active." xml:space="preserve">
+    <value>Epic Games Launcher closes and reopens with the saved sign-in of '{0}'.
+
+Use it when Epic asks you to sign in although this account is active.</value>
+  </data>
   <data name="Epic Games Launcher could not be closed. Close it yourself (also from the notification area), then try again." xml:space="preserve">
     <value>Epic Games Launcher could not be closed. Close it yourself (also from the notification area), then try again.</value>
   </data>
@@ -458,6 +479,9 @@ This can't be undone unless you restore a backup.</value>
   </data>
   <data name="Epic Games Launcher did not finish signing in within 45 seconds. Check your internet connection, then try again." xml:space="preserve">
     <value>Epic Games Launcher did not finish signing in within 45 seconds. Check your internet connection, then try again.</value>
+  </data>
+  <data name="Epic Games Launcher didn't open yet. It will be wrapped as soon as it does." xml:space="preserve">
+    <value>Epic Games Launcher didn't open yet. It will be wrapped as soon as it does.</value>
   </data>
   <data name="Epic Games Launcher is now signed in as {0}." xml:space="preserve">
     <value>Epic Games Launcher is now signed in as {0}.</value>
@@ -474,12 +498,6 @@ This can't be undone unless you restore a backup.</value>
   <data name="Epic Switcher Backup" xml:space="preserve">
     <value>Epic Switcher Backup</value>
   </data>
-  <data name="Epic account email" xml:space="preserve">
-    <value>Epic account email</value>
-  </data>
-  <data name="Epic account email *" xml:space="preserve">
-    <value>Epic account email *</value>
-  </data>
   <data name="Existing Installation Detected" xml:space="preserve">
     <value>Existing Installation Detected</value>
   </data>
@@ -489,11 +507,17 @@ This can't be undone unless you restore a backup.</value>
   <data name="Exit Account Switcher once Epic Games Launcher confirms the new account." xml:space="preserve">
     <value>Exit Account Switcher once Epic Games Launcher confirms the new account.</value>
   </data>
-  <data name="Exit frame mode" xml:space="preserve">
-    <value>Exit frame mode</value>
-  </data>
   <data name="Exit the app" xml:space="preserve">
     <value>Exit the app</value>
+  </data>
+  <data name="FIX SIGN-IN…" xml:space="preserve">
+    <value>FIX SIGN-IN…</value>
+  </data>
+  <data name="Fix Sign-In" xml:space="preserve">
+    <value>Fix Sign-In</value>
+  </data>
+  <data name="Fix Sign-In?" xml:space="preserve">
+    <value>Fix Sign-In?</value>
   </data>
   <data name="GENERAL" xml:space="preserve">
     <value>GENERAL</value>
@@ -503,6 +527,9 @@ This can't be undone unless you restore a backup.</value>
   </data>
   <data name="Helps detect the signed-in account, but may show that account as online to friends." xml:space="preserve">
     <value>Helps detect the signed-in account, but may show that account as online to friends.</value>
+  </data>
+  <data name="Hide (Epic Games Launcher keeps running)" xml:space="preserve">
+    <value>Hide (Epic Games Launcher keeps running)</value>
   </data>
   <data name="Hide password" xml:space="preserve">
     <value>Hide password</value>
@@ -515,6 +542,9 @@ This can't be undone unless you restore a backup.</value>
   </data>
   <data name="Improvements and fixes." xml:space="preserve">
     <value>Improvements and fixes.</value>
+  </data>
+  <data name="In use now" xml:space="preserve">
+    <value>In use now</value>
   </data>
   <data name="Install &amp; Restart Now" xml:space="preserve">
     <value>Install &amp; Restart Now</value>
@@ -541,11 +571,11 @@ This setup: {1}</value>
   <data name="Keep Editing" xml:space="preserve">
     <value>Keep Editing</value>
   </data>
-  <data name="Keep Epic Games Launcher in the same place for every account" xml:space="preserve">
-    <value>Keep Epic Games Launcher in the same place for every account</value>
-  </data>
   <data name="Keep My Accounts" xml:space="preserve">
     <value>Keep My Accounts</value>
+  </data>
+  <data name="Keep Saved One" xml:space="preserve">
+    <value>Keep Saved One</value>
   </data>
   <data name="Keep Version {0}" xml:space="preserve">
     <value>Keep Version {0}</value>
@@ -553,8 +583,11 @@ This setup: {1}</value>
   <data name="Keep Waiting" xml:space="preserve">
     <value>Keep Waiting</value>
   </data>
-  <data name="Keep running in the notification area when closed or minimized" xml:space="preserve">
-    <value>Keep running in the notification area when closed or minimized</value>
+  <data name="Keep launcher position" xml:space="preserve">
+    <value>Keep launcher position</value>
+  </data>
+  <data name="Keep running in tray" xml:space="preserve">
+    <value>Keep running in tray</value>
   </data>
   <data name="Keep the current avatar (Esc)" xml:space="preserve">
     <value>Keep the current avatar (Esc)</value>
@@ -628,14 +661,6 @@ This setup: {1}</value>
   <data name="Newer Version Already Installed" xml:space="preserve">
     <value>Newer Version Already Installed</value>
   </data>
-  <data name="No Signed-In Account Found" xml:space="preserve">
-    <value>No Signed-In Account Found</value>
-  </data>
-  <data name="No account is signed in to Epic Games Launcher right now.&#xA;&#xA;Sign in here in a secure window, or open Epic Games Launcher, sign in there, and click ADD SIGNED-IN ACCOUNT again." xml:space="preserve">
-    <value>No account is signed in to Epic Games Launcher right now.
-
-Sign in here in a secure window, or open Epic Games Launcher, sign in there, and click ADD SIGNED-IN ACCOUNT again.</value>
-  </data>
   <data name="No account is signed in to Epic Games Launcher. Sign in there first, then try again." xml:space="preserve">
     <value>No account is signed in to Epic Games Launcher. Sign in there first, then try again.</value>
   </data>
@@ -657,6 +682,9 @@ Sign in here in a secure window, or open Epic Games Launcher, sign in there, and
   <data name="Not enough free disk space on {0} to download the update. Free up at least {1} MB and try again." xml:space="preserve">
     <value>Not enough free disk space on {0} to download the update. Free up at least {1} MB and try again.</value>
   </data>
+  <data name="Not saved. Epic Games Launcher is now signed in to that account." xml:space="preserve">
+    <value>Not saved. Epic Games Launcher is now signed in to that account.</value>
+  </data>
   <data name="Not switched to yet" xml:space="preserve">
     <value>Not switched to yet</value>
   </data>
@@ -672,35 +700,29 @@ Sign in here in a secure window, or open Epic Games Launcher, sign in there, and
   <data name="OK" xml:space="preserve">
     <value>OK</value>
   </data>
-  <data name="OK, we won't offer to save that account again. Use ADD SIGNED-IN ACCOUNT any time." xml:space="preserve">
-    <value>OK, we won't offer to save that account again. Use ADD SIGNED-IN ACCOUNT any time.</value>
+  <data name="OK, we won't offer to save that account again. Use ADD ACCOUNT any time." xml:space="preserve">
+    <value>OK, we won't offer to save that account again. Use ADD ACCOUNT any time.</value>
   </data>
   <data name="OK, we'll remind you tomorrow." xml:space="preserve">
     <value>OK, we'll remind you tomorrow.</value>
   </data>
-  <data name="Offer to save a signed-in account that is not saved yet" xml:space="preserve">
-    <value>Offer to save a signed-in account that is not saved yet</value>
+  <data name="OVERWRITE WITH EPIC'S SIGN-IN…" xml:space="preserve">
+    <value>OVERWRITE WITH EPIC'S SIGN-IN…</value>
   </data>
-  <data name="Offer to save a signed-in account that isn't saved yet" xml:space="preserve">
-    <value>Offer to save a signed-in account that isn't saved yet</value>
+  <data name="Offer to save new sign-ins" xml:space="preserve">
+    <value>Offer to save new sign-ins</value>
   </data>
   <data name="Open Account Switcher" xml:space="preserve">
     <value>Open Account Switcher</value>
-  </data>
-  <data name="Open Epic Games Launcher" xml:space="preserve">
-    <value>Open Epic Games Launcher</value>
-  </data>
-  <data name="Open Epic Games Launcher when this app starts" xml:space="preserve">
-    <value>Open Epic Games Launcher when this app starts</value>
-  </data>
-  <data name="Open Epic Games Launcher when this app starts (detects the signed-in account more reliably)" xml:space="preserve">
-    <value>Open Epic Games Launcher when this app starts (detects the signed-in account more reliably)</value>
   </data>
   <data name="Open Folder" xml:space="preserve">
     <value>Open Folder</value>
   </data>
   <data name="Open app log file" xml:space="preserve">
     <value>Open app log file</value>
+  </data>
+  <data name="Open launcher on start" xml:space="preserve">
+    <value>Open launcher on start</value>
   </data>
   <data name="Open the app's log file, useful when reporting a problem." xml:space="preserve">
     <value>Open the app's log file, useful when reporting a problem.</value>
@@ -717,11 +739,20 @@ Sign in here in a secure window, or open Epic Games Launcher, sign in there, and
   <data name="Operation cancelled." xml:space="preserve">
     <value>Operation cancelled.</value>
   </data>
-  <data name="Or sign in to another Epic account…" xml:space="preserve">
-    <value>Or sign in to another Epic account…</value>
+  <data name="Overwrite" xml:space="preserve">
+    <value>Overwrite</value>
   </data>
-  <data name="Overwrites this account's saved sign-in with the account currently signed in to Epic Games Launcher." xml:space="preserve">
-    <value>Overwrites this account's saved sign-in with the account currently signed in to Epic Games Launcher.</value>
+  <data name="Overwrite Saved Sign-In?" xml:space="preserve">
+    <value>Overwrite Saved Sign-In?</value>
+  </data>
+  <data name="Overwrite the saved sign-in of '{0}' with '{1}' (signed in to Epic Games Launcher now)?" xml:space="preserve">
+    <value>Overwrite the saved sign-in of '{0}' with '{1}' (signed in to Epic Games Launcher now)?</value>
+  </data>
+  <data name="Overwrite the saved sign-in of '{0}' with the account signed in to Epic Games Launcher now?" xml:space="preserve">
+    <value>Overwrite the saved sign-in of '{0}' with the account signed in to Epic Games Launcher now?</value>
+  </data>
+  <data name="Overwrites this account's saved sign-in with the account signed in to Epic Games Launcher now." xml:space="preserve">
+    <value>Overwrites this account's saved sign-in with the account signed in to Epic Games Launcher now.</value>
   </data>
   <data name="PREVIEW" xml:space="preserve">
     <value>PREVIEW</value>
@@ -783,26 +814,17 @@ Sign in here in a secure window, or open Epic Games Launcher, sign in there, and
   <data name="RECENT" xml:space="preserve">
     <value>RECENT</value>
   </data>
-  <data name="RELOAD SAVED SIGN-IN…" xml:space="preserve">
-    <value>RELOAD SAVED SIGN-IN…</value>
-  </data>
   <data name="REMOVE" xml:space="preserve">
     <value>REMOVE</value>
-  </data>
-  <data name="REPLACE WITH CURRENT EPIC LOGIN…" xml:space="preserve">
-    <value>REPLACE WITH CURRENT EPIC LOGIN…</value>
   </data>
   <data name="RESTORE" xml:space="preserve">
     <value>RESTORE</value>
   </data>
+  <data name="RESTORE…" xml:space="preserve">
+    <value>RESTORE…</value>
+  </data>
   <data name="Ranks, games, anything worth remembering…" xml:space="preserve">
     <value>Ranks, games, anything worth remembering…</value>
-  </data>
-  <data name="Reload Saved Sign-In?" xml:space="preserve">
-    <value>Reload Saved Sign-In?</value>
-  </data>
-  <data name="Reload Sign-In" xml:space="preserve">
-    <value>Reload Sign-In</value>
   </data>
   <data name="Remind me later" xml:space="preserve">
     <value>Remind me later</value>
@@ -822,6 +844,9 @@ Sign in here in a secure window, or open Epic Games Launcher, sign in there, and
   <data name="Remove this photo" xml:space="preserve">
     <value>Remove this photo</value>
   </data>
+  <data name="Reopens Epic Games Launcher with this account's saved sign-in. Use it when Epic asks you to sign in." xml:space="preserve">
+    <value>Reopens Epic Games Launcher with this account's saved sign-in. Use it when Epic asks you to sign in.</value>
+  </data>
   <data name="Replace" xml:space="preserve">
     <value>Replace</value>
   </data>
@@ -833,15 +858,6 @@ Sign in here in a secure window, or open Epic Games Launcher, sign in there, and
   </data>
   <data name="Replace Saved Accounts?" xml:space="preserve">
     <value>Replace Saved Accounts?</value>
-  </data>
-  <data name="Replace Saved Sign-In" xml:space="preserve">
-    <value>Replace Saved Sign-In</value>
-  </data>
-  <data name="Replace the saved sign-in of '{0}' with '{1}' (currently signed in to Epic Games Launcher)?" xml:space="preserve">
-    <value>Replace the saved sign-in of '{0}' with '{1}' (currently signed in to Epic Games Launcher)?</value>
-  </data>
-  <data name="Replace the saved sign-in of '{0}' with the account currently signed in to Epic Games Launcher?" xml:space="preserve">
-    <value>Replace the saved sign-in of '{0}' with the account currently signed in to Epic Games Launcher?</value>
   </data>
   <data name="Replace your saved accounts with the ones in a backup file." xml:space="preserve">
     <value>Replace your saved accounts with the ones in a backup file.</value>
@@ -909,9 +925,6 @@ Accounts you added or changed after this backup was made will be lost. Click BAC
   <data name="SHOW LOGS" xml:space="preserve">
     <value>SHOW LOGS</value>
   </data>
-  <data name="SIGN IN TO ADD…" xml:space="preserve">
-    <value>SIGN IN TO ADD…</value>
-  </data>
   <data name="SKIP VERSION" xml:space="preserve">
     <value>SKIP VERSION</value>
   </data>
@@ -927,14 +940,17 @@ Accounts you added or changed after this backup was made will be lost. Click BAC
   <data name="Save signed-in account" xml:space="preserve">
     <value>Save signed-in account</value>
   </data>
-  <data name="Save the account currently signed in to Epic Games Launcher." xml:space="preserve">
-    <value>Save the account currently signed in to Epic Games Launcher.</value>
+  <data name="Save the Epic account you are signed in to, or sign in to another one." xml:space="preserve">
+    <value>Save the Epic account you are signed in to, or sign in to another one.</value>
   </data>
   <data name="Save this signed-in account so you can switch to it later." xml:space="preserve">
     <value>Save this signed-in account so you can switch to it later.</value>
   </data>
   <data name="Save your signed-in Epic account" xml:space="preserve">
     <value>Save your signed-in Epic account</value>
+  </data>
+  <data name="Save {0}" xml:space="preserve">
+    <value>Save {0}</value>
   </data>
   <data name="Saved Accounts Couldn't Be Read" xml:space="preserve">
     <value>Saved Accounts Couldn't Be Read</value>
@@ -948,8 +964,8 @@ Accounts you added or changed after this backup was made will be lost. Click BAC
   <data name="Saved password (optional)" xml:space="preserve">
     <value>Saved password (optional)</value>
   </data>
-  <data name="Saved sign-in of '{0}' replaced." xml:space="preserve">
-    <value>Saved sign-in of '{0}' replaced.</value>
+  <data name="Saved sign-in of '{0}' overwritten." xml:space="preserve">
+    <value>Saved sign-in of '{0}' overwritten.</value>
   </data>
   <data name="Saving current session..." xml:space="preserve">
     <value>Saving current session...</value>
@@ -989,35 +1005,20 @@ Please try again. If it keeps failing, check the setup log in your Temp folder (
   <data name="Show password" xml:space="preserve">
     <value>Show password</value>
   </data>
-  <data name="Show settings" xml:space="preserve">
-    <value>Show settings</value>
-  </data>
   <data name="Shows a banner when the account signed in to Epic Games Launcher is not saved here yet." xml:space="preserve">
     <value>Shows a banner when the account signed in to Epic Games Launcher is not saved here yet.</value>
-  </data>
-  <data name="Sign In Here" xml:space="preserve">
-    <value>Sign In Here</value>
   </data>
   <data name="Sign In to Add an Account - Epic Games Account Switcher" xml:space="preserve">
     <value>Sign In to Add an Account - Epic Games Account Switcher</value>
   </data>
-  <data name="Sign in to Epic Games Launcher, then click ADD SIGNED-IN ACCOUNT to save that account. Repeat for every account you want to switch between." xml:space="preserve">
-    <value>Sign in to Epic Games Launcher, then click ADD SIGNED-IN ACCOUNT to save that account. Repeat for every account you want to switch between.</value>
-  </data>
-  <data name="Sign in to Epic Games Launcher, then click ADD SIGNED-IN ACCOUNT." xml:space="preserve">
-    <value>Sign in to Epic Games Launcher, then click ADD SIGNED-IN ACCOUNT.</value>
-  </data>
-  <data name="Sign in to add an account" xml:space="preserve">
-    <value>Sign in to add an account</value>
-  </data>
-  <data name="Sign in to an Epic account in a secure window and save it, without opening Epic Games Launcher." xml:space="preserve">
-    <value>Sign in to an Epic account in a secure window and save it, without opening Epic Games Launcher.</value>
+  <data name="Sign In to Another" xml:space="preserve">
+    <value>Sign In to Another</value>
   </data>
   <data name="Sign in to the Epic Games account you want to add. Security checks and two-factor codes work as usual. Close this window to cancel." xml:space="preserve">
     <value>Sign in to the Epic Games account you want to add. Security checks and two-factor codes work as usual. Close this window to cancel.</value>
   </data>
-  <data name="Sign-In Not Replaced" xml:space="preserve">
-    <value>Sign-In Not Replaced</value>
+  <data name="Sign-In Not Overwritten" xml:space="preserve">
+    <value>Sign-In Not Overwritten</value>
   </data>
   <data name="Sign-In Window Unavailable" xml:space="preserve">
     <value>Sign-In Window Unavailable</value>
@@ -1053,8 +1054,14 @@ Try again. If it keeps happening, use SHOW LOGS for details.</value>
   <data name="Something unexpected went wrong." xml:space="preserve">
     <value>Something unexpected went wrong.</value>
   </data>
+  <data name="Start with Windows" xml:space="preserve">
+    <value>Start with Windows</value>
+  </data>
   <data name="Starting…" xml:space="preserve">
     <value>Starting…</value>
+  </data>
+  <data name="Starts hidden in the notification area when you sign in to Windows." xml:space="preserve">
+    <value>Starts hidden in the notification area when you sign in to Windows.</value>
   </data>
   <data name="Still running" xml:space="preserve">
     <value>Still running</value>
@@ -1158,8 +1165,8 @@ Try UPDATE NOW again, or download the update from the release page (WHAT'S NEW).
 You can open it yourself in Notepad:
 {0}</value>
   </data>
-  <data name="The old saved sign-in of '{0}' is overwritten and can't be brought back. Its name, avatar and notes are kept." xml:space="preserve">
-    <value>The old saved sign-in of '{0}' is overwritten and can't be brought back. Its name, avatar and notes are kept.</value>
+  <data name="The old saved sign-in of '{0}' can't be brought back. Its name, avatar and notes are kept." xml:space="preserve">
+    <value>The old saved sign-in of '{0}' can't be brought back. Its name, avatar and notes are kept.</value>
   </data>
   <data name="The password could not be copied. Try again." xml:space="preserve">
     <value>The password could not be copied. Try again.</value>
@@ -1208,10 +1215,13 @@ Check which account Epic Games Launcher shows. The app stays open so you can swi
   <data name="The sign-in could not be copied completely. Open Epic Games Launcher, make sure you are signed in, then try again." xml:space="preserve">
     <value>The sign-in could not be copied completely. Open Epic Games Launcher, make sure you are signed in, then try again.</value>
   </data>
-  <data name="The sign-in window needs the Microsoft Edge WebView2 Runtime, which could not be started.&#xA;&#xA;Install or repair &quot;Microsoft Edge WebView2 Runtime&quot; from Microsoft, then try again. You can still use ADD SIGNED-IN ACCOUNT with Epic Games Launcher." xml:space="preserve">
+  <data name="The sign-in window needs the Microsoft Edge WebView2 Runtime, which could not be started.&#xA;&#xA;Install or repair &quot;Microsoft Edge WebView2 Runtime&quot; from Microsoft, then try again. You can also sign in to Epic Games Launcher, then use ADD ACCOUNT." xml:space="preserve">
     <value>The sign-in window needs the Microsoft Edge WebView2 Runtime, which could not be started.
 
-Install or repair "Microsoft Edge WebView2 Runtime" from Microsoft, then try again. You can still use ADD SIGNED-IN ACCOUNT with Epic Games Launcher.</value>
+Install or repair "Microsoft Edge WebView2 Runtime" from Microsoft, then try again. You can also sign in to Epic Games Launcher, then use ADD ACCOUNT.</value>
+  </data>
+  <data name="The signed-in account" xml:space="preserve">
+    <value>The signed-in account</value>
   </data>
   <data name="The signed-in account could not be saved. Make sure Epic Games Launcher is still signed in, then try again.&#xA;&#xA;Use SHOW LOGS for details." xml:space="preserve">
     <value>The signed-in account could not be saved. Make sure Epic Games Launcher is still signed in, then try again.
@@ -1245,11 +1255,6 @@ Use SHOW LOGS for details.</value>
   <data name="This backup is password-protected. Enter the password that was chosen when it was created." xml:space="preserve">
     <value>This backup is password-protected. Enter the password that was chosen when it was created.</value>
   </data>
-  <data name="This closes Epic Games Launcher and restores the saved sign-in of '{0}' again.&#xA;&#xA;Use it when the launcher asks you to sign in although this account is shown as active." xml:space="preserve">
-    <value>This closes Epic Games Launcher and restores the saved sign-in of '{0}' again.
-
-Use it when the launcher asks you to sign in although this account is shown as active.</value>
-  </data>
   <data name="This file could not be opened as a picture. Try a JPG or PNG photo." xml:space="preserve">
     <value>This file could not be opened as a picture. Try a JPG or PNG photo.</value>
   </data>
@@ -1276,14 +1281,14 @@ A safety backup will be saved to your Downloads folder first, so you can bring t
   <data name="This release has no installer attached. Please download it from the release page." xml:space="preserve">
     <value>This release has no installer attached. Please download it from the release page.</value>
   </data>
+  <data name="This window wraps around Epic Games Launcher like a frame, with account cards on both sides. They move, minimize and hide together." xml:space="preserve">
+    <value>This window wraps around Epic Games Launcher like a frame, with account cards on both sides. They move, minimize and hide together.</value>
+  </data>
   <data name="Today at {0}" xml:space="preserve">
     <value>Today at {0}</value>
   </data>
   <data name="Try Again" xml:space="preserve">
     <value>Try Again</value>
-  </data>
-  <data name="Turn off the experimental launcher frame." xml:space="preserve">
-    <value>Turn off the experimental launcher frame.</value>
   </data>
   <data name="UNDO" xml:space="preserve">
     <value>UNDO</value>
@@ -1382,11 +1387,8 @@ The app will close, install the update and reopen by itself. Your saved accounts
   <data name="Windows denied access to the file or folder. Choose a folder you can write to, such as Documents or Downloads." xml:space="preserve">
     <value>Windows denied access to the file or folder. Choose a folder you can write to, such as Documents or Downloads.</value>
   </data>
-  <data name="Wrap around Epic Games Launcher (experimental)" xml:space="preserve">
-    <value>Wrap around Epic Games Launcher (experimental)</value>
-  </data>
-  <data name="Wrap around Epic Games Launcher when it is open (experimental)" xml:space="preserve">
-    <value>Wrap around Epic Games Launcher when it is open (experimental)</value>
+  <data name="Windows didn't allow this change. Try again." xml:space="preserve">
+    <value>Windows didn't allow this change. Try again.</value>
   </data>
   <data name="Yesterday at {0}" xml:space="preserve">
     <value>Yesterday at {0}</value>
@@ -1493,6 +1495,9 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   </data>
   <data name="{0} switches" xml:space="preserve">
     <value>{0} switches</value>
+  </data>
+  <data name="{0} · {1} · In use: {2}" xml:space="preserve">
+    <value>{0} · {1} · In use: {2}</value>
   </data>
   <data name="{0} · {1} · Last used: {2} ({3})" xml:space="preserve">
     <value>{0} · {1} · Last used: {2} ({3})</value>
