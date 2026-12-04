@@ -1,0 +1,195 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Newtonsoft.Json.Linq;
+
+namespace Epic_Games_Account_Switcher_Tests
+{
+    /// <summary>
+    /// End-to-end checks of the game settings add-on (#10): the real OCR on a rendered Video tab, the window starting the
+    /// OCR engine, and the watch-only rule (no code that could send input to the game).
+    /// The first two need the add-on built (Debug builds copy it next to the app) and are Inconclusive otherwise.
+    /// </summary>
+    [TestClass]
+    public class GameSyncAddOnTests
+    {
+        private static string AddOnExe()
+        {
+            var bin = Path.Combine(Repo.Client, "bin");
+            if (!Directory.Exists(bin)) return null;
+            return Directory.EnumerateFiles(bin, "Epic-Games_Account_Switcher-GameSync.exe", SearchOption.AllDirectories)
+                .Where(f => f.Contains(Path.DirectorySeparatorChar + "AddOns" + Path.DirectorySeparatorChar))
+                .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+        }
+
+        [TestMethod]
+        public void AddOn_NeverSendsInputToTheGame()
+        {
+            // Watch mode only (docs/GAME_SYNC.md): none of these may appear.
+            var forbidden = new[] { "SendInput", "keybd_event", "mouse_event", "PostMessage", "SendMessage", "SetCursorPos", "SetForegroundWindow",
+                                    "AttachThreadInput", "WriteProcessMemory", "ReadProcessMemory", "OpenProcess", "SendKeys", "InputSimulator", "CreateRemoteThread" };
+            var folder = Path.Combine(Repo.Root, "Epic-Games_Account_Switcher-GameSync");
+            if (!Directory.Exists(folder)) Assert.Inconclusive("Add-on folder not present.");
+            var hits = Repo.SourceFiles(folder, ".cs", ".xaml")
+                .SelectMany(f => forbidden.Where(w => Regex.IsMatch(Repo.Read(f), @"\b" + w + @"\b")).Select(w => Path.GetFileName(f) + ": " + w))
+                .ToList();
+            Assert.AreEqual(0, hits.Count, "The add-on must not send input to the game:\n" + string.Join("\n", hits));
+        }
+
+        [TestMethod]
+        [TestCategory("Smoke")]
+        [Timeout(120000)]
+        public void SelfTest_RealOcrReadsARenderedVideoTab()
+        {
+            var exe = AddOnExe();
+            if (exe == null) Assert.Inconclusive("The add-on is not built (Debug build of the app copies it to AddOns\\GameSync).");
+            var dir = Path.Combine(Path.GetTempPath(), "egas_ocr_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                var video = Path.Combine(dir, "video.png");
+                RenderScreen(video, true);
+                var rows = RunSelfTest(exe, video, Path.Combine(dir, "video.json"));
+                Assert.IsTrue((bool)rows["IsVideoTab"]);
+                var map = rows["Rows"].ToDictionary(r => (string)r["Label"], r => r);
+                foreach (var (label, value, section) in Expected)
+                {
+                    Assert.IsTrue(map.ContainsKey(label), "Missing row " + label + ". Read: " + string.Join(", ", map.Keys));
+                    Assert.AreEqual(value, (string)map[label]["Value"], "Value of " + label);
+                    Assert.AreEqual(section, (string)map[label]["Section"], "Section of " + label);
+                }
+
+                var other = Path.Combine(dir, "audio.png");
+                RenderScreen(other, false);
+                var none = RunSelfTest(exe, other, Path.Combine(dir, "audio.json"));
+                Assert.IsFalse((bool)none["IsVideoTab"]);
+                Assert.AreEqual(0, none["Rows"].Count());
+            }
+            finally { try { Directory.Delete(dir, true); } catch { } }
+        }
+
+        [TestMethod]
+        [TestCategory("Smoke")]
+        [Timeout(120000)]
+        public void Window_StartsTheOcrAndWaitsForTheGame()
+        {
+            if (!Environment.UserInteractive || Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true") Assert.Inconclusive("No interactive desktop.");
+            var exe = AddOnExe();
+            if (exe == null) Assert.Inconclusive("The add-on is not built.");
+            if (Process.GetProcessesByName("FortniteClient-Win64-Shipping").Length > 0) Assert.Inconclusive("Fortnite is running; this test expects it closed.");
+            if (Mutex.TryOpenExisting("Local\\EpicGamesAccountSwitcher.GameSync.DEV", out var m)) { m.Dispose(); Assert.Inconclusive("A dev add-on window is open."); }
+
+            var root = Path.Combine(Path.GetTempPath(), "egas_gs_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(Path.Combine(root, "data"));
+            Process app = null;
+            try
+            {
+                app = Process.Start(new ProcessStartInfo(exe, "--dev --user-data \"" + Path.Combine(root, "data") + "\" --log-dir \"" + Path.Combine(root, "logs") + "\"")
+                { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) });
+                var window = Wait(() => { app.Refresh(); if (app.HasExited) Assert.Fail("Add-on exited, code " + app.ExitCode); return app.MainWindowHandle == IntPtr.Zero ? null : AutomationElement.FromHandle(app.MainWindowHandle); }, 30, "add-on window");
+
+                Assert.IsNotNull(Wait(() => Find(window, "Read at least 2 accounts", true), 10, "empty-state hint"));
+                var watch = Wait(() => Find(window, "Watch or pause"), 10, "WATCH button");
+                ((InvokePattern)watch.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+                // OCR engine loads (native libraries), then the loop reports that the game is not running.
+                Assert.IsNotNull(Wait(() => Find(window, "Waiting for Fortnite", true), 60, "'Waiting for Fortnite…' (OCR started)"));
+                Assert.IsNull(Find(window, "could not start", true), "The text reader failed to start.");
+
+                ((WindowPattern)window.GetCurrentPattern(WindowPattern.Pattern)).Close();
+                Assert.IsTrue(app.WaitForExit(15000), "Add-on did not close.");
+            }
+            finally
+            {
+                try { if (app != null && !app.HasExited) { app.Kill(true); app.WaitForExit(5000); } } catch { }
+                app?.Dispose();
+                try { Directory.Delete(root, true); } catch { }
+            }
+        }
+
+        private static readonly (string Label, string Value, string Section)[] Expected =
+        {
+            ("WINDOW MODE", "Windowed Fullscreen", "DISPLAY"),
+            ("RESOLUTION", "1920x1080 16:9", "DISPLAY"),
+            ("VSYNC", "Off", "DISPLAY"),
+            ("FRAME RATE LIMIT", "240 FPS", "DISPLAY"),
+            ("RENDERING MODE", "DirectX 12", "DISPLAY"),
+            ("QUALITY PRESETS", "Epic", "GRAPHICS QUALITY"),
+            ("SHADOWS", "Off", "GRAPHICS QUALITY"),
+        };
+
+        /// <summary>Draws a Fortnite-like settings screen (dark, upper-case labels, values between arrows) and saves it as PNG.</summary>
+        private static void RenderScreen(string path, bool videoTab)
+        {
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen())
+            {
+                dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(18, 30, 60)), null, new Rect(0, 0, 1600, 900));
+                var face = new Typeface(new FontFamily("Arial"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+                void Text(string s, double x, double y, double size, Brush b) =>
+                    dc.DrawText(new FormattedText(s, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face, size, b, 1.0), new Point(x, y));
+                double yy = 110;
+                void Heading(string s) { Text(s, 220, yy, 30, Brushes.White); yy += 62; }
+                void Row(string label, string value) { Text(label, 240, yy, 22, Brushes.Gainsboro); Text("<   " + value + "   >", 860, yy, 22, Brushes.White); yy += 54; }
+                if (videoTab)
+                {
+                    Heading("DISPLAY");
+                    foreach (var e in Expected.Where(e => e.Section == "DISPLAY")) Row(e.Label, e.Value);
+                    yy += 20;
+                    Heading("GRAPHICS QUALITY");
+                    foreach (var e in Expected.Where(e => e.Section == "GRAPHICS QUALITY")) Row(e.Label, e.Value);
+                }
+                else
+                {
+                    Heading("SOUND");
+                    Row("MUSIC VOLUME", "50");
+                    Row("VOICE CHAT", "On");
+                    Row("SUBTITLES", "Off");
+                }
+            }
+            var bmp = new RenderTargetBitmap(1600, 900, 96, 96, PixelFormats.Pbgra32);
+            bmp.Render(visual);
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(bmp));
+            using (var fs = File.Create(path)) enc.Save(fs);
+        }
+
+        private static JObject RunSelfTest(string exe, string image, string output)
+        {
+            using (var p = Process.Start(new ProcessStartInfo(exe, "--selftest \"" + image + "\" \"" + output + "\"") { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) }))
+            {
+                Assert.IsTrue(p.WaitForExit(90000), "Self-test timed out.");
+                var json = File.Exists(output) ? File.ReadAllText(output) : "(no output)";
+                Assert.AreEqual(0, p.ExitCode, "Self-test failed: " + json);
+                return JObject.Parse(json);
+            }
+        }
+
+        private static AutomationElement Find(AutomationElement scope, string name, bool contains = false)
+        {
+            if (!contains) return scope.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, name));
+            foreach (AutomationElement e in scope.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text)))
+                if ((e.Current.Name ?? "").IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0) return e;
+            return null;
+        }
+
+        private static T Wait<T>(Func<T> probe, int seconds, string what) where T : class
+        {
+            var sw = Stopwatch.StartNew();
+            while (sw.Elapsed.TotalSeconds < seconds)
+            {
+                try { var v = probe(); if (v != null) return v; } catch (ElementNotAvailableException) { }
+                Thread.Sleep(250);
+            }
+            Assert.Fail("Timed out waiting for " + what + ".");
+            return null;
+        }
+    }
+}

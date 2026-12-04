@@ -23,6 +23,10 @@ namespace Epic_Games_Account_Switcher_Tests
         public static string Root => RootLazy.Value;
         public static string Client => Path.Combine(Root, "Epic-Games_Account_Switcher-Client");
         public static string Globals => Path.Combine(Root, "Epic-Games_Account_Switcher-Globals");
+        public static string GameSync => Path.Combine(Root, "Epic-Games_Account_Switcher-GameSync");
+
+        /// <summary>UI projects: the app and, when present, the game settings add-on.</summary>
+        public static IEnumerable<string> UiFolders => new[] { Client, GameSync }.Where(Directory.Exists);
 
         public static IEnumerable<string> SourceFiles(string folder, params string[] extensions) =>
             Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
@@ -44,7 +48,7 @@ namespace Epic_Games_Account_Switcher_Tests
         [TestMethod]
         public void EveryXamlFile_IsWellFormed()
         {
-            foreach (var file in Repo.SourceFiles(Repo.Client, ".xaml"))
+            foreach (var file in Repo.UiFolders.SelectMany(f => Repo.SourceFiles(f, ".xaml")))
             {
                 try { XDocument.Parse(Repo.Read(file)); }
                 catch (Exception ex) { Assert.Fail(Path.GetFileName(file) + " is not valid XML: " + ex.Message); }
@@ -54,10 +58,11 @@ namespace Epic_Games_Account_Switcher_Tests
         [TestMethod]
         public void EveryEventHandlerInXaml_ExistsInCode()
         {
-            var csharp = string.Join("\n", Repo.SourceFiles(Repo.Client, ".cs").Select(Repo.Read));
             var missing = new List<string>();
-            foreach (var file in Repo.SourceFiles(Repo.Client, ".xaml"))
+            foreach (var folder in Repo.UiFolders)
+            foreach (var file in Repo.SourceFiles(folder, ".xaml"))
             {
+                var csharp = string.Join("\n", Repo.SourceFiles(folder, ".cs").Select(Repo.Read));
                 // Event attributes: Click="Name", Loaded="Name", PreviewKeyDown="Name", ... (values that are plain identifiers).
                 foreach (Match m in Regex.Matches(Repo.Read(file), @"\s(Click|Checked|Unchecked|Loaded|Closed|Opened|Closing|SelectionChanged|TextChanged|PasswordChanged|ValueChanged|MouseDoubleClick|MouseLeftButtonDown|MouseLeftButtonUp|PreviewMouseLeftButtonDown|PreviewMouseLeftButtonUp|PreviewMouseDown|MouseDown|PreviewKeyDown|KeyDown|LostKeyboardFocus|GotKeyboardFocus|SizeChanged|ContextMenuOpening|PreviewMouseWheel|MouseWheel|MouseEnter|MouseLeave|DragOver|Drop|ScrollChanged)=""([A-Za-z_][A-Za-z0-9_]*)"""))
                 {
@@ -145,7 +150,7 @@ namespace Epic_Games_Account_Switcher_Tests
             var known = new HashSet<string>(resx.Root.Elements("data").Select(d => (string)d.Attribute("name")), StringComparer.OrdinalIgnoreCase);
 
             var used = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var file in Repo.SourceFiles(Repo.Client, ".cs", ".xaml").Concat(Repo.SourceFiles(Repo.Globals, ".cs", ".xaml")))
+            foreach (var file in Repo.UiFolders.Append(Repo.Globals).SelectMany(f => Repo.SourceFiles(f, ".cs", ".xaml")))
             {
                 var text = Repo.Read(file);
                 if (file.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))

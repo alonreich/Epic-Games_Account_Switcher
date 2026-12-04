@@ -18,7 +18,7 @@ param([switch]$Check)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $resx = Join-Path $repo 'Epic-Games_Account_Switcher-Globals\Strings.resx'
-$sourceDirs = @('Epic-Games_Account_Switcher-Client', 'Epic-Games_Account_Switcher-Globals') | ForEach-Object { Join-Path $repo $_ }
+$sourceDirs = @('Epic-Games_Account_Switcher-Client', 'Epic-Games_Account_Switcher-Globals', 'Epic-Games_Account_Switcher-GameSync') | ForEach-Object { Join-Path $repo $_ } | Where-Object { Test-Path $_ }
 
 $keys = New-Object 'System.Collections.Generic.SortedSet[string]' ([System.StringComparer]::Ordinal)
 $notLiteral = @()

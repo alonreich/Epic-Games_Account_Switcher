@@ -5,6 +5,7 @@ Start with **`../project_structure.txt`**. It is the mandatory onboarding file f
 | Document | Audience | Purpose |
 | :--- | :--- | :--- |
 | `../project_structure.txt` | Agents / developers | Architecture, file map, non-negotiable rules, task checklist. |
+| `GAME_SYNC.md` | Agents / developers | Game settings compare add-on (#10): watch-only rules, how it works, limits, tests. |
 | `RELEASING.md` | Maintainers | Versioning, build, signing, release and update pipeline. |
 | `changes.md` | Agents / developers | Internal technical log. Every change is added under `[Unreleased]` with a plain-English `Public:` line. |
 | `CHANGELOG.md` | Users | Public "What's new" history (all versions, newest first). Generated at release time. |

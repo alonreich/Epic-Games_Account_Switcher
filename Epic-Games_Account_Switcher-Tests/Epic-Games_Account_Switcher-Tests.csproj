@@ -19,6 +19,11 @@
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
 
+  <!-- Game settings add-on: its pure logic is compiled in here, so the tests never load the large OCR libraries. -->
+  <ItemGroup Condition="Exists('..\Epic-Games_Account_Switcher-GameSync\Core')">
+    <Compile Include="..\Epic-Games_Account_Switcher-GameSync\Core\*.cs" Link="GameSyncCore\%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Epic-Games_Account_Switcher-Globals\Epic-Games_Account_Switcher-Globals.csproj" />
     <ProjectReference Include="..\Epic-Games_Account_Switcher-Client\Epic-Games_Account_Switcher-Client.csproj" ReferenceOutputAssembly="false" Private="false" />

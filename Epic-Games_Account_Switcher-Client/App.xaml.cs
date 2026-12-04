@@ -30,6 +30,8 @@ namespace Epic_Games_Account_Switcher_Client
         public static string StartPage = "";
         /// <summary>Started by "Start with Windows": stay in the notification area and don't open Epic Games Launcher.</summary>
         public static bool StartedFromWindowsStartup { get; private set; }
+        /// <summary>Started with --dev (isolated dev data); passed on to add-ons.</summary>
+        public static bool IsDevMode { get; private set; }
         private static Mutex _appMutex;
         private static EventWaitHandle _shutdownEvent;
         private static EventWaitHandle _showEvent;
@@ -71,6 +73,7 @@ namespace Epic_Games_Account_Switcher_Client
             _extractDir = GetArgValue(e.Args, "--extract-dir");
             int.TryParse(GetArgValue(e.Args, "--keep-pid"), out _keepPid);
             bool isDevMode = HasArg(e.Args, "--dev");
+            IsDevMode = isDevMode;
             Globals.WriteToLog("APP_START Version=" + Globals.Version + "; Mode=" + (isDevMode ? "Dev" : "Normal") + "; ArgsCount=" + (e.Args == null ? 0 : e.Args.Length) + "; Process=" + Path.GetFileName(CurrentProcessPath));
 
             AppDomain.CurrentDomain.UnhandledException += (s, ev) =>

@@ -22,7 +22,7 @@ Distribution: one signed single-file installer EXE published on GitHub Releases;
 | Path | Purpose / Role |
 | :--- | :--- |
 | `.\project_structure.txt` | This guide. Root reference for goals, rules and navigation. Keep it current (rule 6.4). |
-| `.\Epic-Games_Account_Switcher.sln` | Solution: Client, Globals, Tests. SingleFilePacker is built on its own by build.cmd. |
+| `.\Epic-Games_Account_Switcher.sln` | Solution: Client, Globals, Tests, GameSync (add-on). SingleFilePacker is built on its own by build.cmd. |
 | `.\README.md` | User docs: download, install, verify, update. |
 | `.\docs\index.md` | Index of all documentation. |
 | `.\docs\changes.md` | INTERNAL technical change log. Every change adds an [Unreleased] entry + plain-English "Public:" line. |
@@ -74,6 +74,7 @@ Distribution: one signed single-file installer EXE published on GitHub Releases;
 | `  - L.cs`, `Strings.resx` | Localization: `L.T("English text", args)`; the English text is the resource key. `Strings.resx` is GENERATED (Extract-Strings.ps1); a translation is `Strings.<culture>.resx`. |
 | `  - Globals.cs` | I/O helpers, logging, install paths (`InstallDirectory`), shortcut creation, shell-folder probing. |
 | `  - AccountModel.cs`, `CredentialService.cs`, `Registry.cs`, `Windows.cs` | Account model + DPAPI, Credential Manager, registry helpers, Win32 interop. |
+| `Epic-Games_Account_Switcher-GameSync\` | **Game settings compare add-on (#10, beta, watch only)**: separate WPF exe with PaddleOCR. Debug builds copy it to `AddOns\GameSync` next to the app; never in the installer. Details and rules: docs\GAME_SYNC.md. |
 | `SingleFilePacker\` | Installer bootstrapper (asInvoker): payload SHA-256 check, extraction (user %TEMP% or admin-only Program Files folder when elevated), waits for setup, cleans up. |
 | `Epic-Games_Account_Switcher-Tests\` | MSTest: backup encryption, restore safety, path traversal, cache filter, uploaded-photo backup round trip, auth validation, version comparison, localization lookup, launcher window value rewriting, launcher-log identity, identity rules, frame lifecycle, "In use now". `UiContractTests`: XAML handlers/commands exist, Settings layout, removed buttons stay removed. `StringCoverageTests`: every UI text is in Strings.resx. `AppSmokeTests` (category Smoke): starts the built app in dev mode with temp data, checks the window and Settings via UI Automation, exits it gracefully. Run by Build.cmd and the git hooks. |
 | `Skin_Icons\`, `Application_Icons\` | Shipped avatars (copied to `<install>\Skin_Icons`; 29 incl. 20 popular Fortnite outfits, 512x512 JPEG) and app icons. |
@@ -96,6 +97,7 @@ Distribution: one signed single-file installer EXE published on GitHub Releases;
 14. **Identity needs independent proof**: the registry and auth files are written by the switcher itself; "who is signed in" comes from the running launcher's log (`AccountService.GetLiveIdentity`). A detected name/email owned by another saved account is never used (`IdentityRules`).
 15. **Frame mode is one rule table**: the switcher and launcher windows show/minimize/hide together; only `LauncherFrameLifecycle.Decide` decides. Processes are never tied, except that the switcher exits when the user closed Epic (never during a planned restart).
 16. **Tests guard every change**: git hooks run `developer_tools\Run-Checks.ps1` before each commit (fast) and push (full). New logic goes into Globals as pure, unit-tested code; XAML handlers/commands are checked by `UiContractTests`.
+17. **Game add-on is watch only**: the GameSync add-on reads the screen and never sends input to a game (no keys, clicks, window messages, memory access, randomization). Enforced by `GameSyncAddOnTests`. Details: docs\GAME_SYNC.md.
 
 ## 5) DATA MODEL
 - `%LOCALAPPDATA%\EpicAccountSwitcher\EG\accounts.json` and `EG\<Id>\`: launcher Saved items at the root (`Config`, `Data`, `WebCaches`, …, auth files) + `EOS_Data\`, `Roaming_Data\`, `ProgramData_Data\Manifests\`: profiles.

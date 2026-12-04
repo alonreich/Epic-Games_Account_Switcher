@@ -373,6 +373,22 @@ namespace Epic_Games_Account_Switcher_Client
             if (ViewModel.RestoreCommand.CanExecute(null)) ViewModel.RestoreCommand.Execute(null);
         }
 
+        /// <summary>Starts the game settings add-on with the same data and log folders (and dev mode) as this app.</summary>
+        private void OpenGameSync_Click(object sender, RoutedEventArgs e)
+        {
+            SettingsPopup.IsOpen = false;
+            try
+            {
+                var args = "--user-data \"" + Globals.UserDataFolder.TrimEnd('\\') + "\" --log-dir \"" + Globals.GetLogDirectory().TrimEnd('\\') + "\"" + (App.IsDevMode ? " --dev" : "");
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(MainViewModel.GameSyncExePath, args) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(MainViewModel.GameSyncExePath) })?.Dispose();
+            }
+            catch (Exception ex)
+            {
+                Globals.WriteToLog("[GAMESYNC] Could not start the add-on", ex);
+                new CustomMessageBox(L.T("Can't Open Game Settings"), L.T("The game settings add-on could not start.\n\nUse SHOW LOGS for details."), MessageBoxVisualStyle.Error).ShowDialog();
+            }
+        }
+
         private void SettingsPopup_Opened(object sender, EventArgs e)
         {
             Dispatcher.BeginInvoke(new Action(() => FirstSettingCheckBox.Focus()), DispatcherPriority.Input);

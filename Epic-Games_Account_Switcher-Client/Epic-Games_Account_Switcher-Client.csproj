@@ -44,4 +44,27 @@
     <Copy SourceFiles="@(SkinsFiles)" DestinationFolder="$(TargetDir)Skin_Icons\%(RecursiveDir)" SkipUnchangedFiles="true" />
   </Target>
 
+  <!--
+    Game settings add-on (#10, beta): Debug builds only. It is built first and copied to AddOns\GameSync next to the app,
+    where Settings finds it. Release builds and the installer never include it. Delete the add-on folder to remove it.
+  -->
+  <PropertyGroup>
+    <GameSyncProject>$(MSBuildThisFileDirectory)..\Epic-Games_Account_Switcher-GameSync\Epic-Games_Account_Switcher-GameSync.csproj</GameSyncProject>
+    <IncludeGameSync Condition="'$(Configuration)' == 'Debug' And Exists('$(GameSyncProject)')">true</IncludeGameSync>
+    <!-- The add-on is only built first, never loaded into this app, so its own deployment mode doesn't matter. -->
+    <ValidateExecutableReferencesMatchSelfContained Condition="'$(IncludeGameSync)' == 'true'">false</ValidateExecutableReferencesMatchSelfContained>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(IncludeGameSync)' == 'true'">
+    <ProjectReference Include="$(GameSyncProject)" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+  <Target Name="CopyGameSyncAddOn" AfterTargets="Build" Condition="'$(IncludeGameSync)' == 'true'">
+    <MSBuild Projects="$(GameSyncProject)" Targets="GetTargetPath" Properties="Configuration=$(Configuration);Platform=$(Platform)">
+      <Output TaskParameter="TargetOutputs" PropertyName="GameSyncTargetPath" />
+    </MSBuild>
+    <ItemGroup>
+      <GameSyncFiles Include="$([System.IO.Path]::GetDirectoryName('$(GameSyncTargetPath)'))\**\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(GameSyncFiles)" DestinationFolder="$(TargetDir)AddOns\GameSync\%(RecursiveDir)" SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>
