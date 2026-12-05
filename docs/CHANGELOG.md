@@ -5,6 +5,14 @@ Download the latest version from the [Releases page](../../../releases/latest).
 
 <!-- releases:start -->
 
+## v3.1.2 - December 5, 2026
+
+### New
+- Settings now includes Compare Fortnite Settings: compare every account's Fortnite settings, see a report of what differs and fix them in the game.
+
+### Fixed
+- The frame around Epic Games Launcher no longer flickers.
+
 ## v3.1.1 - December 5, 2026
 
 ### Security
