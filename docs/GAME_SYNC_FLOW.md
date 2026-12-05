@@ -1,6 +1,6 @@
 # Game Settings Sync: end-to-end flow and dependencies (for agents)
 
-Read this first, then `docs\GAME_SYNC.md` (rules, screen map, limits). This file answers "what calls what, in which order,
+Start at `docs\GAME_SYNC.md` (rules, runbook, screen map, limits); this file holds the call flow and dependencies. It answers "what calls what, in which order,
 what does it read and write, and what can stop it". Everything named here exists in the code; if you rename something,
 update this file in the same change.
 
@@ -39,6 +39,11 @@ Built only in Debug: Client.csproj target CopyGameSyncAddOn copies the add-on to
 | Last fix | `%LOCALAPPDATA%\EpicAccountSwitcher\GameSync\last-fix.json` | `LastFix` (UNDO LAST FIX): per account, setting, value before / after |
 | App log | `%PROGRAMDATA%\Epic-Games_Account_Switcher\Epic-Games_Account_Switcher.log` | `Globals.WriteToLog("[GAMESYNC] …")` |
 | OCR models + gear picture | `<add-on>\Models\det`, `Models\rec`, `Models\ui\gear.png` | `OcrReader`, `LiveGameScreen.FindIcon` |
+| Earlier Video-tab readings | `%LOCALAPPDATA%\EpicAccountSwitcher\GameSync\fortnite-video.json` | earlier Video-tab screen reader (unused by the window) |
+
+An unreadable `ignored-settings.json`, `last-fix.json` or `run-in-progress.json` is kept aside as `<name>.unreadable_<time>`
+and treated as empty; an unreadable `fortnite-video.json` is kept as `fortnite-video.json.unreadable_<time>`. Neither is
+ever deleted automatically. Never delete the user's `ingame-map.json` (stale rows are skipped or re-learned).
 
 ## 3. Stage A: read and report (no input to the game)
 1. `GameSyncViewModel` constructor / `ReadFilesCommand` → `ReadFilesAsync`:
@@ -64,6 +69,19 @@ put-back items) go through the same plan and run. Every run goes through `GameSy
 (starting account), `KeepAwake.Begin`, safety timer (`SafetyTimer.Budget`), progress (`RunProgress` → window + `StatusOverlay`),
 then `KeepAwake.End`, `RunState.Clear`, `RunFinished` → `DoneAlert`. Nothing below asks the user anything; **STOP**
 (`StopRefreshCommand`) cancels the token at any time.
+
+## 4b. What the user sees (window behaviour)
+- **Report**: only settings that differ, grouped by the game's tabs (in the game's order, with counts, fold / unfold). Each row says the change itself: "Main, Alt: Off → On"; ⓘ shows every account's value and a "Use this value" list. Target: a value picked on the row, else "Make all accounts" (above the list: the most common value, the default, or "like <account>"), else nothing and the row asks for a value (a tie, or the chosen account has no value). IGNORE hides a setting for good; it moves to a folded "Ignored" group with SHOW AGAIN. Accounts read more than 3 days ago are shown amber with "refresh first". A 1 REFRESH → 2 REVIEW → 3 FIX header marks the step the user is on; only that step's button is green. Where the game's row is known (built in or learned while fixing) the report uses the game's own tab and row name, shows sliders as the game does ("0.0025 (1.0% in game)"), and replaces "Game default" with the learned default so equal settings stop showing as different.
+- **REFRESH FROM FORTNITE** waits until Fortnite's log shows this run signed in to that account and finished `DownloadingClientSettings`, and lets any settings save finish before closing. It refuses to start while Fortnite is running. While any run holds `ExternalAutomation`, frame mode does not exit on the launcher restarts.
+- **GUIDE ME** lists what to change by hand on the signed-in account. It re-reads that account's file every 5 s, so items tick off as Fortnite saves them.
+- **Plan** (before START): per account how many changes and which, the time it takes, hands off the mouse and keyboard, the stop key, the safety timer. Items clicking cannot do are listed with the reason (controller buttons, other modes, layouts, mouse buttons, removing a key, unknown defaults). Ticked settings with no value to aim at and nothing picked are skipped; the plan and the guide say so.
+- **Results**: each item with an icon and colour (✓ changed, = already right, ↺ put back, ✗ failed or not found, – skipped) and the reason, problems first. RETRY FAILED runs only the failed, not found and put-back items again. Fortnite saves after APPLY at once or about 20 s later.
+- **UNDO LAST FIX** goes through the game like a fix (`last-fix.json`: account, setting, value before and after). A setting changed again since then is left alone. A new fix replaces the record; an undo removes what it put back.
+- **During any run**: progress in the window (account x of y, the current step, %, time left, and Waiting / Working… / Done / Failed per account; `RunProgress`, `ProgressTracker`) and a small status panel at the top center of the game (`StatusOverlay`, user decision 2026-12-05): click-through, never takes focus, sends nothing to the game. It is excluded from screen capture (`SetWindowDisplayAffinity`, `WDA_EXCLUDEFROMCAPTURE`) so the add-on's own screen reading never sees it; if Windows refuses that, the panel stays off while fixing. Check: `--overlay-demo <seconds> [visible]` (exit code 0 = as expected).
+- **Keep-awake**: the PC and screen stay awake during a run (`KeepAwake`) under the safety timer (section 7). Closing the window always ends keep-awake.
+- **Done alert**: when a run ends by itself (finished, failed, stopped by the safety timer): a Windows sound, a Windows notification and a flashing taskbar button (`DoneAlert`). Not after the user stopped it.
+- **Cut-off run** (app killed, crash, power cut): `run-in-progress.json` (`RunState`) holds the starting account while a run is busy. At the next open, if Fortnite is still running or another account is signed in, a banner offers CLOSE FORTNITE / SWITCH BACK TO <account> (or DISMISS).
+- **Stopping**: STOP in the window, or **Ctrl+Alt+End** while the game is in front (a Windows hot key the add-on only listens to; registered only while a run is busy). Closing the window during a run asks STOP AND CLOSE / KEEP RUNNING; STOP AND CLOSE waits until the run has switched back, then closes. A second launch of the add-on brings the open window to the front.
 
 ## 5. Stage B: fix in game (FortniteFixer)
 ```
@@ -114,7 +132,8 @@ StartFix → ReadFilesAsync (report refreshes) → results list (FixReport)
 | `GameSyncViewModel` | ClientSettingsFile, SettingsCompare, InGameFix, LearnedMap, FortniteRefresher, FortniteFixer, AccountService | `GameSyncAddOnTests` (window smoke) |
 | `Core\ClientSettingsFile` | — | pure; `GameSyncFileTests` |
 | `Core\FortniteLog` | — | pure; `GameSyncFileTests`, `GameSyncFixTests` |
-| `Core\SettingsCompare` | — | pure; `GameSyncTests` |
+| `Core\SettingsCompare` | — | pure; `GameSyncTests`, `GameSyncRunTests` |
+| `Core\RunRecords` (`RunState`, `LastFix`, `IgnoredSettings`, `SafetyTimer`, reading age, progress) | — | pure; `GameSyncRunTests` |
 | `Core\InGameFix` (+ `LearnedMap`, `GameKeys`) | Globals (paths) | pure; `GameSyncFixTests` |
 | `Core\SettingsNavigator` | `IGameScreen` only | `GameSyncFixTests` against `FakeGame` (simulated menus) |
 | `FortniteRefresher` | AccountService, FortniteLog, launcher manifest, Process | live tests |
@@ -123,6 +142,9 @@ StartFix → ReadFilesAsync (report refreshes) → results list (FixReport)
 | `OcrReader` | Sdcb.PaddleOCR + PaddleInference (CPU), `Models\det`, `Models\rec` | `GameSyncAddOnTests` (`--selftest`) |
 | `GameCapture` | Win32 (window capture, `IsScreenLocked`) | live tests |
 | `GameInput` | Win32 SendInput; the ONLY input path | `GameSyncAddOnTests.AddOn_InputOnlyThroughGameInputAndNeverDisguised` |
+| `KeepAwake` | Windows (keeps the PC and screen awake) | — |
+| `StatusOverlay` | WPF window, Windows capture exclusion | `--overlay-demo` |
+| `DoneAlert` | Windows sound, notification, taskbar flash | — |
 | `Probe` | everything above | developer tool |
 
 ## 7. What stops a run (by design) and where it is decided

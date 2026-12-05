@@ -35,12 +35,15 @@ below uses the same rule: `EGAS_SENSITIVE_DIR`, else `<repo>\..\Projects_Sensiti
 | `developer_tools\Guard-PrivateData.ps1` (git hooks, by hand) | `repository-owner.txt`, `private-terms.txt`, `private-data-allow.txt` (read only; the vault itself is never scanned) | the generic checks and the PC's own values still run |
 
 `developer_tools\Release-Notes.ps1` takes the repository address from `git remote get-url origin` (not from a file).
-`README.md` and `docs\CHANGELOG.md` use relative links (`../../releases/…`) so no owner name is written in them.
+`README.md` (`../../releases/…`) and `docs\CHANGELOG.md` (`../../../releases/…`, one level deeper) use relative links, so no
+owner name is written in them.
 
 ## What stays in the repository on purpose
 - `ssl-certificate\thumbprint.txt`: the SHA-1 thumbprint of the public certificate. It is a hash, not a secret. Every build
   embeds it so the in-app updater only accepts installers signed by this certificate; CI builds need it too.
 - `ssl-certificate\Create-CodeSigningCert.ps1`, `Sign-File.ps1`, `README.md`: scripts and instructions only.
+- Never recreate `ssl-certificate\private\` or `ssl-certificate\EpicGamesAccountSwitcher-CodeSigning.cer` in the repository:
+  both live only in the vault.
 
 ## Tests and docs
 - Tests use invented values: account ids like `0123456789abcdef0123456789abcdef`, names like `Player-A`.
@@ -91,12 +94,3 @@ The git hooks enforce it (turn them on once per clone: `developer_tools\Install-
 
 Exit code: 0 clean, 1 blocked (findings), 2 error. Never bypass (`--no-verify`, `EGAS_SANITIZER=skip`): only the user
 may decide that. `EGAS_SANITIZER` may point to another sanitizer path. The guard refuses to run inside the vault.
-
-## History
-2026-12-04: the private-key backup and the public certificate moved from `ssl-certificate\` to the vault; the GitHub
-owner moved from `UpdateService.cs` / README / CHANGELOG / Release-Notes into `repository-owner.txt` (build-time);
-real account ids and player names were replaced in tests; git history was rewritten to remove them, the owner name and
-the author identity from all commits. The old in-repo paths `ssl-certificate\private\` and
-`ssl-certificate\EpicGamesAccountSwitcher-CodeSigning.cer` must not be recreated.
-2026-12-05: the private-data guard (`developer_tools\Guard-PrivateData.ps1`), the `commit-msg` hook and the CI step were
-added; the agent files (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`) start with the mandatory private-data rule.

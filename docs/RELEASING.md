@@ -6,7 +6,7 @@
 - MAJOR = breaking change or data-format change, MINOR = new feature, PATCH = fixes only.
 - Legacy calendar versions (`2026.x.y.z`) always compare as older than 3.0.0.
 
-## 2. Commands (the only place they are documented)
+## 2. Commands (run, local build, release)
 All three are one identical, argument-free wrapper over `build/Bootstrap.ps1` and the build tool `build/RepoBuild`, configured by `build/app.json`.
 
 | Command | What it does |
