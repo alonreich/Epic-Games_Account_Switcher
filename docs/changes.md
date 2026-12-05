@@ -13,6 +13,8 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
 -->
 
 ## [Unreleased]
+
+## [3.1.3] - 2026-12-06
 ### Fixed
 - Account list saves merge instead of overwriting (QA audit 2026-12-05 #1): `AccountService.GetAccounts` / `SaveAccounts` remember per `Account` what its owner last read or wrote (`KnownState`, `KnownListIds`, not serialized); `SaveAccounts` writes only the values that owner changed since then and keeps the file's newer values and accounts added meanwhile (`MergeWithSavedList`). A list built from scratch (restore) still replaces the file. Before, an edit, reorder or undo in the window put back sign-in data a switch (add-on process or failed switch) had saved meanwhile.
   - Public: Renaming or reordering accounts no longer undoes sign-in data saved by a switch at the same time.

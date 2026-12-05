@@ -5,6 +5,17 @@ Download the latest version from the [Releases page](../../../releases/latest).
 
 <!-- releases:start -->
 
+## v3.1.3 - December 6, 2026
+
+### Fixed
+- Renaming or reordering accounts no longer undoes sign-in data saved by a switch at the same time.
+- An account is no longer saved or switched with files missing when another program has them open; the app reports the problem instead.
+- If the app stops in the middle of a switch, the saved account is put back at the next start instead of being lost.
+- While Fortnite settings are being read, account changes wait with a message instead of interfering.
+- Restoring a backup no longer replaces your own uploaded photos.
+- Switching accounts no longer closes parts of other games that are running.
+- Cancelling an update download now stops it right away.
+
 ## v3.1.2 - December 5, 2026
 
 ### New
