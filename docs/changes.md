@@ -13,6 +13,8 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
 -->
 
 ## [Unreleased]
+
+## [3.1.1] - 2026-12-05
 ### Security
 - Account ids are checked before they become folder paths (`AccountService.IsSafeAccountId` / `TryGetProfileFolder`: letters, digits, '-', max 128, no device names). `RestoreAccounts` refuses a backup with an unsafe id before changing anything; `DeleteAccount`, `SwitchToAccount`, capture/refresh, `BackupAccounts` and the add-on's `ClientSettingsFile.PathFor` never use an unsafe id as a path (a crafted legacy .zip could make Delete remove any folder). QA #1.
   - Public: A backup made by someone else can no longer make the app delete or read folders outside its own data.

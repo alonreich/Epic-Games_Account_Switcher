@@ -5,6 +5,59 @@ Download the latest version from the [Releases page](../../../releases/latest).
 
 <!-- releases:start -->
 
+## v3.1.1 - December 5, 2026
+
+### Security
+- A backup made by someone else can no longer make the app delete or read folders outside its own data.
+- Every build of the app now checks that updates are signed by the project's own certificate.
+
+### New
+- The app can now start with Windows, hidden next to the clock (off unless you turn it on).
+- The app now shows which account is really signed in, also when Epic Games Launcher opens after the app.
+- The account you are signed in to now says "In use now" instead of when it was last used.
+- In attached mode the app and Epic Games Launcher now move, minimize, hide and close together.
+- You can now upload your own profile photos and choose how they fit the round frame before saving.
+- 20 popular Fortnite outfits were added to the avatar collection.
+- Epic Games Launcher now reopens at the same size and position for every account. You can turn this off in Settings.
+- A saved account password can now be shown or copied, for when Epic Games asks you to sign in again.
+- The window now has a maximize button, fits the screen when maximized and remembers that it was maximized.
+- The app now follows Windows contrast themes.
+- The app is now ready to be translated into other languages.
+- You can now zoom with Ctrl and the plus, minus and zero keys.
+
+### Improved
+- Adding an account is now one button that offers the right next step.
+- Settings now opens from the gear at the top right and also holds backup, restore and logs; labels are shorter.
+- The app now runs on the latest .NET and starts faster. No separate .NET download is needed.
+- Backups are now about 70 times smaller and take about a second instead of minutes. Old backups still restore.
+- Saved accounts take much less disk space (about 1.4 GB down to about 60 MB for 9 accounts), and switching copies less.
+- Clicking the account that is already active no longer restarts Epic Games Launcher.
+- Settings, menus and dialogs now grow with the zoom you choose.
+- Frame mode now stays put while you switch accounts instead of collapsing and wrapping again.
+
+### Fixed
+- If the PC or app stops during a restore, your accounts come back on the next start instead of disappearing.
+- The settings file no longer grows a little every time the app starts.
+- Update checks and download links now point to the project's real GitHub page.
+- The app opens right away and picks up the signed-in account as soon as Epic Games Launcher is ready.
+- Adding an account no longer fills in the email of a different account.
+- Signing in to an account you already saved now asks before replacing it, and the previous account's sign-in is kept safe.
+- The switcher now wraps around and releases the Epic Games Launcher almost instantly when it opens or closes.
+- The app now checks every backup you make before saying it was saved.
+- Restoring a backup no longer piles up duplicate copies of your avatars.
+- Zooming in can no longer make the window content disappear in a small window.
+- Maximizing the window no longer hides the bottom buttons behind the taskbar.
+- The account form now shows its error messages clearly, keeps one size and asks before throwing away your changes.
+- Arrow keys now move between accounts predictably, and screen readers announce accounts by name.
+- Checkboxes and text fields now have a clearly visible outline.
+- Long notes no longer stretch the account cards, and all cards have the same size.
+- You can no longer create an empty backup by mistake.
+- The notification area menu now tells you when it cannot switch yet.
+- You can now copy the text of messages, for example a file location.
+- Error messages now explain what to do in plain words, and VIEW LOGS opens the log file for you.
+- The game settings add-on can be stopped with Ctrl+Alt+End, no longer leaves accounts switched when closed, and points out settings you still need to pick.
+- Clearer, more consistent wording and buttons, keyboard shortcuts for edit and delete, and fixes for frame mode, high zoom and high contrast.
+
 ## v3.1.0 - October 24, 2026
 
 ### Improved
