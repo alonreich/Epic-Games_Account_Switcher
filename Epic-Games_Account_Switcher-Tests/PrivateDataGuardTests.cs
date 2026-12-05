@@ -188,8 +188,12 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.AreEqual(claude, Read("GEMINI.md"), "GEMINI.md must stay identical to CLAUDE.md.");
             StringAssert.Contains(claude, @"..\Projects_Sensitive_Data\Epic-Games_Account_Switcher\");
             StringAssert.Contains(claude, @"..\Sanitization\Compiled\ai-sanitize.exe");
+            // No path of the machine in the public agent files (it lives in the vault).
+            StringAssert.DoesNotMatch(claude, new System.Text.RegularExpressions.Regex(@"[A-Za-z]:\\[A-Za-z]"));
             StringAssert.Contains(claude, "Guard-PrivateData.ps1");
-            Assert.IsTrue(claude.IndexOf("ai-sanitize.exe", StringComparison.Ordinal) < claude.IndexOf("AGENT_NOTES.md", StringComparison.Ordinal), "The private-data rule must come first.");
+            var rule = claude.IndexOf("PRIVATE DATA RULE", StringComparison.Ordinal);
+            Assert.IsTrue(rule >= 0 && rule < claude.IndexOf("1. Before ANY work", StringComparison.Ordinal), "The private-data rule must come first.");
+            StringAssert.Contains(claude, "Notes about anything that is not part of this repository");
         }
     }
 }

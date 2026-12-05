@@ -1,7 +1,7 @@
 # EPIC GAMES ACCOUNT SWITCHER - ARCHITECTURAL GUIDE & PROJECT STRUCTURE
 # (Mandatory onboarding file for humans and AI agents. Read fully before changing anything.)
 # PRIVATE DATA RULE (above everything else): private/sensitive/personal data is NEVER in this project folder. It lives ONLY in the vault
-# OUTSIDE it: `..\Projects_Sensitive_Data\Epic-Games_Account_Switcher\` (`EGAS_SENSITIVE_DIR` overrides). Before EVERY commit
+# OUTSIDE it: `..\Projects_Sensitive_Data\Epic-Games_Account_Switcher\` (next to this repository) (`EGAS_SENSITIVE_DIR` overrides). Before EVERY commit
 # and push: run `..\Sanitization\Compiled\ai-sanitize.exe scan` on THIS project folder (never the vault) and
 # `developer_tools\Guard-PrivateData.ps1` (the git hooks run it too), read every finding: real leak = fix, clear false positive = explain,
 # not sure = ask the user. Never bypass (--no-verify). Full rule: top of CLAUDE.md / AGENTS.md / GEMINI.md and docs\SENSITIVE_DATA.md.
@@ -40,7 +40,7 @@ Distribution: one signed single-file installer EXE published on GitHub Releases;
 | `.\docs\GAME_SYNC.md`, `.\docs\GAME_SYNC_FLOW.md` | Game settings add-on: rules, models, screen map, limits (GAME_SYNC); end-to-end call flow, data files and dependency map for agents (GAME_SYNC_FLOW). |
 | `.\Directory.Build.props` | SINGLE version source (VersionPrefix) + signing thumbprint pin + repository owner from the private vault (`AssemblyMetadata("RepositoryOwner")`, see docs\SENSITIVE_DATA.md) for all projects. |
 | `.\dev.cmd`, `.\dev_build.cmd`, `.\build.cmd` | Run, local build, release. What each does: docs\RELEASING.md section 2 (the only place the commands are documented). |
-| `.\build\` | `Bootstrap.ps1` + the shared `RepoBuild` tool (identical in every repo, do not edit here); `app.json` = this repo's build/test/sign/release config. |
+| `.\build\` | `Bootstrap.ps1` + the `RepoBuild` build tool (before changing it, read the private agent notes in the vault); `app.json` = this repo's build/test/sign/release config. |
 | `.\developer_tools\Release-Notes.ps1` | Validates/promotes docs\changes.md -> docs\CHANGELOG.md + GitHub release body. Enforces jargon-free Public lines and history growth. |
 | `.\developer_tools\Copy-PublicCertificate.ps1` | Build step (build\app.json): copies the public .cer from the private vault into compiled\ for the release assets (error in release mode when missing). |
 | `.\developer_tools\Extract-Strings.ps1` | Regenerates `Globals\Strings.resx` from all `L.T("...")` / `{local:T '...'}` texts. `-Check` only verifies it is current. Run after adding or changing UI text. |

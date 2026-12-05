@@ -3,19 +3,21 @@
 > ## STOP. PRIVATE DATA RULE. READ THIS FIRST, EVERY TIME. NO EXCEPTIONS.
 >
 > **This repository is PUBLIC. Private, sensitive and personal data is NEVER inside this project folder.** It lives ONLY
-> in the private vault, a separate folder OUTSIDE the project folder:
+> in the private vault, a separate folder OUTSIDE the project folder, next to it (path from this repository's root):
 >
 > **`..\Projects_Sensitive_Data\Epic-Games_Account_Switcher\`**
-> (the environment variable `EGAS_SENSITIVE_DIR` overrides the location)
+> (the environment variable `EGAS_SENSITIVE_DIR` overrides the location; the full path is in nothing public)
 >
 > The vault is never public, never committed, never copied into this project and never scanned by the sanitizer.
 > Never write a real value into this project, not even in a comment, a test, an example, a doc or a commit message:
 > real account names, nicknames, e-mails, account ids, the Windows user name, the PC name, the GitHub owner, keys,
 > certificates, passwords. Use invented values (`Player-A1`, `user@example.com`).
+> Notes about anything that is not part of this repository (other projects, tools, folders or settings of this machine)
+> are private too: they live only in the vault's `AGENT_NOTES.md` (step 1 below). Read them there; never write them here.
 >
 > **MANDATORY FLOW BEFORE EVERY `git commit` AND EVERY `git push`:**
 > 1. Run the sanitizer on THIS PROJECT FOLDER ONLY (never on the vault folder):
->    `& "..\Sanitization\Compiled\ai-sanitize.exe" scan "."`
+>    from this repository's root: `& "..\Sanitization\Compiled\ai-sanitize.exe" scan (Get-Location)`
 > 2. Run the private-data guard: `powershell -ExecutionPolicy Bypass -File developer_tools\Guard-PrivateData.ps1`
 >    It looks for the REAL account names, nicknames, e-mails and ids of this PC (read at run time, never stored) in the
 >    files, file names, commit messages and the whole git history, and then runs step 1 itself, so the guard alone

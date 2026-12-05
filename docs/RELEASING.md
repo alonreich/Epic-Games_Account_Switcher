@@ -7,7 +7,7 @@
 - Legacy calendar versions (`2026.x.y.z`) always compare as older than 3.0.0.
 
 ## 2. Commands (the only place they are documented)
-All three are one identical, argument-free wrapper over `build/Bootstrap.ps1` and the shared tool `build/RepoBuild`, configured by `build/app.json`.
+All three are one identical, argument-free wrapper over `build/Bootstrap.ps1` and the build tool `build/RepoBuild`, configured by `build/app.json`.
 
 | Command | What it does |
 | :--- | :--- |

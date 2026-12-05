@@ -13,7 +13,7 @@
       - the Windows user name, the PC name and the global git identity (when set)
     Generic checks need no local data (they also run on CI): e-mail addresses and C:\Users\<name> paths that are not
     public placeholders (developer_tools\private-data-allow.txt).
-    Then the sanitizer (EGAS_SANITIZER, else ..\Sanitization\Compiled\ai-sanitize.exe) scans the
+    Then the sanitizer (EGAS_SANITIZER, else ..\Sanitization\Compiled\ai-sanitize.exe next to the repository) scans the
     project folder (never the vault). Its findings block too, except files that are git-ignored and were never committed
     (build output: it cannot reach git).
 
@@ -458,7 +458,7 @@ function Search-Push {
 
 function Invoke-Sanitizer {
     $exe = $env:EGAS_SANITIZER
-    if (-not $exe) { $exe = '..\Sanitization\Compiled\ai-sanitize.exe' }
+    if (-not $exe) { $exe = Join-Path (Split-Path $script:Repo -Parent) 'Sanitization\Compiled\ai-sanitize.exe' }
     if ($exe -eq 'skip') {
         Out-Line 'SANITIZER | skipped (EGAS_SANITIZER=skip) | only the user may set this; AI agents never do'
         return 'skipped'

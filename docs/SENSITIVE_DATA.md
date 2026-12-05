@@ -16,6 +16,9 @@ not even git-ignored. Local tools, AI agents, zip/backup copies and the sanitize
     ssl-certificate\EpicGamesAccountSwitcher-CodeSigning.cer      public certificate (attached to releases)
     ssl-certificate\private\codesign.pfx            password-protected private-key backup (offline backup!)
 ```
+Notes about anything that is not part of this repository (other projects, tools, folders or settings of the machine)
+belong in the vault's `AGENT_NOTES.md` too; the repository only points there.
+
 Override the location with the environment variable **`EGAS_SENSITIVE_DIR`** (full path of the vault). Every consumer
 below uses the same rule: `EGAS_SENSITIVE_DIR`, else `<repo>\..\Projects_Sensitive_Data\Epic-Games_Account_Switcher`.
 
@@ -52,7 +55,8 @@ Humans and AI agents alike. Nothing is committed or pushed until both checks are
 1. **The sanitizer, on this project folder only** (never on the vault: the vault is private by design and never public).
    It also checks git history and what GitHub still has:
    ```powershell
-   & "..\Sanitization\Compiled\ai-sanitize.exe" scan "."
+   # from the repository root; the sanitizer sits next to the repository (<parent folder>\Sanitization)
+   & "..\Sanitization\Compiled\ai-sanitize.exe" scan (Get-Location)
    ```
    Exit 0 = nothing Critical/High/Medium. Known false positive to ignore: NuGet version `3.3.1.70`
    (`Sdcb.PaddleInference.runtime.win64.mkl`) looks like an IP address.
