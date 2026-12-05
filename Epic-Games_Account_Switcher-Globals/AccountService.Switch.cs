@@ -168,7 +168,9 @@ namespace Epic_Games_Account_Switcher_Globals
                     finally { try { p.Dispose(); } catch { } }
                 }
 
-                var targetImages = new[] { "EpicGamesLauncher.exe", "EpicWebHelper.exe", "EpicOnlineServices.exe", "EpicOnlineServicesHost.exe", "EpicOnlineServicesUserHelper.exe", "EOSUserHelper.exe", "EOSOverlay.exe", "CrashReportClient.exe", "UnrealCEFSubProcess.exe" };
+                // Only Epic's own image names. Helpers every Unreal Engine game ships (crash reporter, embedded browser) are
+                // closed above only when they run from the launcher's install folder (GetEpicProcesses), never by name.
+                var targetImages = new[] { "EpicGamesLauncher.exe", "EpicWebHelper.exe", "EpicOnlineServices.exe", "EpicOnlineServicesHost.exe", "EpicOnlineServicesUserHelper.exe", "EOSUserHelper.exe", "EOSOverlay.exe" };
                 foreach (var img in targetImages)
                 {
                     try { Process.Start(new ProcessStartInfo(sysTaskkill, "/F /IM " + img) { CreateNoWindow = true, UseShellExecute = false })?.WaitForExit(500); } catch { }
@@ -178,7 +180,7 @@ namespace Epic_Games_Account_Switcher_Globals
                 {
                     if (File.Exists(sysPowershell))
                     {
-                        Process.Start(new ProcessStartInfo(sysPowershell, "-NoProfile -ExecutionPolicy Bypass -Command \"Stop-Process -Name 'EpicGamesLauncher','EpicWebHelper','EpicOnlineServices','EpicOnlineServicesHost','EpicOnlineServicesUserHelper','EOSUserHelper','EOSOverlay','CrashReportClient','UnrealCEFSubProcess' -Force -ErrorAction SilentlyContinue\"") { CreateNoWindow = true, UseShellExecute = false })?.WaitForExit(1000);
+                        Process.Start(new ProcessStartInfo(sysPowershell, "-NoProfile -ExecutionPolicy Bypass -Command \"Stop-Process -Name 'EpicGamesLauncher','EpicWebHelper','EpicOnlineServices','EpicOnlineServicesHost','EpicOnlineServicesUserHelper','EOSUserHelper','EOSOverlay' -Force -ErrorAction SilentlyContinue\"") { CreateNoWindow = true, UseShellExecute = false })?.WaitForExit(1000);
                     }
                 }
                 catch { }
@@ -389,13 +391,14 @@ namespace Epic_Games_Account_Switcher_Globals
 
         private static async Task CopyDirectoryStrictAsync(string source, string dest, CancellationToken cancellationToken = default(CancellationToken))
         {
-            var success = await Globals.RetryAsync(async () =>
+            await Globals.RetryActionAsync(async () =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 // Browser cache is rebuilt by Epic on its own, so saved profiles never carry it (keeps them small and switches fast).
-                return await Globals.CopyFilesRecursiveAsync(source, dest, true, CacheFilter.IsDisposable);
+                // A file that could not be copied (still locked) fails the attempt, so it is retried and never saved incomplete.
+                if (!await Globals.CopyFilesRecursiveAsync(source, dest, true, CacheFilter.IsDisposable))
+                    throw new IOException("Recursive copy incomplete from " + source + " to " + dest + ". [LOCK? MAX_PATH?]");
             }, 5, 1000, true, cancellationToken);
-            if (!success) throw new IOException("Recursive copy failed from " + source + " to " + dest + ". [MAX_PATH? LOCK?]");
         }
 
         private static async Task CaptureSessionToFolder(string source, string dest, CancellationToken cancellationToken = default(CancellationToken))
@@ -463,15 +466,11 @@ namespace Epic_Games_Account_Switcher_Globals
                 if (Directory.Exists(source))
                 {
                     if (Directory.Exists(target) || File.Exists(target)) throw new IOException("Move target already exists: " + target);
-                    if (isCrossVolume)
-                    {
-                        Globals.CopyFilesRecursive(source, target, true);
-                        Globals.ForceDeleteDirectory(source);
-                    }
+                    if (isCrossVolume) CopyDirectoryThenDeleteSource(source, target);
                     else
                     {
                         try { Directory.Move(source, target); }
-                        catch (IOException) { Globals.CopyFilesRecursive(source, target, true); Globals.ForceDeleteDirectory(source); }
+                        catch (IOException) { CopyDirectoryThenDeleteSource(source, target); }
                     }
                 }
                 else
@@ -491,6 +490,20 @@ namespace Epic_Games_Account_Switcher_Globals
 
                 return Task.FromResult(0);
             }, 10, 500, true, cancellationToken);
+        }
+
+        /// <summary>
+        /// The fallback of a folder move: copy, and delete the source only when every file arrived. An incomplete copy is
+        /// removed again and the source stays as it was, so the caller can retry or roll back.
+        /// </summary>
+        private static void CopyDirectoryThenDeleteSource(string source, string target)
+        {
+            if (!Globals.CopyFilesRecursive(source, target, true))
+            {
+                try { Globals.ForceDeleteDirectory(target); } catch { }
+                throw new IOException("Folder move incomplete, source kept: " + source + " -> " + target);
+            }
+            Globals.ForceDeleteDirectory(source);
         }
 
         private static void SafeMovePathBlocking(string source, string target)
@@ -521,15 +534,11 @@ namespace Epic_Games_Account_Switcher_Globals
                     if (Directory.Exists(source))
                     {
                         if (Directory.Exists(target) || File.Exists(target)) throw new IOException("Move target already exists: " + target);
-                        if (isCrossVolume)
-                        {
-                            Globals.CopyFilesRecursive(source, target, true);
-                            Globals.ForceDeleteDirectory(source);
-                        }
+                        if (isCrossVolume) CopyDirectoryThenDeleteSource(source, target);
                         else
                         {
                             try { Directory.Move(source, target); }
-                            catch (IOException) { Globals.CopyFilesRecursive(source, target, true); Globals.ForceDeleteDirectory(source); }
+                            catch (IOException) { CopyDirectoryThenDeleteSource(source, target); }
                         }
                     }
                     else
@@ -563,6 +572,7 @@ namespace Epic_Games_Account_Switcher_Globals
             try
             {
                 if (!Directory.Exists(BaseDataPath)) return;
+                RecoverInterruptedProfileReplacements();
                 var now = DateTime.UtcNow;
                 foreach (var dir in Directory.GetDirectories(BaseDataPath))
                 {
@@ -573,6 +583,9 @@ namespace Epic_Games_Account_Switcher_Globals
                                  name.IndexOf("_rollback_", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                  name.IndexOf("_n", StringComparison.Ordinal) > 3 ||
                                  name.IndexOf("_r", StringComparison.Ordinal) > 3;
+                    // Never delete the only copy of a profile (it could not be put back above): keep it for the next start.
+                    var rollback = ProfileRollbackFolderName.Match(name);
+                    if (rollback.Success && TryGetProfileFolder(rollback.Groups["id"].Value, out var rollbackProfile) && !Directory.Exists(rollbackProfile)) isTemp = false;
                     if (isTemp)
                     {
                         try
@@ -591,6 +604,32 @@ namespace Epic_Games_Account_Switcher_Globals
             catch (Exception ex)
             {
                 Globals.WriteToLog("[CLEANUP] Failed to clean orphaned temp folders", ex);
+            }
+        }
+
+        private static readonly Regex ProfileRollbackFolderName = new Regex("^(?<id>.+)_rollback_[0-9a-fA-F]{8}$", RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// ReplacePathWithRollbackAsync moves EG\&lt;id&gt; to EG\&lt;id&gt;_rollback_xxxxxxxx and then the new copy into its
+        /// place. When the app stopped between the two moves, the rollback folder is the only copy of the profile: put it
+        /// back before the cleanup below could treat it as a leftover. A rollback next to an intact profile stays a leftover.
+        /// </summary>
+        private static void RecoverInterruptedProfileReplacements()
+        {
+            var groups = Directory.GetDirectories(BaseDataPath)
+                .Select(dir => new { dir, match = ProfileRollbackFolderName.Match(Path.GetFileName(dir) ?? "") })
+                .Where(x => x.match.Success)
+                .GroupBy(x => x.match.Groups["id"].Value, StringComparer.OrdinalIgnoreCase);
+            foreach (var group in groups)
+            {
+                if (!TryGetProfileFolder(group.Key, out var profile) || Directory.Exists(profile) || File.Exists(profile)) continue;
+                var newest = group.OrderByDescending(x => Directory.GetLastWriteTimeUtc(x.dir)).First().dir;
+                try
+                {
+                    Directory.Move(newest, profile);
+                    Globals.WriteToLog("[CLEANUP] Interrupted profile refresh undone: " + Path.GetFileName(newest) + " put back.");
+                }
+                catch (Exception ex) { Globals.WriteToLog("[CLEANUP] Could not put back interrupted profile refresh " + Path.GetFileName(newest), ex); }
             }
         }
 

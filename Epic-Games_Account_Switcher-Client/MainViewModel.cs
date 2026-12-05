@@ -800,8 +800,20 @@ namespace Epic_Games_Account_Switcher_Client
         /// Sign in to another account in the secure sign-in window. A new account then opens in the details dialog so it
         /// can be named and given an avatar; an account that is already saved is only overwritten after a confirmation.
         /// </summary>
+        /// <summary>
+        /// True (and tells the user) while the game settings add-on holds ExternalAutomation: it switches accounts and
+        /// restarts Epic in its own process, so this window must not change Epic's sign-in files or the account list then.
+        /// </summary>
+        private bool IsBlockedByAddOnRun()
+        {
+            if (!ExternalAutomation.IsRunning(App.IsDevMode)) return false;
+            ShowToast(L.T("Fortnite settings are being read account by account. Try again when that finishes."));
+            return true;
+        }
+
         private void StartFastLogin()
         {
+            if (IsBlockedByAddOnRun()) return;
             Application.Current.Dispatcher.Invoke(() =>
             {
                 var idsBefore = new HashSet<string>((Accounts ?? new ObservableCollection<Account>()).Select(a => a.Id), StringComparer.OrdinalIgnoreCase);
@@ -838,7 +850,7 @@ namespace Epic_Games_Account_Switcher_Client
         /// </summary>
         private async Task StartCapture()
         {
-            if (IsBusy) return;
+            if (IsBusy || IsBlockedByAddOnRun()) return;
 
             Tuple<string, string, string> detected = null;
             var cancellationToken = BeginBusyOperation(L.T("Looking for the account signed in to Epic Games Launcher…"));
@@ -891,7 +903,7 @@ namespace Epic_Games_Account_Switcher_Client
 
         private async Task RecaptureAccount(Account acc)
         {
-            if (acc == null || IsBusy) return;
+            if (acc == null || IsBusy || IsBlockedByAddOnRun()) return;
             string signedIn = null;
             // Detection can take a few seconds: show it as a (cancellable) busy step so the click has visible feedback.
             var detectToken = BeginBusyOperation(L.T("Looking for the account signed in to Epic Games Launcher…"));
@@ -977,7 +989,7 @@ namespace Epic_Games_Account_Switcher_Client
 
         private async Task DeleteAccount(Account acc)
         {
-            if (acc == null || IsBusy) return;
+            if (acc == null || IsBusy || IsBlockedByAddOnRun()) return;
             var confirm = new CustomMessageBox(L.T("Delete Account"),
                 L.T("Delete '{0}'?\n\nThis permanently removes the account and its saved Epic sign-in from this PC. Your Epic Games account itself is not affected.\n\nThis can't be undone unless you restore a backup.", acc.Name),
                 L.T("Delete"), L.T("Cancel"), null, MessageBoxVisualStyle.Danger);
@@ -1148,6 +1160,7 @@ namespace Epic_Games_Account_Switcher_Client
 
         private async Task PerformRestore()
         {
+            if (IsBlockedByAddOnRun()) return;
             var ofd = new Microsoft.Win32.OpenFileDialog
             {
                 Filter = L.T("Epic Switcher Backup") + " (*.egbackup;*.zip)|*.egbackup;*.zip|" + L.T("All Files") + " (*.*)|*.*",

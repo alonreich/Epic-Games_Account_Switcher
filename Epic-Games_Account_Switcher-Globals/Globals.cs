@@ -362,9 +362,14 @@ namespace Epic_Games_Account_Switcher_Globals
             return await Task.Run(() => CopyFilesRecursive(s, d, ovr, skip));
         }
 
-        /// <summary>Copies a folder tree. <paramref name="skip"/> gets each absolute source file/folder path and can leave it out.</summary>
+        /// <summary>
+        /// Copies a folder tree. <paramref name="skip"/> gets each absolute source file/folder path and can leave it out.
+        /// Returns false when anything that was not skipped on purpose could not be copied (a locked or unreadable file or
+        /// folder): the copy is then incomplete and must not be treated as a full copy.
+        /// </summary>
         public static bool CopyFilesRecursive(string s, string d, bool ovr, Func<string, bool> skip)
         {
+            var failed = new List<string>();
             try
             {
                 s = Path.GetFullPath(s).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
@@ -385,14 +390,14 @@ namespace Epic_Games_Account_Switcher_Globals
                     if (skip != null && relDir.Length > 0 && skip(currentDir)) continue;
 
                     string targetSubDir = Path.Combine(dLong, relDir);
-                    try { Directory.CreateDirectory(targetSubDir); } catch { }
+                    try { Directory.CreateDirectory(targetSubDir); } catch { failed.Add(relDir); }
 
                     string[] subDirs = new string[0];
-                    try { subDirs = Directory.GetDirectories(currentDir); } catch { }
+                    try { subDirs = Directory.GetDirectories(currentDir); } catch { failed.Add(relDir + "\\*"); }
                     foreach (var sd in subDirs) dirs.Push(sd);
 
                     string[] files = new string[0];
-                    try { files = Directory.GetFiles(currentDir); } catch { }
+                    try { files = Directory.GetFiles(currentDir); } catch { failed.Add(relDir + "\\*"); }
                     foreach (var f in files)
                     {
                         string r = f.Substring(sLong.Length).TrimStart(Path.DirectorySeparatorChar);
@@ -413,11 +418,13 @@ namespace Epic_Games_Account_Switcher_Globals
                                     File.Copy(fLong, destLong, ovr);
                                 }
                             }
-                            catch { }
+                            catch { failed.Add(r); }
                         }
                     }
                 }
-                return true;
+                if (failed.Count == 0) return true;
+                WriteToLog("[IO] Recursive copy incomplete: " + s + " -> " + d + "; NotCopied=" + failed.Count + " (" + string.Join(", ", failed.Take(10)) + (failed.Count > 10 ? ", ..." : "") + ")");
+                return false;
             }
             catch (Exception exn)
             {

@@ -174,8 +174,10 @@ namespace Epic_Games_Account_Switcher_Globals
                 if (accs.Any(a => a == null || !IsSafeAccountId(a.Id)))
                     throw new InvalidDataException("Backup is invalid: it contains an account with an unsafe id.");
 
-                // Avatars and settings live outside the account folder: take them out of the staging tree.
-                RestoreBackupSkins(staging);
+                // Avatars and settings live outside the account folder: take them out of the staging tree. Photos are only
+                // planned here (free names, never over the user's own photos); they are copied once the swap starts.
+                var skinPlan = PlanBackupSkins(staging);
+                var addedSkins = new List<string>();
                 var skinsInStaging = Path.Combine(staging, BackupSkinFolder);
                 var stagedSettings = Path.Combine(staging, "appsettings.json");
                 string settingsCopy = null;
@@ -188,10 +190,9 @@ namespace Epic_Games_Account_Switcher_Globals
                 foreach (var a in accs)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    a.ProfileImagePath = ResolveRestoredProfileImagePath(a.ProfileImagePath, staging);
-                    NormalizeAccount(a);
+                    // Normalized by SaveAccounts below, once the planned photos exist (a missing photo would fall back to the default).
+                    a.ProfileImagePath = ResolveRestoredProfileImagePath(a.ProfileImagePath, staging, skinPlan);
                 }
-                if (Directory.Exists(skinsInStaging)) try { Globals.ForceDeleteDirectory(skinsInStaging); } catch { }
 
                 cancellationToken.ThrowIfCancellationRequested();
                 if (Directory.Exists(rb)) try { Globals.ForceDeleteDirectory(rb); } catch { }
@@ -213,6 +214,8 @@ namespace Epic_Games_Account_Switcher_Globals
                 try
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    addedSkins = CopyPlannedSkins(skinPlan.Values);
+                    if (Directory.Exists(skinsInStaging)) Globals.ForceDeleteDirectory(skinsInStaging);
                     if (!Directory.Exists(BaseDataPath))
                     {
                         Directory.Move(staging, BaseDataPath);
@@ -236,6 +239,8 @@ namespace Epic_Games_Account_Switcher_Globals
                 catch (Exception ex)
                 {
                     Globals.WriteToLog("[RESTORE] Restore copy/save failed.", ex);
+                    // Photos added for the restored accounts are not used by the accounts that stay: take them out again.
+                    foreach (var added in addedSkins) try { File.Delete(added); } catch { }
                     if (rollbackAvailable)
                     {
                         if (Directory.Exists(BaseDataPath)) try { Globals.ForceDeleteDirectory(BaseDataPath); } catch { }
@@ -683,37 +688,103 @@ namespace Epic_Games_Account_Switcher_Globals
             return imagePath;
         }
 
-        /// <summary>
-        /// Copies avatars from an extracted backup into the user's avatar folder. Copies of shipped avatars (older backups
-        /// carried all of them) are skipped: the installed app already has them.
-        /// </summary>
-        private static void RestoreBackupSkins(string extractedRoot)
+        /// <summary>One avatar of an extracted backup: where it goes in the user's avatar folder and whether it must be copied.</summary>
+        private sealed class SkinRestore
         {
+            public string Source { get; set; }
+            public string Target { get; set; }
+            public bool Copy { get; set; }
+        }
+
+        /// <summary>
+        /// Plans where the avatars of an extracted backup go, keyed by their path below Skin_Icons. Nothing is copied here
+        /// and the user's own photos are never overwritten: the same picture already in the library is reused, a different
+        /// picture with the same name gets a free name ("Photo_2.jpg"). Copies of shipped avatars (older backups carried
+        /// all of them) are skipped: the installed app already has them.
+        /// </summary>
+        private static Dictionary<string, SkinRestore> PlanBackupSkins(string extractedRoot)
+        {
+            var plan = new Dictionary<string, SkinRestore>(StringComparer.OrdinalIgnoreCase);
             try
             {
                 var source = Path.Combine(extractedRoot, BackupSkinFolder);
-                if (!Directory.Exists(source)) return;
-                Directory.CreateDirectory(SkinLibrary.UserFolder);
+                if (!Directory.Exists(source)) return plan;
                 var sourceRoot = Path.GetFullPath(source).TrimEnd('\\');
+                var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
                 {
                     var rel = file.Substring(sourceRoot.Length).TrimStart('\\');
-                    var isTopLevel = !rel.Contains('\\');
-                    if (isTopLevel && SkinLibrary.IsBuiltInName(rel)) continue;
-                    var target = Path.Combine(SkinLibrary.UserFolder, rel);
-                    Directory.CreateDirectory(Path.GetDirectoryName(target));
-                    File.Copy(file, target, true);
+                    if (!rel.Contains('\\') && SkinLibrary.IsBuiltInName(rel)) continue;
+                    var first = Path.Combine(SkinLibrary.UserFolder, rel);
+                    var folder = Path.GetDirectoryName(first);
+                    var baseName = Path.GetFileNameWithoutExtension(first);
+                    var extension = Path.GetExtension(first);
+                    var target = first;
+                    var copy = true;
+                    for (var i = 2; ; i++)
+                    {
+                        if (!taken.Contains(target))
+                        {
+                            if (!File.Exists(target)) break;
+                            if (HasSameContent(file, target)) { copy = false; break; }
+                        }
+                        target = Path.Combine(folder, baseName + "_" + i + extension);
+                    }
+                    taken.Add(target);
+                    plan[rel] = new SkinRestore { Source = file, Target = target, Copy = copy };
                 }
             }
-            catch (Exception ex) { Globals.WriteToLog("[RESTORE] Could not restore avatars.", ex); }
+            catch (Exception ex) { Globals.WriteToLog("[RESTORE] Could not read the backup's avatars.", ex); }
+            return plan;
         }
 
-        private static string ResolveRestoredProfileImagePath(string imagePath, string extractedRoot)
+        private static bool HasSameContent(string a, string b)
+        {
+            try
+            {
+                if (new FileInfo(a).Length != new FileInfo(b).Length) return false;
+                return File.ReadAllBytes(a).AsSpan().SequenceEqual(File.ReadAllBytes(b));
+            }
+            catch { return false; }
+        }
+
+        /// <summary>Copies the planned avatars (never over an existing file) and returns the files it added.</summary>
+        private static List<string> CopyPlannedSkins(IEnumerable<SkinRestore> plan)
+        {
+            var added = new List<string>();
+            foreach (var skin in plan.Where(s => s.Copy))
+            {
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(skin.Target));
+                    File.Copy(skin.Source, skin.Target, false);
+                    added.Add(skin.Target);
+                }
+                catch (Exception ex) { Globals.WriteToLog("[RESTORE] Could not restore avatar " + Path.GetFileName(skin.Target), ex); }
+            }
+            return added;
+        }
+
+        /// <summary>The part of an avatar path below "Skin_Icons\" (relative or absolute), or null.</summary>
+        private static string SkinRelativePath(string imagePath)
+        {
+            var path = imagePath.Replace('/', '\\');
+            var marker = BackupSkinFolder + "\\";
+            var index = path.LastIndexOf(marker, StringComparison.OrdinalIgnoreCase);
+            if (index < 0 || (index > 0 && path[index - 1] != '\\')) return null;
+            return path.Substring(index + marker.Length);
+        }
+
+        private static string ResolveRestoredProfileImagePath(string imagePath, string extractedRoot, Dictionary<string, SkinRestore> skinPlan)
         {
             if (string.IsNullOrWhiteSpace(imagePath)) return imagePath;
 
             try
             {
+                // The backup's own photo, wherever the plan put it (it may have a new name next to the user's photo).
+                var rel = SkinRelativePath(imagePath);
+                if (rel != null && skinPlan != null && skinPlan.TryGetValue(rel, out var planned)) return Path.GetFullPath(planned.Target);
+
                 if (Path.IsPathRooted(imagePath) && File.Exists(imagePath)) return Path.GetFullPath(imagePath);
 
                 if (!Path.IsPathRooted(imagePath))
@@ -727,6 +798,9 @@ namespace Epic_Games_Account_Switcher_Globals
 
                 var builtIn = SkinLibrary.FindBuiltInFor(imagePath);
                 if (builtIn != null) return builtIn;
+
+                var byName = skinPlan?.FirstOrDefault(p => string.Equals(Path.GetFileName(p.Key), fileName, StringComparison.OrdinalIgnoreCase)).Value;
+                if (byName != null) return Path.GetFullPath(byName.Target);
 
                 if (Directory.Exists(SkinLibrary.UserFolder))
                 {

@@ -13,6 +13,23 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
 -->
 
 ## [Unreleased]
+### Fixed
+- Account list saves merge instead of overwriting (QA audit 2026-12-05 #1): `AccountService.GetAccounts` / `SaveAccounts` remember per `Account` what its owner last read or wrote (`KnownState`, `KnownListIds`, not serialized); `SaveAccounts` writes only the values that owner changed since then and keeps the file's newer values and accounts added meanwhile (`MergeWithSavedList`). A list built from scratch (restore) still replaces the file. Before, an edit, reorder or undo in the window put back sign-in data a switch (add-on process or failed switch) had saved meanwhile.
+  - Public: Renaming or reordering accounts no longer undoes sign-in data saved by a switch at the same time.
+- Incomplete folder copies are no longer reported as complete (#2): `Globals.CopyFilesRecursive` returns false (and logs what was missed) when a file or folder could not be copied; `CopyDirectoryStrictAsync` retries and then fails; the folder-move fallback in `SafeMovePathAsync` / `SafeMovePathBlocking` (`CopyDirectoryThenDeleteSource`) deletes the source only after a complete copy and removes the partial copy otherwise.
+  - Public: An account is no longer saved or switched with files missing when another program has them open; the app reports the problem instead.
+- Start-up cleanup no longer deletes the only copy of a saved profile (#3): `CleanOrphanedTempFolders` first puts back `EG\<id>_rollback_xxxxxxxx` when `EG\<id>` is missing (app stopped between the two moves of `ReplacePathWithRollbackAsync`, `RecoverInterruptedProfileReplacements`) and never deletes such a folder.
+  - Public: If the app stops in the middle of a switch, the saved account is put back at the next start instead of being lost.
+- The window's add account / sign in to another, update sign-in, delete and restore wait while the game settings add-on runs (#4): `MainViewModel.IsBlockedByAddOnRun` (`ExternalAutomation.IsRunning`) in `StartCapture`, `StartFastLogin`, `RecaptureAccount`, `DeleteAccount`, `PerformRestore`; new text in `Strings.resx`.
+  - Public: While Fortnite settings are being read, account changes wait with a message instead of interfering.
+- Restoring a backup never overwrites uploaded photos (#5): `PlanBackupSkins` reuses the same picture already in the library or gives a different one a free name (`Photo_2.jpg`), `ResolveRestoredProfileImagePath` maps the restored accounts to it, and `CopyPlannedSkins` copies only during the swap (never over an existing file); photos it added are removed again when the restore fails.
+  - Public: Restoring a backup no longer replaces your own uploaded photos.
+- Switching no longer closes other Unreal Engine games' helpers (#6): `EnsureEpicIsClosed` no longer kills `CrashReportClient` / `UnrealCEFSubProcess` by name (taskkill /IM, Stop-Process); they are closed only when they run from the launcher's install folder (`GetEpicProcesses`).
+  - Public: Switching accounts no longer closes parts of other games that are running.
+- Update download Cancel works while the checksum is fetched (#7): `UpdateService.DownloadChecksumAsync` passes the cancellation token to `GetStringAsync`.
+  - Public: Cancelling an update download now stops it right away.
+### Internal
+- New `Epic-Games_Account_Switcher-Tests\QaAuditTests.cs` (QA audit 2026-12-05): regression tests for the fixes above (#1-#7), plus coverage for rollback-leftover cleanup and an update checksum mismatch. Temp folders only; the update tests use a loopback socket on 127.0.0.1.
 
 ## [3.1.2] - 2026-12-05
 ### Added

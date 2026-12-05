@@ -119,6 +119,7 @@ namespace Epic_Games_Account_Switcher_Globals
                     foreach (var a in accs) NormalizeAccount(a);
                     MarkActiveAccount(accs, GetLiveIdentity(accs.Select(a => a.Id)).AccountId);
                     _accountsFileUnreadableAndUnsaved = false;
+                    RememberKnownState(accs, accs.Select(a => JObject.FromObject(a)).ToList());
                     return accs;
                 }
                 catch (Exception ex)
@@ -180,10 +181,82 @@ namespace Epic_Games_Account_Switcher_Globals
                     throw new IOException("The saved account list could not be read, so it was not overwritten.");
                 Directory.CreateDirectory(BaseDataPath);
                 foreach (var a in accounts) NormalizeAccount(a);
+                var mine = accounts.Select(a => JObject.FromObject(a)).ToList();
+                var merged = MergeWithSavedList(accounts, mine);
                 var tmp = AccountsJsonPath + ".tmp_" + Guid.NewGuid().ToString("N");
-                File.WriteAllText(tmp, JsonConvert.SerializeObject(accounts, Formatting.Indented));
+                File.WriteAllText(tmp, merged.ToString(Formatting.Indented));
                 AtomicReplaceFile(tmp, AccountsJsonPath);
+                RememberKnownState(accounts, mine);
             }
+        }
+
+        private static void RememberKnownState(List<Account> accounts, List<JObject> states)
+        {
+            var ids = new HashSet<string>(accounts.Where(a => a != null).Select(a => a.Id ?? ""), StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < accounts.Count; i++)
+            {
+                if (accounts[i] == null) continue;
+                accounts[i].KnownState = states[i];
+                accounts[i].KnownListIds = ids;
+            }
+        }
+
+        /// <summary>
+        /// Several writers keep their own copy of the list (the window, a switch, the add-on's process). A list that was
+        /// read with GetAccounts is merged with the file: per account, only the values this writer changed since it read
+        /// (or last saved) them are written, the rest keep the file's newer values; accounts added to the file meanwhile
+        /// are kept. A list built from scratch (restore, import) replaces the file as before.
+        /// </summary>
+        private static JArray MergeWithSavedList(List<Account> accounts, List<JObject> mine)
+        {
+            var result = new JArray();
+            if (!accounts.Any(a => a != null && a.KnownListIds != null))
+            {
+                foreach (var m in mine) result.Add(m);
+                return result;
+            }
+
+            var known = new HashSet<string>(accounts.Where(a => a != null && a.KnownListIds != null).SelectMany(a => a.KnownListIds), StringComparer.OrdinalIgnoreCase);
+            var onDiskInOrder = ReadSavedAccountObjectsInOrder();
+            var onDisk = new Dictionary<string, JObject>(StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in onDiskInOrder) onDisk[entry.Key] = entry.Value;
+            var written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < accounts.Count; i++)
+            {
+                var account = accounts[i];
+                var obj = mine[i];
+                if (account != null && account.KnownState != null && account.Id != null && onDisk.TryGetValue(account.Id, out var current))
+                {
+                    var combined = (JObject)current.DeepClone();
+                    foreach (var p in obj.Properties())
+                        if (!JToken.DeepEquals(p.Value, account.KnownState[p.Name])) combined[p.Name] = p.Value.DeepClone();
+                    obj = combined;
+                }
+                result.Add(obj);
+                if (account?.Id != null) written.Add(account.Id);
+            }
+            foreach (var entry in onDiskInOrder)
+                if (!written.Contains(entry.Key) && !known.Contains(entry.Key)) result.Add(entry.Value.DeepClone());
+            return result;
+        }
+
+        /// <summary>The accounts in accounts.json by id, in file order; empty when the file is missing or unreadable.</summary>
+        private static List<KeyValuePair<string, JObject>> ReadSavedAccountObjectsInOrder()
+        {
+            var list = new List<KeyValuePair<string, JObject>>();
+            try
+            {
+                if (!File.Exists(AccountsJsonPath)) return list;
+                if (!(JToken.Parse(File.ReadAllText(AccountsJsonPath)) is JArray array)) return list;
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var item in array.OfType<JObject>())
+                {
+                    var id = (string)item["Id"];
+                    if (id != null && seen.Add(id)) list.Add(new KeyValuePair<string, JObject>(id, item));
+                }
+            }
+            catch (Exception ex) { Globals.WriteToLog("[ACC] Could not read accounts.json to merge a save; the save replaces it", ex); }
+            return list;
         }
 
         private static void NormalizeAccount(Account a)

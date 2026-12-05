@@ -688,6 +688,9 @@ Use it when Epic asks you to sign in although this account is signed in.</value>
   <data name="Fortnite settings are being read account by account. Switch again when that finishes." xml:space="preserve">
     <value>Fortnite settings are being read account by account. Switch again when that finishes.</value>
   </data>
+  <data name="Fortnite settings are being read account by account. Try again when that finishes." xml:space="preserve">
+    <value>Fortnite settings are being read account by account. Try again when that finishes.</value>
+  </data>
   <data name="Fortnite signed in to a different account" xml:space="preserve">
     <value>Fortnite signed in to a different account</value>
   </data>

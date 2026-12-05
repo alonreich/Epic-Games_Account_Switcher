@@ -283,7 +283,8 @@ namespace Epic_Games_Account_Switcher_Globals
 
         private static async Task<string> DownloadChecksumAsync(HttpClient client, string url, CancellationToken cancellationToken)
         {
-            var text = await client.GetStringAsync(url).ConfigureAwait(false);
+            // The token goes into the request itself: Cancel must stop a stalled connection now, not after the 10-minute timeout.
+            var text = await client.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             var match = Regex.Match(text ?? "", "\\b[0-9a-fA-F]{64}\\b");
             if (!match.Success) throw new UpdateProblemException(L.T("The release checksum file is not valid."));

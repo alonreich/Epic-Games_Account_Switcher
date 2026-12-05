@@ -13,7 +13,19 @@ namespace Epic_Games_Account_Switcher_Globals
     public class Account : ObservableObject
     {
         public string Id { get; set; }
-        
+
+        /// <summary>
+        /// This object's values as its owner last read or wrote them (set by AccountService.GetAccounts / SaveAccounts).
+        /// A save only writes the values the owner changed since then, so newer data saved meanwhile by someone else
+        /// (a switch, the add-on's process) is kept.
+        /// </summary>
+        [Newtonsoft.Json.JsonIgnore]
+        internal Newtonsoft.Json.Linq.JObject KnownState { get; set; }
+
+        /// <summary>The account ids of the list this object was read or saved with (an id missing from a later save was removed on purpose).</summary>
+        [Newtonsoft.Json.JsonIgnore]
+        internal HashSet<string> KnownListIds { get; set; }
+
         private string _name;
         public string Name 
         { 
