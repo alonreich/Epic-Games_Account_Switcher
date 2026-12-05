@@ -30,10 +30,10 @@ namespace Epic_Games_Account_Switcher_Globals
 
         /// <summary>What screen readers announce for this account's list item.</summary>
         [Newtonsoft.Json.JsonIgnore]
-        public string AccessibleName => IsActive ? L.T("{0}, active now", Name) : (Name ?? "");
+        public string AccessibleName => IsActive ? L.T("{0}, signed in", Name) : (Name ?? "");
 
         [Newtonsoft.Json.JsonIgnore]
-        public string SwitchActionName => IsActive ? L.T("{0}, active account", Name) : L.T("Switch to {0}", Name);
+        public string SwitchActionName => IsActive ? L.T("{0}, signed in", Name) : L.T("Switch to {0}", Name);
 
         [Newtonsoft.Json.JsonIgnore]
         public string MenuActionName => L.T("More options for {0}", Name);
@@ -60,6 +60,9 @@ namespace Epic_Games_Account_Switcher_Globals
             get => _profileImagePath;
             set { _profileImagePath = value; OnPropertyChanged(); }
         }
+
+        /// <summary>Makes bound avatars reload (e.g. the default avatar was redrawn for a new theme).</summary>
+        public void RefreshProfileImage() => OnPropertyChanged(nameof(ProfileImagePath));
 
         private string _accentColor = "#7AA2F7";
         public string AccentColor
@@ -135,8 +138,9 @@ namespace Epic_Games_Account_Switcher_Globals
             get
             {
                 // The signed-in account is in use right now; its last switch time ("2 days ago") would read as stale.
-                if (IsActive) return L.T("In use now");
-                if (!HasUsageHistory) return L.T("Never used");
+                // One wording everywhere: "signed in" (badge SIGNED IN, tray "(signed in)", summary "Signed in:").
+                if (IsActive) return L.T("Signed in now");
+                if (!HasUsageHistory) return L.T("Not used yet");
                 var now = DateTime.Now;
                 var span = now - LastPlayed;
                 if (span.TotalMinutes < 1) return L.T("Just now");
@@ -151,7 +155,7 @@ namespace Epic_Games_Account_Switcher_Globals
 
         /// <summary>The "last used" line of a card. Always has text, so every card has the same height.</summary>
         [Newtonsoft.Json.JsonIgnore]
-        public string LastUsedLine => IsActive ? L.T("In use now") : HasUsageHistory ? L.T("Last used: {0}", LastPlayedDisplay) : L.T("Not used yet");
+        public string LastUsedLine => IsActive ? L.T("Signed in now") : HasUsageHistory ? L.T("Last used: {0}", LastPlayedDisplay) : L.T("Not used yet");
 
         /// <summary>Re-evaluates the time-relative labels ("5 min ago", RECENT) so they don't go stale while the app stays open.</summary>
         public void RefreshTimeLabels()
@@ -167,8 +171,8 @@ namespace Epic_Games_Account_Switcher_Globals
         {
             get
             {
-                if (IsActive) return L.T("ACTIVE NOW");
-                if (!HasUsageHistory) return L.T("NEW");
+                // No badge for unused accounts: the card already says "Not used yet".
+                if (IsActive) return L.T("SIGNED IN");
                 if (IsRecentlyUsed) return L.T("RECENT");
                 return "";
             }

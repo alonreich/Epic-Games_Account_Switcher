@@ -130,20 +130,59 @@ namespace Epic_Games_Account_Switcher_GameSync
         /// What one account must change: for every selected setting, its value -> the target (the majority, or the value the
         /// user picked when there is no majority). Settings without a target, or already equal, are left out.
         /// </summary>
-        public static List<TodoItem> BuildTodo(IEnumerable<SettingDiff> diffs, ISet<string> selectedKeys, IDictionary<string, string> pickedTargets, AccountReading account)
+        public static List<TodoItem> BuildTodo(IEnumerable<SettingDiff> diffs, ISet<string> selectedKeys, IDictionary<string, string> pickedTargets, AccountReading account, bool majorityFallback = true)
         {
             var todo = new List<TodoItem>();
             if (account == null) return todo;
             foreach (var d in diffs ?? Enumerable.Empty<SettingDiff>())
             {
                 if (selectedKeys != null && !selectedKeys.Contains(d.Key)) continue;
-                var target = pickedTargets != null && pickedTargets.TryGetValue(d.Key, out var picked) && !string.IsNullOrWhiteSpace(picked) ? picked : d.Majority;
+                var target = pickedTargets != null && pickedTargets.TryGetValue(d.Key, out var picked) && !string.IsNullOrWhiteSpace(picked) ? picked : majorityFallback ? d.Majority : null;
                 if (target == null) continue;
                 account.Settings.TryGetValue(d.Key, out var current);
                 if (current != null && Normalize(current.Value) == Normalize(target)) continue;
                 todo.Add(new TodoItem { Key = d.Key, Section = d.Section, Label = d.Label, From = current?.Value, To = target });
             }
             return todo;
+        }
+
+        /// <summary>
+        /// The value every account should end up with: the value the user picked for this row, else (in "make all like" mode)
+        /// the reference account's value, else the most common value. Null = nothing to aim at yet (the user must pick).
+        /// </summary>
+        public static string TargetOf(SettingDiff d, string picked, string referenceAccountId)
+        {
+            if (d == null) return null;
+            if (!string.IsNullOrWhiteSpace(picked)) return picked;
+            if (!string.IsNullOrWhiteSpace(referenceAccountId))
+            {
+                var v = d.Values.FirstOrDefault(x => string.Equals(x.AccountId, referenceAccountId, StringComparison.OrdinalIgnoreCase));
+                return v != null && v.IsRead ? v.Value : null;
+            }
+            return d.Majority;
+        }
+
+        /// <summary>The accounts that would change to reach <paramref name="target"/> (all accounts when there is no target), plus accounts not read.</summary>
+        public static List<AccountValue> ToChange(SettingDiff d, string target)
+        {
+            if (d == null) return new List<AccountValue>();
+            if (target == null) return d.Values.ToList();
+            return d.Values.Where(v => !v.IsRead || Normalize(v.Value) != Normalize(target)).ToList();
+        }
+
+        /// <summary>
+        /// The change on one line, e.g. "Main, Alt: Off → On" (accounts with the same value together). With no target, each
+        /// account's value ("Main: Off · Alt: On"). <paramref name="shown"/> turns a file value into how the game shows it.
+        /// </summary>
+        public static string ChangeLine(SettingDiff d, string target, Func<string, string> shown = null)
+        {
+            if (d == null) return "";
+            string Show(AccountValue v) => v.IsRead ? (shown?.Invoke(v.Value) ?? v.Value) : Epic_Games_Account_Switcher_Globals.L.T("not read");
+            if (target == null) return string.Join(" · ", d.Values.Select(v => v.AccountName + ": " + Show(v)));
+            var to = shown?.Invoke(target) ?? target;
+            return string.Join(" · ", ToChange(d, target)
+                .GroupBy(v => v.IsRead ? Normalize(v.Value) : "\u0001")
+                .Select(g => string.Join(", ", g.Select(v => v.AccountName)) + ": " + Show(g.First()) + " → " + to));
         }
 
         /// <summary>Marks to-do items done when the value just read matches the target.</summary>

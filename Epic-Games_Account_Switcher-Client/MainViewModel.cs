@@ -157,8 +157,8 @@ namespace Epic_Games_Account_Switcher_Client
                     return L.T("{0}. Click an account to switch to it.", countText);
 
                 var usesText = totalUses == 1 ? L.T("1 switch") : L.T("{0} switches", totalUses);
-                // The signed-in account is in use now; "Last used ... (2 days ago)" would contradict its ACTIVE NOW card.
-                if (active != null) return L.T("{0} · {1} · In use: {2}", countText, usesText, active.Name);
+                // The signed-in account is in use now; "Last used ... (2 days ago)" would contradict its SIGNED IN card.
+                if (active != null) return L.T("{0} · {1} · Signed in: {2}", countText, usesText, active.Name);
                 return L.T("{0} · {1} · Last used: {2} ({3})", countText, usesText, recent.Name, recent.LastPlayedDisplay);
             }
         }
@@ -181,7 +181,7 @@ namespace Epic_Games_Account_Switcher_Client
         private bool _isRefreshingActive;
 
         /// <summary>
-        /// Re-checks who is signed in to Epic Games Launcher and moves the ACTIVE NOW badge if it changed (the launcher may
+        /// Re-checks who is signed in to Epic Games Launcher and moves the SIGNED IN badge if it changed (the launcher may
         /// finish signing in seconds after the app started, or the user may sign in to another account inside it).
         /// </summary>
         public async Task RefreshActiveAccountAsync()
@@ -456,7 +456,7 @@ namespace Epic_Games_Account_Switcher_Client
                         if (reportFailure)
                         {
                             Application.Current?.Dispatcher?.BeginInvoke(new Action(() =>
-                                new CustomMessageBox(L.T("Changes Not Saved"), L.T("Your latest account changes could not be saved. Check that the drive has free space, then try again.\n\nUse SHOW LOGS for details."), MessageBoxVisualStyle.Error).ShowDialog()));
+                                new CustomMessageBox(L.T("Changes Not Saved"), L.T("Your latest account changes could not be saved. Check that the drive has free space, then try again.\n\nClick VIEW LOGS for details."), MessageBoxVisualStyle.Error).ShowDialog()));
                         }
                         return false;
                     }
@@ -647,7 +647,7 @@ namespace Epic_Games_Account_Switcher_Client
             catch (Exception ex)
             {
                 Globals.WriteToLog("Failed to capture suggested login", ex);
-                new CustomMessageBox(L.T("Account Not Saved"), L.T("The signed-in account could not be saved. Make sure Epic Games Launcher is still signed in, then try again.\n\nUse SHOW LOGS for details."), MessageBoxVisualStyle.Error).ShowDialog();
+                new CustomMessageBox(L.T("Account Not Saved"), L.T("The signed-in account could not be saved. Make sure Epic Games Launcher is still signed in, then try again.\n\nClick VIEW LOGS for details."), MessageBoxVisualStyle.Error).ShowDialog();
             }
         }
 
@@ -664,7 +664,7 @@ namespace Epic_Games_Account_Switcher_Client
                 }
             }
             UnsavedLoginSuggestion = null;
-            ShowToast(L.T("OK, we won't offer to save that account again. Use ADD ACCOUNT any time."));
+            ShowToast(L.T("Won't offer this account again. Use ADD ACCOUNT to save it."));
         }
 
         private static bool IsDismissedLoginId(string accountId)
@@ -699,10 +699,10 @@ namespace Epic_Games_Account_Switcher_Client
                 if (IsBusy) return;
                 if (Globals.IsProcessRunning("EpicGamesLauncher"))
                 {
-                    ShowToast(L.T("'{0}' is already the active account in Epic Games Launcher.", account.Name));
+                    ShowToast(L.T("'{0}' is already signed in to Epic Games Launcher.", account.Name));
                     return;
                 }
-                ShowToast(L.T("'{0}' is already the active account. Opening Epic Games Launcher…", account.Name));
+                ShowToast(L.T("'{0}' is already signed in. Opening Epic Games Launcher…", account.Name));
                 var opened = await Task.Run(() => AccountService.AutoLaunchEpicLauncher(false));
                 if (!opened) ShowToast(L.T("Epic Games Launcher could not be opened. Open it yourself, then try again."));
                 return;
@@ -715,7 +715,7 @@ namespace Epic_Games_Account_Switcher_Client
         {
             if (acc == null || IsBusy) return;
             var choice = new CustomMessageBox(L.T("Fix Sign-In?"),
-                L.T("Epic Games Launcher closes and reopens with the saved sign-in of '{0}'.\n\nUse it when Epic asks you to sign in although this account is active.", acc.Name),
+                L.T("Epic Games Launcher closes and reopens with the saved sign-in of '{0}'.\n\nUse it when Epic asks you to sign in although this account is signed in.", acc.Name),
                 L.T("Fix Sign-In"), L.T("Cancel"));
             if (choice.ShowDialog() != true || IsBusy) return;
             await SwitchToAccountCore(acc);
@@ -765,8 +765,8 @@ namespace Epic_Games_Account_Switcher_Client
                     var detail = AccountService.LastSwitchFailureMessage;
                     SwitchCompleted?.Invoke(account, false);
                     new CustomMessageBox(L.T("Switch Failed"), (string.IsNullOrWhiteSpace(detail)
-                        ? L.T("Couldn't switch to '{0}'.\n\nTry again. If it keeps failing, use SHOW LOGS and include the log when reporting the problem.", account.Name)
-                        : L.T("Couldn't switch to '{0}'.\n\nReason: {1}\n\nTry again. If it keeps failing, use SHOW LOGS and include the log when reporting the problem.", account.Name, detail)), MessageBoxVisualStyle.Error).ShowDialog();
+                        ? L.T("Couldn't switch to '{0}'.\n\nTry again. If it keeps failing, click VIEW LOGS and include the log when reporting the problem.", account.Name)
+                        : L.T("Couldn't switch to '{0}'.\n\nReason: {1}\n\nTry again. If it keeps failing, click VIEW LOGS and include the log when reporting the problem.", account.Name, detail)), MessageBoxVisualStyle.Error).ShowDialog();
                 }
             }
             catch (OperationCanceledException)
@@ -777,7 +777,7 @@ namespace Epic_Games_Account_Switcher_Client
             {
                 Globals.WriteToLog("CRITICAL UI SWITCH ERROR", ex);
                 SwitchCompleted?.Invoke(account, false);
-                new CustomMessageBox(L.T("Switch Failed"), L.T("Something unexpected stopped the switch to '{0}'.\n\nTry again. If it keeps happening, use SHOW LOGS for details.", account.Name), MessageBoxVisualStyle.Error).ShowDialog();
+                new CustomMessageBox(L.T("Switch Failed"), L.T("Something unexpected stopped the switch to '{0}'.\n\nTry again. If it keeps happening, click VIEW LOGS for details.", account.Name), MessageBoxVisualStyle.Error).ShowDialog();
             }
             finally
             {
@@ -868,10 +868,9 @@ namespace Epic_Games_Account_Switcher_Client
             var saved = Accounts.FirstOrDefault(a => string.Equals(a.Id, detectedId, StringComparison.OrdinalIgnoreCase));
             if (saved != null)
             {
-                var again = new CustomMessageBox(L.T("Add Account"),
-                    L.T("'{0}' (signed in to Epic Games Launcher) is already saved.\n\nSign in to another account to add it.", saved.Name),
-                    L.T("Sign In to Another"), L.T("Cancel"));
-                if (again.ShowDialog() == true) StartFastLogin();
+                // Already saved: the only useful next step is signing in to another account, so go there directly.
+                ShowToast(L.T("'{0}' is already saved. Sign in to the account you want to add.", saved.Name));
+                StartFastLogin();
                 return;
             }
 
@@ -894,18 +893,31 @@ namespace Epic_Games_Account_Switcher_Client
         {
             if (acc == null || IsBusy) return;
             string signedIn = null;
+            // Detection can take a few seconds: show it as a (cancellable) busy step so the click has visible feedback.
+            var detectToken = BeginBusyOperation(L.T("Looking for the account signed in to Epic Games Launcher…"));
             try
             {
+                detectToken.ThrowIfCancellationRequested();
                 var detected = await AccountService.GetDetectedMetadataAsync();
+                detectToken.ThrowIfCancellationRequested();
                 if (detected != null) signedIn = string.IsNullOrWhiteSpace(detected.Item2) ? detected.Item3 : detected.Item2;
             }
+            catch (OperationCanceledException)
+            {
+                ShowToast(L.T("Cancelled. The saved sign-in was not changed."));
+                return;
+            }
             catch (Exception ex) { Globals.WriteToLog("Could not detect the signed-in account before replacing a saved sign-in", ex); }
+            finally
+            {
+                if (IsBusy) EndBusyOperation();
+            }
             var question = string.IsNullOrWhiteSpace(signedIn)
-                ? L.T("Overwrite the saved sign-in of '{0}' with the account signed in to Epic Games Launcher now?", acc.Name)
-                : L.T("Overwrite the saved sign-in of '{0}' with '{1}' (signed in to Epic Games Launcher now)?", acc.Name, signedIn);
-            var choice = new CustomMessageBox(L.T("Overwrite Saved Sign-In?"),
+                ? L.T("Replace the saved sign-in of '{0}' with the account signed in to Epic Games Launcher now?", acc.Name)
+                : L.T("Replace the saved sign-in of '{0}' with '{1}' (signed in to Epic Games Launcher now)?", acc.Name, signedIn);
+            var choice = new CustomMessageBox(L.T("Replace Saved Sign-In?"),
                 question + "\n\n" + L.T("The old saved sign-in of '{0}' can't be brought back. Its name, avatar and notes are kept.", acc.Name),
-                L.T("Overwrite"), L.T("Cancel"), null, MessageBoxVisualStyle.Danger).ShowDialog();
+                L.T("Replace"), L.T("Cancel"), null, MessageBoxVisualStyle.Danger).ShowDialog();
             if (choice != true || IsBusy) return;
 
             var cancellationToken = BeginBusyOperation(L.T("Replacing the saved sign-in of {0}…", acc.Name));
@@ -918,12 +930,12 @@ namespace Epic_Games_Account_Switcher_Client
 
                 if (result.Item1)
                 {
-                    ShowToast(L.T("Saved sign-in of '{0}' overwritten.", acc.Name));
+                    ShowToast(L.T("Saved sign-in of '{0}' replaced.", acc.Name));
                     await LoadAccountsAsync();
                 }
                 else if (result.Item2 != null)
                 {
-                    Application.Current.Dispatcher.Invoke(() => new CustomMessageBox(L.T("Sign-In Not Overwritten"), result.Item2, MessageBoxVisualStyle.Error).ShowDialog());
+                    Application.Current.Dispatcher.Invoke(() => new CustomMessageBox(L.T("Sign-In Not Replaced"), result.Item2, MessageBoxVisualStyle.Error).ShowDialog());
                 }
             }
             catch (OperationCanceledException)
@@ -960,7 +972,7 @@ namespace Epic_Games_Account_Switcher_Client
             acc.Email = before.Email;
             acc.ProfileImagePath = before.ProfileImagePath;
             acc.Password = before.Password;
-            new CustomMessageBox(L.T("Changes Not Saved"), L.T("Your changes to '{0}' could not be saved, so the previous details were kept. Check that the drive has free space, then try again.\n\nUse SHOW LOGS for details.", win.AccountName), MessageBoxVisualStyle.Error).ShowDialog();
+            new CustomMessageBox(L.T("Changes Not Saved"), L.T("Your changes to '{0}' could not be saved, so the previous details were kept. Check that the drive has free space, then try again.\n\nClick VIEW LOGS for details.", win.AccountName), MessageBoxVisualStyle.Error).ShowDialog();
         }
 
         private async Task DeleteAccount(Account acc)
@@ -982,7 +994,7 @@ namespace Epic_Games_Account_Switcher_Client
                 }
                 else
                 {
-                    new CustomMessageBox(L.T("Delete Failed"), L.T("'{0}' could not be deleted. Close any program that might be using its files, then try again.\n\nUse SHOW LOGS for details.", acc.Name), MessageBoxVisualStyle.Error).ShowDialog();
+                    new CustomMessageBox(L.T("Delete Failed"), L.T("'{0}' could not be deleted. Close any program that might be using its files, then try again.\n\nClick VIEW LOGS for details.", acc.Name), MessageBoxVisualStyle.Error).ShowDialog();
                 }
             }
             finally
@@ -1066,15 +1078,7 @@ namespace Epic_Games_Account_Switcher_Client
         }
 
         /// <summary>Plain-language reason for a backup/restore failure (technical details go to the log).</summary>
-        private static string DescribeBackupError(Exception ex)
-        {
-            if (ex is AccountService.BackupPasswordInvalidException) return L.T("The password is not correct for this backup. Passwords are case-sensitive.");
-            if (ex is System.IO.FileNotFoundException) return L.T("The backup file could not be found. It may have been moved or deleted.");
-            if (ex is System.IO.InvalidDataException) return L.T("This file is not a valid Epic Switcher backup, or it is damaged.");
-            if (ex is UnauthorizedAccessException) return L.T("Windows denied access to the file or folder. Choose a folder you can write to, such as Documents or Downloads.");
-            if (ex is System.IO.IOException) return L.T("The file could not be read or written. Make sure it isn't open in another program and that the drive has free space.");
-            return L.T("Something unexpected went wrong.");
-        }
+        private static string DescribeBackupError(Exception ex) => UserErrors.DescribeFileError(ex);
 
         private async Task PerformBackup()
         {
@@ -1119,7 +1123,7 @@ namespace Epic_Games_Account_Switcher_Client
                 catch (Exception ex)
                 {
                     Globals.WriteToLog("Backup failed", ex);
-                    new CustomMessageBox(L.T("Backup Failed"), L.T("The backup could not be created. {0}\n\nUse SHOW LOGS for details.", DescribeBackupError(ex)), MessageBoxVisualStyle.Error).ShowDialog();
+                    new CustomMessageBox(L.T("Backup Failed"), L.T("The backup could not be created. {0}\n\nClick VIEW LOGS for details.", DescribeBackupError(ex)), MessageBoxVisualStyle.Error).ShowDialog();
                 }
                 finally
                 {
@@ -1199,7 +1203,7 @@ namespace Epic_Games_Account_Switcher_Client
             catch (Exception ex)
             {
                 Globals.WriteToLog("Restore failed", ex);
-                new CustomMessageBox(L.T("Restore Failed"), L.T("The backup could not be restored. {0}\n\nUse SHOW LOGS for details.", DescribeBackupError(ex)), MessageBoxVisualStyle.Error).ShowDialog();
+                new CustomMessageBox(L.T("Restore Failed"), L.T("The backup could not be restored. {0}\n\nClick VIEW LOGS for details.", DescribeBackupError(ex)), MessageBoxVisualStyle.Error).ShowDialog();
             }
             finally
             {
@@ -1265,7 +1269,7 @@ namespace Epic_Games_Account_Switcher_Client
 
     public class AsyncRelayCommand : ICommand
     {
-        internal static string CommandErrorMessage => L.T("That action couldn't be completed because of an unexpected problem. Try again. If it keeps happening, use SHOW LOGS for details.");
+        internal static string CommandErrorMessage => L.T("That action couldn't be completed because of an unexpected problem. Try again. If it keeps happening, click VIEW LOGS for details.");
 
         private readonly Func<Task> _execute;
         private readonly Func<bool> _canExecute;

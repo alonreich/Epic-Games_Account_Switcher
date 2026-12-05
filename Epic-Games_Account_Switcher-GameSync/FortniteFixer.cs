@@ -26,15 +26,21 @@ namespace Epic_Games_Account_Switcher_GameSync
             public Account Account { get; set; }
             /// <summary>The approved changes for this account, worked out from its settings file (called again after the game refreshed it).</summary>
             public Func<AccountReading, List<TodoItem>> Todo { get; set; }
+            /// <summary>The changes as planned from the settings read before the run (shown before START FIXING).</summary>
+            public List<TodoItem> Preview { get; set; } = new List<TodoItem>();
         }
 
-        public async Task<List<FixResult>> RunAsync(IReadOnlyList<AccountWork> work, Action<string> progress, CancellationToken ct)
+        public Task<List<FixResult>> RunAsync(IReadOnlyList<AccountWork> work, Action<string> progress, CancellationToken ct) =>
+            RunAsync(work, (Action<RunProgress>)(p => progress?.Invoke(p.Line)), ct);
+
+        public async Task<List<FixResult>> RunAsync(IReadOnlyList<AccountWork> work, Action<RunProgress> report, CancellationToken ct)
         {
             var results = new List<FixResult>();
+            var tracker = new ProgressTracker(work.Count, report);
             using (var signal = ExternalAutomation.TryBegin(_devMode))
             {
-                if (signal == null) throw new InvalidOperationException(L.T("Another settings refresh is already running."));
-                if (FortniteRefresher.IsGameRunning()) throw new InvalidOperationException(L.T("Fortnite is running. Close it first, then start again."));
+                if (signal == null) throw new PlainMessageException(L.T("Another settings refresh is already running."));
+                if (FortniteRefresher.IsGameRunning()) throw new PlainMessageException(L.T("Fortnite is running. Close it first, then start again."));
                 var original = FortniteRefresher.SafeCurrentAccountId();
                 Globals.WriteToLog("[GAMESYNC] Fix in game started. Accounts=" + work.Count);
                 try
@@ -43,8 +49,8 @@ namespace Epic_Games_Account_Switcher_GameSync
                     {
                         ct.ThrowIfCancellationRequested();
                         var w = work[i];
-                        var prefix = L.T("{0} ({1} of {2}):", w.Account.Name, i + 1, work.Count) + " ";
-                        results.AddRange(await FixAccountAsync(w, s => progress?.Invoke(prefix + s), ct));
+                        tracker.BeginAccount(i, w.Account.Name);
+                        results.AddRange(await FixAccountAsync(w, tracker, ct));
                     }
                 }
                 finally
@@ -54,7 +60,7 @@ namespace Epic_Games_Account_Switcher_GameSync
                     if (!string.IsNullOrWhiteSpace(original) && !string.Equals(current, original, StringComparison.OrdinalIgnoreCase)
                         && AccountService.GetAccounts().Any(a => string.Equals(a.Id, original, StringComparison.OrdinalIgnoreCase)))
                     {
-                        progress?.Invoke(L.T("Switching back to the account you started with…"));
+                        tracker.Finishing(L.T("Switching back to the account you started with…"));
                         try { await FortniteRefresher.SwitchAsync(original, null, CancellationToken.None); }
                         catch (Exception ex) { Globals.WriteToLog("[GAMESYNC] Could not switch back to the starting account", ex); }
                     }
@@ -65,13 +71,15 @@ namespace Epic_Games_Account_Switcher_GameSync
             return results;
         }
 
-        private async Task<List<FixResult>> FixAccountAsync(AccountWork w, Action<string> progress, CancellationToken ct)
+        private async Task<List<FixResult>> FixAccountAsync(AccountWork w, ProgressTracker tracker, CancellationToken ct)
         {
             var acc = w.Account;
             var results = new List<FixResult>();
+            var progress = tracker.PhaseOnly;
             try
             {
-                var open = await FortniteRefresher.OpenGameAsync(acc, progress, ct);
+                // Opening the game is about the first third of an account; changing settings most of the rest.
+                var open = await FortniteRefresher.OpenGameAsync(acc, progress, ct, f => tracker.At(f * 0.35));
                 var reading = SafeRead(acc);
                 var todo = w.Todo(reading) ?? new List<TodoItem>();
                 if (open.Outcome != RefreshOutcome.Refreshed)
@@ -83,13 +91,14 @@ namespace Epic_Games_Account_Switcher_GameSync
                 var steps = InGameFix.Plan(todo, reading, _learned, skipped);
                 results.AddRange(skipped);
                 if (steps.Count == 0) { progress(L.T("nothing to change.")); return results; }
-                results.AddRange(await Task.Run(() => FixInGame(acc, steps, progress, ct), ct));
+                results.AddRange(await Task.Run(() => FixInGame(acc, steps, progress, ct, tracker), ct));
                 return results;
             }
             finally
             {
-                progress(L.T("closing Fortnite…"));
+                tracker.Report(L.T("closing Fortnite…"), 0.95);
                 await FortniteRefresher.CloseGameAsync(progress, CancellationToken.None);
+                tracker.Report(L.T("done."), 1.0);
             }
         }
 
@@ -109,7 +118,7 @@ namespace Epic_Games_Account_Switcher_GameSync
         }
 
         private static FixResult Result(Account acc, string key, string label, FixOutcome outcome, string detail = null) =>
-            new FixResult { AccountName = acc.Name, Key = key, Label = label, Outcome = outcome, Detail = detail };
+            new FixResult { AccountId = acc.Id, AccountName = acc.Name, Key = key, Label = label, Outcome = outcome, Detail = detail };
 
         /// <summary>A step done on screen and waiting for the file to confirm it.</summary>
         private sealed class Done
@@ -124,7 +133,7 @@ namespace Epic_Games_Account_Switcher_GameSync
 
         // ---------- in the game (worker thread) ----------
 
-        private List<FixResult> FixInGame(Account acc, List<FixStep> steps, Action<string> progress, CancellationToken ct)
+        private List<FixResult> FixInGame(Account acc, List<FixStep> steps, Action<string> progress, CancellationToken ct, ProgressTracker tracker = null)
         {
             var results = new List<FixResult>();
             var pending = new HashSet<FixStep>(steps);
@@ -136,9 +145,11 @@ namespace Epic_Games_Account_Switcher_GameSync
                     // Every change is checked in this account's file: the game must be signed in to it.
                     var inGame = FortniteLog.Parse(FortniteLog.ReadText()).AccountId;
                     if (!string.Equals(inGame, acc.Id, StringComparison.OrdinalIgnoreCase))
-                        throw new UnexpectedScreenException(L.T("Fortnite is signed in to a different account."));
+                        throw new UnexpectedScreenException(L.T("Fortnite is signed in to a different account."), true);
+                    tracker?.At(0.37);
                     progress(L.T("waiting for the lobby… Please don't use the mouse or keyboard until this finishes."));
                     nav.WaitForLobby(TimeSpan.FromMinutes(4));
+                    tracker?.At(0.42);
                     progress(L.T("opening the settings…"));
                     nav.OpenSettings();
 
@@ -147,11 +158,15 @@ namespace Epic_Games_Account_Switcher_GameSync
                     var batches = steps.Where(s => s.Tab != InGameFix.NeverOpenTab).GroupBy(s => s.Tab)
                         .SelectMany(g => new[] { g.Where(s => s.Confirmed).ToList() }.Concat(g.Where(s => !s.Confirmed).Select(s => new List<FixStep> { s })))
                         .Where(b => b.Count > 0).ToList();
+                    var total = Math.Max(1, batches.Sum(b => b.Count));
+                    var doneSteps = 0;
                     foreach (var batch in batches)
                     {
                         ct.ThrowIfCancellationRequested();
                         results.AddRange(DoBatch(acc, nav, batch, progress, ct));
                         foreach (var s in batch) pending.Remove(s);
+                        doneSteps += batch.Count;
+                        tracker?.At(0.45 + 0.48 * doneSteps / total);
                     }
                     nav.LeaveSettings();
                 }
@@ -160,7 +175,10 @@ namespace Epic_Games_Account_Switcher_GameSync
                 {
                     Globals.WriteToLog("[GAMESYNC] Fix in game stopped for " + Globals.SafeLogId(acc.Id), ex);
                     screen.SaveLastFrame(Path.Combine(Globals.UserDataFolder, "GameSync", "fix-stopped-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".png"));
-                    var why = ex is UnexpectedScreenException ? ex.Message : L.T("an error (see the log)");
+                    // Technical details stay in the log (written above); the report shows a plain reason.
+                    var why = ex is UnexpectedScreenException use && use.ForUser ? ex.Message
+                        : ex is UnexpectedScreenException ? L.T("the game showed something unexpected (details in the log)")
+                        : L.T("an error (details in the log)");
                     results.AddRange(pending.Select(s => Result(acc, s.Key, s.Label, FixOutcome.Failed, L.T("Stopped: {0}", why))));
                     try { nav.LeaveSettings(); } catch { }
                 }
@@ -216,7 +234,11 @@ namespace Epic_Games_Account_Switcher_GameSync
                 var now = Value(after, x.Step.Key);
                 if (Matches(x, Value(before, x.Step.Key), now))
                 {
-                    results.Add(Result(acc, x.Step.Key, x.Step.Label, FixOutcome.Fixed));
+                    // Remember what it was and what it is now, so UNDO LAST FIX can put it back later.
+                    var fixedResult = Result(acc, x.Step.Key, x.Step.Label, FixOutcome.Fixed);
+                    fixedResult.From = Value(before, x.Step.Key);
+                    fixedResult.To = now;
+                    results.Add(fixedResult);
                     Learn(x, now);
                 }
                 else undo.Add(x);

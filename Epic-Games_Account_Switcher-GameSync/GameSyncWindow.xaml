@@ -2,11 +2,91 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Epic_Games_Account_Switcher_GameSync"
-        Title="{local:T 'Compare Fortnite Settings'}" Width="920" Height="760" MinWidth="640" MinHeight="480"
+        Title="{local:T 'Compare Fortnite Settings'}" Width="940" Height="820" MinWidth="680" MinHeight="520"
         Background="{DynamicResource MainBackground}" Foreground="{DynamicResource PrimaryTextForeground}"
         FontFamily="Segoe UI" FontSize="13" WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <!-- One primary (green) button at a time: the one for the step the user is on. -->
+        <Style x:Key="PrimaryOnStep1" TargetType="Button" BasedOn="{StaticResource FlatButton}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsStep1}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SuccessBackground}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource OnAccentForeground}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource SuccessBackground}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="PrimaryOnStep2" TargetType="Button" BasedOn="{StaticResource FlatButton}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsStep2}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SuccessBackground}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource OnAccentForeground}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource SuccessBackground}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="StepPill" TargetType="Border">
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="12,3"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
+        </Style>
+        <Style x:Key="StepText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{DynamicResource SubTextForeground}"/>
+        </Style>
+        <Style x:Key="StepArrow" TargetType="TextBlock">
+            <Setter Property="Text" Value="  →  "/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource SubTextForeground}"/>
+        </Style>
+
+        <!-- Fold / unfold a group of the report. -->
+        <Style x:Key="GroupHeaderButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource SubTextForeground}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="b" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="5" Padding="6,4">
+                            <ContentPresenter HorizontalAlignment="Left"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource PrimaryTextForeground}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource FocusRingBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Drop-down entries show their Text (also in the closed box). -->
+        <DataTemplate x:Key="ChoiceText">
+            <TextBlock Text="{Binding Text}"/>
+        </DataTemplate>
+
+        <Style x:Key="Panel" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource HeaderbarBackground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BtnBorderHover}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="14,10"/>
+            <Setter Property="Margin" Value="0,10,0,0"/>
+        </Style>
+    </Window.Resources>
+
     <Grid Margin="22,16,22,16">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -14,21 +94,108 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Header -->
-        <StackPanel Grid.Row="0">
-            <TextBlock Text="{local:T 'COMPARE FORTNITE SETTINGS'}" FontSize="20" FontWeight="Bold"/>
-            <TextBlock Text="{local:T 'Reads each account\'s settings from the files Fortnite keeps for it (controls, sensitivity, HUD, audio, game options) and lists what differs. Video settings are shared by every account on this PC, so they are not compared.'}" Foreground="{DynamicResource SubTextForeground}" TextWrapping="Wrap" Margin="0,4,0,0"/>
-        </StackPanel>
+        <!-- Header: title and the three steps (the current one is highlighted, earlier ones ticked) -->
+        <DockPanel Grid.Row="0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="16,4,0,0"
+                        AutomationProperties.Name="{local:T 'Steps: 1 refresh, 2 review, 3 fix'}">
+                <Border ToolTip="{local:T 'Load each account\'s settings from Fortnite.'}">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource StepPill}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsStep1}" Value="True"><Setter Property="Background" Value="{DynamicResource SuccessBackground}"/></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock>
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource StepText}">
+                                <Setter Property="Text" Value="{local:T '1  REFRESH'}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsStep1}" Value="True"><Setter Property="Foreground" Value="{DynamicResource OnAccentForeground}"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding Step1Done}" Value="True">
+                                        <Setter Property="Text" Value="{local:T '✓  REFRESH'}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource SuccessBackground}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Border>
+                <TextBlock Style="{StaticResource StepArrow}"/>
+                <Border ToolTip="{local:T 'Check the list. Untick what should stay as it is, or pick the value to use.'}">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource StepPill}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsStep2}" Value="True"><Setter Property="Background" Value="{DynamicResource SuccessBackground}"/></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock>
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource StepText}">
+                                <Setter Property="Text" Value="{local:T '2  REVIEW'}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsStep2}" Value="True"><Setter Property="Foreground" Value="{DynamicResource OnAccentForeground}"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding Step2Done}" Value="True">
+                                        <Setter Property="Text" Value="{local:T '✓  REVIEW'}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource SuccessBackground}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Border>
+                <TextBlock Style="{StaticResource StepArrow}"/>
+                <Border ToolTip="{local:T 'Change the ticked settings in the game (FIX IN GAME), or by hand with GUIDE ME.'}">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource StepPill}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsStep3}" Value="True"><Setter Property="Background" Value="{DynamicResource SuccessBackground}"/></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock>
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource StepText}">
+                                <Setter Property="Text" Value="{local:T '3  FIX'}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsStep3}" Value="True"><Setter Property="Foreground" Value="{DynamicResource OnAccentForeground}"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Border>
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Text="{local:T 'COMPARE FORTNITE SETTINGS'}" FontSize="20" FontWeight="Bold"/>
+                <TextBlock Text="{local:T 'Lists the Fortnite settings that differ between your accounts. Video settings are shared on this PC, so they aren\'t compared.'}" Foreground="{DynamicResource SubTextForeground}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+            </StackPanel>
+        </DockPanel>
 
-        <!-- Status -->
-        <Border Grid.Row="1" Background="{DynamicResource CardBackground}" CornerRadius="8" Padding="14,10" Margin="0,14,0,0">
+        <!-- A run was cut off last time (app or PC closed): offer to put things back -->
+        <Border Grid.Row="1" Style="{StaticResource Panel}" BorderBrush="{DynamicResource AttentionForeground}" Margin="0,14,0,0"
+                Visibility="{Binding ShowRecovery, Converter={StaticResource BoolToVisibility}}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                    <Button Content="{local:T 'DISMISS'}" Command="{Binding DismissRecoveryCommand}" Style="{StaticResource FlatButton}" Margin="0,0,8,0"
+                            ToolTip="{local:T 'Leave things as they are.'}" AutomationProperties.Name="{local:T 'Dismiss'}"/>
+                    <Button Content="{Binding RecoveryButton}" Command="{Binding RecoverCommand}" Style="{StaticResource AccentButton}" AutomationProperties.Name="{Binding RecoveryButton}"/>
+                </StackPanel>
+                <TextBlock TextWrapping="Wrap" VerticalAlignment="Center">
+                    <Run Text="⚠ " Foreground="{DynamicResource AttentionForeground}"/><Run Text="{Binding RecoveryText, Mode=OneWay}"/>
+                </TextBlock>
+            </DockPanel>
+        </Border>
+
+        <!-- Status: what is happening now; during a run also a progress bar and the time left -->
+        <Border Grid.Row="2" Background="{DynamicResource CardBackground}" CornerRadius="8" Padding="14,10" Margin="0,14,0,0">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <Ellipse Width="10" Height="10" VerticalAlignment="Center" Margin="0,0,10,0">
+                <Ellipse Width="10" Height="10" VerticalAlignment="Top" Margin="0,5,10,0">
                     <Ellipse.Style>
                         <Style TargetType="Ellipse">
                             <Setter Property="Fill" Value="{DynamicResource SubTextForeground}"/>
@@ -39,20 +206,37 @@
                         </Style>
                     </Ellipse.Style>
                 </Ellipse>
-                <TextBlock Grid.Column="1" Text="{Binding StatusText}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="12,0,0,0">
-                    <Button Content="{local:T 'REFRESH FROM FORTNITE'}" Command="{Binding RefreshCommand}" Style="{StaticResource AccentButton}" Padding="14,6"
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding RunTitle}" FontWeight="SemiBold" Margin="0,0,0,2"
+                               Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}"/>
+                    <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                    <Grid Margin="0,8,0,0" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <ProgressBar Height="6" Value="{Binding ProgressPercent, Mode=OneWay}" VerticalAlignment="Center"
+                                     AutomationProperties.Name="{local:T 'Progress'}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding ProgressDetail}" Foreground="{DynamicResource SubTextForeground}" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                    </Grid>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
+                    <Button Content="{local:T 'REFRESH FROM FORTNITE'}" Command="{Binding RefreshCommand}" Style="{StaticResource PrimaryOnStep1}" Padding="14,6"
                             Visibility="{Binding IsIdle, Converter={StaticResource BoolToVisibility}}"
                             ToolTip="{local:T 'For each ticked account: switch to it, start Fortnite until it loads that account\'s settings, close it. Then switches back. Takes a minute or two per account.'}"
                             AutomationProperties.Name="{local:T 'Refresh from Fortnite'}"/>
                     <Button Content="{local:T 'STOP'}" Command="{Binding StopRefreshCommand}" Style="{StaticResource FlatButton}" Padding="14,6"
-                            Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{local:T 'Stop the refresh'}"/>
+                            Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" ToolTip="{Binding StopToolTip}" AutomationProperties.Name="{local:T 'Stop the run'}"/>
+                    <!-- Error details stay in the log; this opens its folder with the log file selected. -->
+                    <Button Content="{local:T 'VIEW LOGS'}" Command="{Binding ViewLogsCommand}" Style="{StaticResource FlatButton}" Padding="14,6" Margin="8,0,0,0"
+                            Visibility="{Binding StatusIsProblem, Converter={StaticResource BoolToVisibility}}"
+                            ToolTip="{local:T 'Open the log folder with the log file selected.'}" AutomationProperties.Name="{local:T 'View logs'}"/>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <!-- Accounts -->
-        <StackPanel Grid.Row="2">
+        <!-- Accounts: how old each reading is, and during or after a run how each account did -->
+        <StackPanel Grid.Row="3">
             <TextBlock Text="{local:T 'ACCOUNTS'}" Style="{StaticResource Heading}"/>
             <ItemsControl ItemsSource="{Binding Accounts}" AutomationProperties.Name="{local:T 'Accounts'}">
                 <ItemsControl.ItemTemplate>
@@ -65,185 +249,313 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                      VerticalAlignment="Center" ToolTip="{local:T 'Include this account when refreshing'}" AutomationProperties.Name="{Binding CheckName}"/>
+                                      VerticalAlignment="Center" ToolTip="{local:T 'Include this account'}" AutomationProperties.Name="{Binding CheckName}"/>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                 <TextBlock Text=" ●" Foreground="{DynamicResource SuccessBackground}" ToolTip="{local:T 'Signed in now'}"
                                            Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVisibility}}"/>
                             </StackPanel>
-                            <TextBlock Grid.Column="2" Text="{Binding Detail}">
+                            <TextBlock Grid.Column="2" Text="{Binding Detail}" TextTrimming="CharacterEllipsis">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="Foreground" Value="{DynamicResource SubTextForeground}"/>
                                         <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsStale}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource AttentionForeground}"/>
+                                                <Setter Property="ToolTip" Value="{local:T 'Read a while ago: refresh first so the compare is up to date.'}"/>
+                                            </DataTrigger>
                                             <DataTrigger Binding="{Binding IsMissing}" Value="True"><Setter Property="Foreground" Value="{DynamicResource WarningForeground}"/></DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </TextBlock.Style>
                             </TextBlock>
+                            <!-- Waiting / Working… / Done / Failed during and after a run -->
+                            <Border Grid.Column="3" CornerRadius="9" Padding="9,1" Margin="10,0,0,0" BorderThickness="1" VerticalAlignment="Center">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource SubTextForeground}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding RunState}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding RunKind}" Value="work"><Setter Property="BorderBrush" Value="{DynamicResource AccentTextForeground}"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding RunKind}" Value="done"><Setter Property="BorderBrush" Value="{DynamicResource SuccessBackground}"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding RunKind}" Value="fail"><Setter Property="BorderBrush" Value="{DynamicResource WarningForeground}"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock Text="{Binding RunState}" FontSize="11" FontWeight="SemiBold">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{DynamicResource SubTextForeground}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding RunKind}" Value="work"><Setter Property="Foreground" Value="{DynamicResource AccentTextForeground}"/></DataTrigger>
+                                                <DataTrigger Binding="{Binding RunKind}" Value="done"><Setter Property="Foreground" Value="{DynamicResource SuccessBackground}"/></DataTrigger>
+                                                <DataTrigger Binding="{Binding RunKind}" Value="fail"><Setter Property="Foreground" Value="{DynamicResource WarningForeground}"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Border>
                         </Grid>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <TextBlock TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding HasStaleNote, Converter={StaticResource BoolToVisibility}}">
+                <Run Text="⚠ " Foreground="{DynamicResource AttentionForeground}"/><Run Text="{Binding StaleNote, Mode=OneWay}" Foreground="{DynamicResource AttentionForeground}"/>
+            </TextBlock>
         </StackPanel>
 
-        <!-- Differences / guide -->
-        <Grid Grid.Row="3" Margin="0,6,0,0">
+        <!-- Differences, grouped by the game's tabs; panels below -->
+        <Grid Grid.Row="4" Margin="0,6,0,0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <DockPanel Grid.Row="0">
-                <CheckBox DockPanel.Dock="Right" IsChecked="{Binding AllSelected}" Content="{local:T 'Select all'}" Margin="0,14,0,6"
+            <DockPanel Grid.Row="0" Margin="0,14,0,6">
+                <CheckBox DockPanel.Dock="Right" IsChecked="{Binding AllSelected}" Content="{local:T 'Select all'}" Margin="16,0,0,0"
                           Visibility="{Binding HasDiffs, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{local:T 'Select all'}"/>
-                <TextBlock Text="{local:T 'DIFFERENCES'}" Style="{StaticResource Heading}"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding HasDiffs, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="{local:T 'Make all accounts'}" Foreground="{DynamicResource SubTextForeground}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <ComboBox ItemsSource="{Binding TargetChoices}" SelectedItem="{Binding Target}" ItemTemplate="{StaticResource ChoiceText}" MinWidth="190"
+                              IsEnabled="{Binding IsIdle}"
+                              ToolTip="{local:T 'The value each setting changes to: the one most accounts have, or the one a chosen account has. A value picked on a row always wins.'}"
+                              AutomationProperties.Name="{local:T 'Make all accounts'}"/>
+                </StackPanel>
+                <TextBlock Text="{local:T 'DIFFERENCES'}" Style="{StaticResource Heading}" Margin="0" VerticalAlignment="Center"/>
             </DockPanel>
 
             <TextBlock Grid.Row="1" TextWrapping="Wrap" Foreground="{DynamicResource SubTextForeground}" Visibility="{Binding ShowNeedTwo, Converter={StaticResource BoolToVisibility}}"
                        Text="{local:T 'Need the settings of at least 2 accounts. Press REFRESH FROM FORTNITE to load them.'}"/>
-            <TextBlock Grid.Row="1" TextWrapping="Wrap" Foreground="{DynamicResource SuccessBackground}" Visibility="{Binding ShowNoDiffs, Converter={StaticResource BoolToVisibility}}"
-                       Text="{local:T 'All accounts have the same settings.'}"/>
-
-            <!-- Report: one row per setting. Columns: Player | Menu | Sub menu | Setting | (i). Values only in the details. -->
-            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="{Binding HasDiffs, Converter={StaticResource BoolToVisibility}}">
+            <!-- Report: one card per setting with the change written out ("Main, Alt: Off → On"). -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="{Binding CanCompare, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel>
-                    <Grid Margin="0,0,0,4">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="32"/>
-                            <ColumnDefinition Width="2*"/>
-                            <ColumnDefinition Width="70"/>
-                            <ColumnDefinition Width="1.4*"/>
-                            <ColumnDefinition Width="2*"/>
-                            <ColumnDefinition Width="40"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="1" Text="{local:T 'PLAYER'}" Foreground="{DynamicResource SubTextForeground}" FontSize="11" FontWeight="Bold"/>
-                        <TextBlock Grid.Column="2" Text="{local:T 'MENU'}" Foreground="{DynamicResource SubTextForeground}" FontSize="11" FontWeight="Bold"/>
-                        <TextBlock Grid.Column="3" Text="{local:T 'SUB MENU'}" Foreground="{DynamicResource SubTextForeground}" FontSize="11" FontWeight="Bold"/>
-                        <TextBlock Grid.Column="4" Text="{local:T 'SETTING'}" Foreground="{DynamicResource SubTextForeground}" FontSize="11" FontWeight="Bold"/>
-                    </Grid>
-                    <ItemsControl ItemsSource="{Binding Diffs}" AutomationProperties.Name="{local:T 'Differences'}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border Background="{DynamicResource CardBackground}" CornerRadius="6" Padding="0,8" Margin="0,0,0,6">
-                                    <StackPanel>
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="32"/>
-                                                <ColumnDefinition Width="2*"/>
-                                                <ColumnDefinition Width="70"/>
-                                                <ColumnDefinition Width="1.4*"/>
-                                                <ColumnDefinition Width="2*"/>
-                                                <ColumnDefinition Width="40"/>
-                                            </Grid.ColumnDefinitions>
-                                            <CheckBox IsChecked="{Binding IsSelected}" HorizontalAlignment="Center" AutomationProperties.Name="{Binding SelectName}"/>
-                                            <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                                <TextBlock Text="⚠ " Foreground="{DynamicResource WarningForeground}" Visibility="{Binding HasMissing, Converter={StaticResource BoolToVisibility}}" ToolTip="{local:T 'Some accounts have not been read for this setting.'}"/>
-                                                <TextBlock Text="{Binding Players}" TextTrimming="CharacterEllipsis"/>
-                                            </StackPanel>
-                                            <TextBlock Grid.Column="2" Text="{Binding Menu}"/>
-                                            <TextBlock Grid.Column="3" Text="{Binding Section}"/>
-                                            <TextBlock Grid.Column="4" Text="{Binding Setting}" FontWeight="SemiBold"/>
-                                            <Button Grid.Column="5" Content="ⓘ" Command="{Binding ToggleDetailsCommand}" Style="{StaticResource FlatButton}" Padding="6,1" FontSize="13"
-                                                    ToolTip="{local:T 'Show the values'}" AutomationProperties.Name="{Binding InfoName}"/>
-                                        </Grid>
-                                        <StackPanel Margin="32,8,12,0" Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}">
-                                            <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource AccentTextForeground}"/>
-                                            <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Picked}" Width="260" HorizontalAlignment="Left" Margin="0,6,0,0"
-                                                      Visibility="{Binding NeedsPick, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{local:T 'Value to use'}"/>
-                                            <ItemsControl ItemsSource="{Binding Lines}" Margin="0,6,0,0">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock Text="{Binding Text}">
-                                                            <TextBlock.Style>
-                                                                <Style TargetType="TextBlock">
-                                                                    <Setter Property="Foreground" Value="{DynamicResource SubTextForeground}"/>
+                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource SuccessBackground}" Margin="0,0,0,8" Visibility="{Binding ShowNoDiffs, Converter={StaticResource BoolToVisibility}}"
+                           Text="{local:T 'All accounts have the same settings.'}"/>
+                <ItemsControl ItemsSource="{Binding Groups}" AutomationProperties.Name="{local:T 'Differences'}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,0,0,6">
+                                <Button Content="{Binding Header}" Command="{Binding ToggleCommand}" Style="{StaticResource GroupHeaderButton}"
+                                        ToolTip="{local:T 'Fold or unfold this group'}" AutomationProperties.Name="{Binding HeaderName}"/>
+                                <ItemsControl ItemsSource="{Binding Rows}" Margin="0,4,0,0" Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border CornerRadius="6" Padding="0,8" Margin="0,0,0,6">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsIgnored}" Value="True"><Setter Property="Opacity" Value="0.6"/></DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <StackPanel>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="34"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <CheckBox IsChecked="{Binding IsSelected}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,2,0,0"
+                                                                  ToolTip="{local:T 'Include this setting'}" AutomationProperties.Name="{Binding SelectName}">
+                                                            <CheckBox.Style>
+                                                                <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
                                                                     <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding IsMissing}" Value="True"><Setter Property="Foreground" Value="{DynamicResource WarningForeground}"/></DataTrigger>
+                                                                        <DataTrigger Binding="{Binding IsIgnored}" Value="True"><Setter Property="Visibility" Value="Hidden"/></DataTrigger>
                                                                     </Style.Triggers>
                                                                 </Style>
-                                                            </TextBlock.Style>
-                                                        </TextBlock>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                                                            </CheckBox.Style>
+                                                        </CheckBox>
+                                                        <StackPanel Grid.Column="1">
+                                                            <WrapPanel>
+                                                                <TextBlock Text="{Binding Setting}" FontWeight="SemiBold" ToolTip="{Binding SettingTip}"/>
+                                                                <TextBlock Text="{Binding Section, StringFormat='  ·  {0}'}" Foreground="{DynamicResource SubTextForeground}"
+                                                                           Visibility="{Binding HasSection, Converter={StaticResource BoolToVisibility}}"/>
+                                                            </WrapPanel>
+                                                            <TextBlock TextWrapping="Wrap" Margin="0,3,0,0">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource AccentTextForeground}"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding NeedsValue}" Value="True"><Setter Property="Foreground" Value="{DynamicResource AttentionForeground}"/></DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                                <Run Text="{Binding MissingMark, Mode=OneWay}" Foreground="{DynamicResource WarningForeground}"/><Run Text="{Binding ChangeText, Mode=OneWay}"/>
+                                                            </TextBlock>
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="10,0,10,0">
+                                                            <Button Command="{Binding ToggleIgnoreCommand}" Padding="10,2" FontSize="10" Margin="0,0,6,0" AutomationProperties.Name="{Binding IgnoreName}">
+                                                                <Button.Style>
+                                                                    <Style TargetType="Button" BasedOn="{StaticResource FlatButton}">
+                                                                        <Setter Property="Content" Value="{local:T 'IGNORE'}"/>
+                                                                        <Setter Property="ToolTip" Value="{local:T 'Never list this setting again (it moves to Ignored at the bottom).'}"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsIgnored}" Value="True">
+                                                                                <Setter Property="Content" Value="{local:T 'SHOW AGAIN'}"/>
+                                                                                <Setter Property="ToolTip" Value="{local:T 'List this setting again.'}"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Button.Style>
+                                                            </Button>
+                                                            <Button Content="ⓘ" Command="{Binding ToggleDetailsCommand}" Style="{StaticResource FlatButton}" Padding="6,1" FontSize="13"
+                                                                    ToolTip="{local:T 'Show each account\'s value and pick the value to use'}" AutomationProperties.Name="{Binding InfoName}"/>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                    <StackPanel Margin="34,10,12,0" Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="{local:T 'Use this value'}" Foreground="{DynamicResource SubTextForeground}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                            <ComboBox ItemsSource="{Binding Choices}" SelectedValuePath="Value" SelectedValue="{Binding Picked}" ItemTemplate="{StaticResource ChoiceText}" MinWidth="260"
+                                                                      AutomationProperties.Name="{local:T 'Use this value'}"/>
+                                                        </StackPanel>
+                                                        <ItemsControl ItemsSource="{Binding Lines}" Margin="0,8,0,0">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <TextBlock Text="{Binding Text}">
+                                                                        <TextBlock.Style>
+                                                                            <Style TargetType="TextBlock">
+                                                                                <Setter Property="Foreground" Value="{DynamicResource SubTextForeground}"/>
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding IsMissing}" Value="True"><Setter Property="Foreground" Value="{DynamicResource WarningForeground}"/></DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </TextBlock.Style>
+                                                                    </TextBlock>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 </StackPanel>
             </ScrollViewer>
 
             <StackPanel Grid.Row="2">
-            <!-- Fix in game: confirm first (it takes over the mouse and keyboard) -->
-            <Border Background="{DynamicResource HeaderbarBackground}" BorderBrush="{DynamicResource WarningForeground}" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,10,0,0"
-                    Visibility="{Binding IsConfirmingFix, Converter={StaticResource BoolToVisibility}}">
-                <StackPanel>
-                    <TextBlock Text="{Binding FixSummary}" TextWrapping="Wrap"/>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-                        <Button Content="{local:T 'CANCEL'}" Command="{Binding CancelFixCommand}" Style="{StaticResource FlatButton}" Padding="14,6" Margin="0,0,8,0" AutomationProperties.Name="{local:T 'Cancel fixing'}"/>
-                        <Button Content="{local:T 'START FIXING'}" Command="{Binding StartFixCommand}" Style="{StaticResource AccentButton}" Padding="14,6" AutomationProperties.Name="{local:T 'Start fixing'}"/>
+                <!-- Closing during a run: stop safely first (close Fortnite, switch back), then close. -->
+                <Border Style="{StaticResource Panel}" BorderBrush="{DynamicResource WarningForeground}"
+                        Visibility="{Binding IsConfirmingClose, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <TextBlock Text="{local:T 'A run is still going on. Stop it and close? Fortnite is closed and your starting account is switched back first.'}" TextWrapping="Wrap"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                            <Button Content="{local:T 'KEEP RUNNING'}" Command="{Binding KeepRunningCommand}" Style="{StaticResource FlatButton}" Padding="14,6" Margin="0,0,8,0" AutomationProperties.Name="{local:T 'Keep running'}"/>
+                            <Button Content="{local:T 'STOP AND CLOSE'}" Command="{Binding StopAndCloseCommand}" Style="{StaticResource AccentButton}" Padding="14,6" AutomationProperties.Name="{local:T 'Stop and close'}"/>
+                        </StackPanel>
                     </StackPanel>
-                </StackPanel>
-            </Border>
+                </Border>
 
-            <!-- What happened to each change -->
-            <Border Background="{DynamicResource HeaderbarBackground}" BorderBrush="{DynamicResource BtnBorderHover}" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,10,0,0"
-                    Visibility="{Binding ShowFixReport, Converter={StaticResource BoolToVisibility}}">
-                <StackPanel>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Content="{local:T 'CLOSE'}" Command="{Binding CloseFixReportCommand}" Style="{StaticResource FlatButton}" AutomationProperties.Name="{local:T 'Close the results'}"/>
-                        <TextBlock Text="{local:T 'RESULTS'}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                    </DockPanel>
-                    <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
-                        <ItemsControl ItemsSource="{Binding FixReport}" AutomationProperties.Name="{local:T 'Results'}">
+                <!-- The plan, before FIX IN GAME or UNDO starts (it takes over the mouse and keyboard) -->
+                <Border Style="{StaticResource Panel}" BorderBrush="{DynamicResource AttentionForeground}"
+                        Visibility="{Binding IsConfirmingFix, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <!-- Buttons on the title line: always in view, however long the plan is. -->
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
+                                <Button Content="{local:T 'CANCEL'}" Command="{Binding CancelFixCommand}" Style="{StaticResource FlatButton}" Padding="14,6" Margin="0,0,8,0" AutomationProperties.Name="{local:T 'Cancel fixing'}"/>
+                                <Button Content="{local:T 'START'}" Command="{Binding StartFixCommand}" Style="{StaticResource AccentButton}" Padding="14,6" AutomationProperties.Name="{local:T 'Start fixing'}"/>
+                            </StackPanel>
+                            <TextBlock Text="{Binding FixPlanTitle}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <ScrollViewer MaxHeight="110" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
+                            <ItemsControl ItemsSource="{Binding FixPlanLines}" AutomationProperties.Name="{local:T 'Plan'}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,1"/></DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <ItemsControl ItemsSource="{Binding FixPlanNotes}" Margin="0,8,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate><TextBlock Text="{Binding}" Foreground="{DynamicResource SubTextForeground}" TextWrapping="Wrap" Margin="0,1"/></DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- What happened to each change: icon and colour per outcome, problems first -->
+                <Border Style="{StaticResource Panel}" Visibility="{Binding ShowFixReport, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="{local:T 'RETRY FAILED'}" Command="{Binding RetryFailedCommand}" Style="{StaticResource AccentButton}" Margin="0,0,8,0"
+                                        Visibility="{Binding HasRetry, Converter={StaticResource BoolToVisibility}}"
+                                        ToolTip="{local:T 'Try again only the changes that failed, were not found or were put back.'}" AutomationProperties.Name="{local:T 'Retry failed'}"/>
+                                <Button Content="{local:T 'CLOSE'}" Command="{Binding CloseFixReportCommand}" Style="{StaticResource FlatButton}" AutomationProperties.Name="{local:T 'Close the results'}"/>
+                            </StackPanel>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{local:T 'RESULTS'}" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding FixCountsText}" Foreground="{DynamicResource SubTextForeground}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
+                            <ItemsControl ItemsSource="{Binding FixReport}" AutomationProperties.Name="{local:T 'Results'}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="22"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Icon}" FontWeight="Bold">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SubTextForeground}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Kind}" Value="ok"><Setter Property="Foreground" Value="{DynamicResource SuccessBackground}"/></DataTrigger>
+                                                            <DataTrigger Binding="{Binding Kind}" Value="back"><Setter Property="Foreground" Value="{DynamicResource AttentionForeground}"/></DataTrigger>
+                                                            <DataTrigger Binding="{Binding Kind}" Value="fail"><Setter Property="Foreground" Value="{DynamicResource WarningForeground}"/></DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+
+                <!-- Guide: what to change by hand on the account signed in now -->
+                <Border Style="{StaticResource Panel}" Visibility="{Binding IsGuiding, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="{local:T 'STOP'}" Command="{Binding StopGuideCommand}" Style="{StaticResource FlatButton}" AutomationProperties.Name="{local:T 'Stop the guide'}"/>
+                            <TextBlock Text="{Binding GuideTitle}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding Todo}" Margin="0,8,0,0" AutomationProperties.Name="{local:T 'To do'}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal" Margin="0,2">
                                         <TextBlock Text="{Binding Mark}" Width="20" Foreground="{DynamicResource SuccessBackground}"/>
-                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding Text}"/>
                                     </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                    </ScrollViewer>
-                </StackPanel>
-            </Border>
-
-            <!-- Guide: what to change by hand on the account signed in now -->
-            <Border Background="{DynamicResource HeaderbarBackground}" BorderBrush="{DynamicResource BtnBorderHover}" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,10,0,0"
-                    Visibility="{Binding IsGuiding, Converter={StaticResource BoolToVisibility}}">
-                <StackPanel>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Content="{local:T 'STOP'}" Command="{Binding StopGuideCommand}" Style="{StaticResource FlatButton}" AutomationProperties.Name="{local:T 'Stop the guide'}"/>
-                        <TextBlock Text="{Binding GuideTitle}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                    </DockPanel>
-                    <ItemsControl ItemsSource="{Binding Todo}" Margin="0,8,0,0" AutomationProperties.Name="{local:T 'To do'}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <StackPanel Orientation="Horizontal" Margin="0,2">
-                                    <TextBlock Text="{Binding Mark}" Width="20" Foreground="{DynamicResource SuccessBackground}"/>
-                                    <TextBlock Text="{Binding Text}"/>
-                                </StackPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock Text="{Binding GuideNext}" Foreground="{DynamicResource SubTextForeground}" TextWrapping="Wrap" Margin="0,8,0,0"/>
-                </StackPanel>
-            </Border>
+                        <TextBlock Text="{Binding GuideNext}" Foreground="{DynamicResource SubTextForeground}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </Grid>
 
         <!-- Footer -->
-        <DockPanel Grid.Row="4" Margin="0,12,0,0">
-            <Button DockPanel.Dock="Right" Content="{local:T 'FIX IN GAME'}" Command="{Binding FixInGameCommand}" Style="{StaticResource AccentButton}" Padding="18,8"
+        <DockPanel Grid.Row="5" Margin="0,12,0,0">
+            <Button DockPanel.Dock="Right" Content="{local:T 'FIX IN GAME'}" Command="{Binding FixInGameCommand}" Style="{StaticResource PrimaryOnStep2}" Padding="18,8"
                     IsEnabled="{Binding HasDiffs}" Visibility="{Binding IsIdle, Converter={StaticResource BoolToVisibility}}"
-                    ToolTip="{local:T 'For each ticked account: opens Fortnite and changes the selected settings in its menus, then checks them in the settings file. Takes over the mouse and keyboard while it runs.'}"
+                    ToolTip="{local:T 'For each ticked account: opens Fortnite and changes the ticked settings in its menus, then checks them in the settings file. Takes over the mouse and keyboard while it runs. Shows the plan first.'}"
                     AutomationProperties.Name="{local:T 'Fix in game'}"/>
             <Button DockPanel.Dock="Right" Content="{local:T 'GUIDE ME'}" Command="{Binding ApplySelectedCommand}" Style="{StaticResource FlatButton}" Padding="18,8" Margin="0,0,8,0"
                     IsEnabled="{Binding HasDiffs}" ToolTip="{local:T 'Shows what to change by hand on the account signed in now. Items tick off as Fortnite saves them.'}" AutomationProperties.Name="{local:T 'Guide me'}"/>
+            <Button DockPanel.Dock="Right" Content="{local:T 'UNDO LAST FIX'}" Command="{Binding UndoLastFixCommand}" Style="{StaticResource FlatButton}" Padding="14,8" Margin="0,0,8,0"
+                    Visibility="{Binding CanUndo, Converter={StaticResource BoolToVisibility}}" ToolTip="{Binding UndoToolTip}" AutomationProperties.Name="{local:T 'Undo last fix'}"/>
             <TextBlock Text="{Binding DiffCountText}" Foreground="{DynamicResource SubTextForeground}" VerticalAlignment="Center"
                        Visibility="{Binding HasDiffs, Converter={StaticResource BoolToVisibility}}"/>
         </DockPanel>

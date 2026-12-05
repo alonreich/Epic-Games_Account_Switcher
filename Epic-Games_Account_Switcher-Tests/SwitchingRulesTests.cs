@@ -185,16 +185,16 @@ namespace Epic_Games_Account_Switcher_Tests
     public class AccountDisplayTests
     {
         [TestMethod]
-        public void ActiveAccount_SaysInUseNow()
+        public void ActiveAccount_SaysSignedInNow()
         {
             var acc = new Account("id-1", "Main") { LastPlayed = DateTime.Now.AddDays(-2) };
-            Assert.AreNotEqual("In use now", acc.LastPlayedDisplay);
+            Assert.AreNotEqual("Signed in now", acc.LastPlayedDisplay);
             var changed = new List<string>();
             acc.PropertyChanged += (s, e) => changed.Add(e.PropertyName);
             acc.IsActive = true;
             // Regression (#1): the signed-in card showed "2 days ago".
-            Assert.AreEqual("In use now", acc.LastPlayedDisplay);
-            Assert.AreEqual("In use now", acc.LastUsedLine);
+            Assert.AreEqual("Signed in now", acc.LastPlayedDisplay);
+            Assert.AreEqual("Signed in now", acc.LastUsedLine);
             CollectionAssert.Contains(changed, nameof(Account.LastPlayedDisplay));
             CollectionAssert.Contains(changed, nameof(Account.LastUsedLine));
         }

@@ -40,11 +40,16 @@
                          AutomationProperties.Name="{local:T 'Message'}"/>
             </Grid>
             <Border Grid.Row="2" Background="{DynamicResource DialogBottomBackground}" BorderBrush="{DynamicResource BtnBorder}" BorderThickness="0,1,0,0">
+                <Grid>
+                <!-- Error dialogs: the details stay in the log; VIEW LOGS opens its folder with the log file selected. -->
+                <Button Name="ButtonLogs" Content="{local:T 'VIEW LOGS'}" Style="{StaticResource SecondaryButton}" Click="ButtonLogs_OnClick" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Center"
+                        MinWidth="110" Height="35" Margin="20,0,0,0" Padding="16,8" ToolTip="{local:T 'Open the log folder with the log file selected.'}" AutomationProperties.Name="{local:T 'View logs'}"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,20,0">
                     <Button Name="ButtonOk" Content="{local:T 'OK'}" Style="{StaticResource OkButton}" Click="ButtonOk_OnClick" MinWidth="120" Height="35" Margin="10,0,0,0" Padding="20,8" IsDefault="True"/>
                     <Button Name="ButtonNo" Content="{local:T 'NO'}" Style="{StaticResource SecondaryButton}" Click="ButtonNo_OnClick" Visibility="Collapsed" MinWidth="120" Height="35" Margin="10,0,0,0" Padding="20,8"/>
                     <Button Name="ButtonCancel" Content="{local:T 'CANCEL'}" Style="{StaticResource CancelButton}" Click="ButtonCancel_OnClick" Visibility="Collapsed" MinWidth="120" Height="35" Margin="10,0,0,0" Padding="20,8"/>
                 </StackPanel>
+                </Grid>
             </Border>
         </Grid>
     </Border>

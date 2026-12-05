@@ -22,7 +22,7 @@ namespace Epic_Games_Account_Switcher_GameSync
 
         private GameCapture.GameWindow Game()
         {
-            if (GameCapture.IsScreenLocked()) throw new UnexpectedScreenException(Epic_Games_Account_Switcher_Globals.L.T("Windows is locked. Fixing needs the PC unlocked (turn off the lock / screen saver while it runs)."));
+            if (GameCapture.IsScreenLocked()) throw new UnexpectedScreenException(Epic_Games_Account_Switcher_Globals.L.T("Windows is locked. Fixing needs the PC unlocked (turn off the lock / screen saver while it runs)."), true);
             var g = GameCapture.FindGame();
             if (g == null || g.Width < 200 || g.Height < 200) throw new UnexpectedScreenException("The Fortnite window is gone.");
             return _game = g;

@@ -49,6 +49,12 @@ namespace Epic_Games_Account_Switcher_Globals
     /// </summary>
     public static class UpdateService
     {
+        /// <summary>An update problem described for the user (localized). Any other error is logged and shown generically.</summary>
+        public sealed class UpdateProblemException : Exception
+        {
+            public UpdateProblemException(string message) : base(message) { }
+        }
+
         /// <summary>
         /// GitHub owner of the release repository. Not in the source (personal data): embedded at build time by
         /// Directory.Build.props from GITHUB_REPOSITORY_OWNER (GitHub Actions) or the private vault file
@@ -177,8 +183,8 @@ namespace Epic_Games_Account_Switcher_Globals
         public static async Task<string> DownloadAndVerifyAsync(UpdateInfo info, IProgress<double> progress, CancellationToken cancellationToken)
         {
             if (info == null) throw new ArgumentNullException(nameof(info));
-            if (string.IsNullOrWhiteSpace(info.InstallerUrl)) throw new InvalidOperationException(L.T("This release has no installer attached. Please download it from the release page."));
-            if (string.IsNullOrWhiteSpace(info.ChecksumUrl)) throw new InvalidOperationException(L.T("This release has no checksum file, so it cannot be verified. Please download it from the release page."));
+            if (string.IsNullOrWhiteSpace(info.InstallerUrl)) throw new UpdateProblemException(L.T("This release has no installer attached. Please download it from the release page."));
+            if (string.IsNullOrWhiteSpace(info.ChecksumUrl)) throw new UpdateProblemException(L.T("This release has no checksum file, so it cannot be verified. Please download it from the release page."));
 
             var folder = Path.Combine(UpdatesFolder, info.Version);
             Directory.CreateDirectory(folder);
@@ -226,7 +232,7 @@ namespace Epic_Games_Account_Switcher_Globals
                         {
                             target.Dispose();
                             TryDelete(partialPath);
-                            throw new CryptographicException(L.T("The downloaded update is corrupted or was tampered with (checksum mismatch). Nothing was installed."));
+                            throw new UpdateProblemException(L.T("The downloaded update is corrupted or was tampered with (checksum mismatch). Nothing was installed."));
                         }
                     }
                 }
@@ -236,7 +242,8 @@ namespace Epic_Games_Account_Switcher_Globals
             if (!VerifySignature(partialPath, out signatureProblem))
             {
                 TryDelete(partialPath);
-                throw new CryptographicException(L.T("The downloaded update failed its digital signature check ({0}). Nothing was installed.", signatureProblem));
+                Globals.WriteToLog("[UPDATE] Signature check failed: " + signatureProblem);
+                throw new UpdateProblemException(L.T("The downloaded update failed its digital signature check. Nothing was installed."));
             }
 
             TryDelete(finalPath);
@@ -279,7 +286,7 @@ namespace Epic_Games_Account_Switcher_Globals
             var text = await client.GetStringAsync(url).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             var match = Regex.Match(text ?? "", "\\b[0-9a-fA-F]{64}\\b");
-            if (!match.Success) throw new InvalidDataException(L.T("The release checksum file is not valid."));
+            if (!match.Success) throw new UpdateProblemException(L.T("The release checksum file is not valid."));
             return match.Value.ToUpperInvariant();
         }
 
@@ -291,8 +298,9 @@ namespace Epic_Games_Account_Switcher_Globals
                 var drive = new DriveInfo(root);
                 var needed = payloadBytes * 2 + MinimumFreeSpaceBytes;
                 if (drive.IsReady && drive.AvailableFreeSpace < needed)
-                    throw new IOException(L.T("Not enough free disk space on {0} to download the update. Free up at least {1} MB and try again.", root, needed / (1024 * 1024)));
+                    throw new UpdateProblemException(L.T("Not enough free disk space on {0} to download the update. Free up at least {1} MB and try again.", root, needed / (1024 * 1024)));
             }
+            catch (UpdateProblemException) { throw; }
             catch (IOException) { throw; }
             catch { }
         }

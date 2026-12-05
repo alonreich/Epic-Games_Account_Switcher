@@ -76,6 +76,7 @@ namespace Epic_Games_Account_Switcher_Client
             ViewModel.PropertyChanged += ViewModel_PropertyChanged;
             ViewModel.SwitchCompleted += ViewModel_SwitchCompleted;
             ViewModel.ActiveAccountChanged += () => { UpdateTrayToolTip(); UpdateTrayContextMenu(); };
+            ThemeManager.ThemeApplied += OnThemeApplied;
             SettingsPopup.CustomPopupPlacementCallback = (popupSize, targetSize, offset) =>
                 new[] { new CustomPopupPlacement(new Point(targetSize.Width - popupSize.Width, targetSize.Height), PopupPrimaryAxis.Horizontal) };
             Activated += (s, e) => _launcherFrame?.OnActivated();
@@ -344,11 +345,31 @@ namespace Epic_Games_Account_Switcher_Client
         {
             var item = FindAncestor<ListBoxItem>(sender as DependencyObject);
             var card = item?.Template?.FindName("CardButton", item) as Button;
+            // Compact (frame layout) cards: the card button sits next to the ⋯ button in the same panel.
+            if (card == null && (sender as FrameworkElement)?.Parent is Panel panel)
+                card = panel.Children.OfType<Button>().FirstOrDefault(b => b.ContextMenu != null);
             if (card?.ContextMenu == null) return;
             ApplyMenuZoom(card.ContextMenu);
             card.ContextMenu.PlacementTarget = card;
             card.ContextMenu.Placement = PlacementMode.Bottom;
             card.ContextMenu.IsOpen = true;
+        }
+
+        /// <summary>The default avatar is drawn in theme colours: redraw it (and the cards that show it) when the theme changes.</summary>
+        private void OnThemeApplied()
+        {
+            ProfileImageConverter.ResetDefaultAvatar();
+            if (ViewModel?.Accounts == null) return;
+            foreach (var account in ViewModel.Accounts) account?.RefreshProfileImage();
+        }
+
+        private void FrameUpdate_Click(object sender, RoutedEventArgs e)
+        {
+            if (!(sender is Button button) || button.ContextMenu == null) return;
+            ApplyMenuZoom(button.ContextMenu);
+            button.ContextMenu.PlacementTarget = button;
+            button.ContextMenu.Placement = PlacementMode.Bottom;
+            button.ContextMenu.IsOpen = true;
         }
 
         private void Settings_Click(object sender, RoutedEventArgs e)
@@ -386,12 +407,26 @@ namespace Epic_Games_Account_Switcher_Client
             catch (Exception ex)
             {
                 Globals.WriteToLog("[GAMESYNC] Could not start the add-on", ex);
-                new CustomMessageBox(L.T("Can't Open Game Settings"), L.T("The game settings add-on could not start.\n\nUse SHOW LOGS for details."), MessageBoxVisualStyle.Error).ShowDialog();
+                new CustomMessageBox(L.T("Can't Open Game Settings"), L.T("The game settings add-on could not start.\n\nClick VIEW LOGS for details."), MessageBoxVisualStyle.Error).ShowDialog();
             }
         }
 
         private void SettingsPopup_Opened(object sender, EventArgs e)
         {
+            // At high zoom the panel can be taller than the screen: cap it to the work area (in unzoomed units) so it scrolls instead.
+            var zoom = Math.Max(1.0, DialogWindowHelper.PopupZoom);
+            var available = SystemParameters.WorkArea.Height - 60;
+            try
+            {
+                // Room between the gear button (the panel opens below it) and the bottom of that monitor's work area, in DIPs.
+                var target = SettingsPopup.PlacementTarget as FrameworkElement ?? SettingsButton;
+                var bottomPx = target.PointToScreen(new Point(0, target.ActualHeight)).Y;
+                var screen = Forms.Screen.FromHandle(new WindowInteropHelper(this).Handle);
+                available = (screen.WorkingArea.Bottom - bottomPx) / VisualTreeHelper.GetDpi(this).DpiScaleY;
+            }
+            catch (Exception ex) { Globals.WriteToLog("[UI] Could not measure the room for Settings", ex); }
+            // Outside the scroll area: border margin 14 (not zoomed), padding 36 + border 2 (zoomed), 12 to spare.
+            SettingsScroll.MaxHeight = Math.Max(200, (available - 26) / zoom - 38);
             Dispatcher.BeginInvoke(new Action(() => FirstSettingCheckBox.Focus()), DispatcherPriority.Input);
         }
 
@@ -413,7 +448,7 @@ namespace Epic_Games_Account_Switcher_Client
             SettingsPopup.IsOpen = false;
             var saved = ImageCropWindow.PickCropAndSave(this);
             if (saved != null && DataContext is MainViewModel vm)
-                vm.ShowToast(L.T("Photo added. Choose it from any profile's avatar picker."));
+                vm.ShowToast(L.T("Photo added. Pick it as any account's avatar."));
         }
 
         private void ExitApp_Click(object sender, RoutedEventArgs e)
@@ -461,7 +496,7 @@ namespace Epic_Games_Account_Switcher_Client
         }
 
         /// <summary>
-        /// Opens Epic Games Launcher in the background and, once it has signed in, moves the ACTIVE NOW badge to the right
+        /// Opens Epic Games Launcher in the background and, once it has signed in, moves the SIGNED IN badge to the right
         /// card. Never blocks the window (it used to wait up to ~16 seconds before the window even appeared).
         /// </summary>
         private async Task StartLauncherAndDetectAsync()
@@ -544,7 +579,7 @@ namespace Epic_Games_Account_Switcher_Client
             _unsavedLoginTimer.Start();
 
             // Who is signed in can change at any time (the launcher finishes signing in late, or the user signs in to
-            // another account inside it): re-check every few seconds so ACTIVE NOW never stays on the wrong card.
+            // another account inside it): re-check every few seconds so SIGNED IN never stays on the wrong card.
             _activeAccountTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
             _activeAccountTimer.Tick += async (s, args) =>
             {
@@ -780,8 +815,9 @@ namespace Epic_Games_Account_Switcher_Client
             foreach (var acc in ViewModel.Accounts)
             {
                 var itemText = acc.Name;
-                if (acc.IsActive) itemText = L.T("{0} (Active)", acc.Name);
-                var item = new Forms.ToolStripMenuItem(itemText) { Enabled = !acc.IsActive };
+                if (acc.IsActive) itemText = L.T("{0} (signed in)", acc.Name);
+                // Enabled like the card: clicking the signed-in account opens Epic Games Launcher if it is closed.
+                var item = new Forms.ToolStripMenuItem(itemText);
                 item.Click += (s, e) =>
                 {
                     if (ViewModel.IsBusy)
@@ -792,7 +828,11 @@ namespace Epic_Games_Account_Switcher_Client
                     }
                     if (ViewModel.SwitchCommand.CanExecute(acc))
                     {
-                        if (!IsVisible) ShowTrayNotice(L.T("Switching account"), L.T("Switching Epic Games Launcher to {0}…", acc.Name), Forms.ToolTipIcon.Info);
+                        if (!IsVisible)
+                        {
+                            if (acc.IsActive) ShowTrayNotice(L.T("Already signed in"), L.T("'{0}' is already signed in to Epic Games Launcher.", acc.Name), Forms.ToolTipIcon.Info);
+                            else ShowTrayNotice(L.T("Switching account"), L.T("Switching Epic Games Launcher to {0}…", acc.Name), Forms.ToolTipIcon.Info);
+                        }
                         ViewModel.SwitchCommand.Execute(acc);
                     }
                     UpdateTrayContextMenu();
@@ -905,31 +945,13 @@ namespace Epic_Games_Account_Switcher_Client
         private void ShowLogs_Click(object sender, RoutedEventArgs e)
         {
             SettingsPopup.IsOpen = false;
-            try
-            {
-                var logPath = Globals.GetLogPath();
-                var logDir = Path.GetDirectoryName(logPath);
-                if (!string.IsNullOrWhiteSpace(logDir) && !Directory.Exists(logDir)) Directory.CreateDirectory(logDir);
-                if (!File.Exists(logPath)) File.WriteAllText(logPath, "");
-
-                try
-                {
-                    Process.Start(new ProcessStartInfo { FileName = logPath, UseShellExecute = true });
-                }
-                catch
-                {
-                    Process.Start(new ProcessStartInfo { FileName = "notepad.exe", Arguments = "\"" + logPath + "\"", UseShellExecute = false });
-                }
-            }
-            catch (Exception ex)
-            {
-                Globals.WriteToLog("Failed to open log file from dashboard", ex);
-                string logPath = null;
-                try { logPath = Globals.GetLogPath(); } catch { }
-                new CustomMessageBox(L.T("Log File Unavailable"), string.IsNullOrWhiteSpace(logPath)
-                    ? L.T("The log file could not be opened automatically.")
-                    : L.T("The log file could not be opened automatically.\n\nYou can open it yourself in Notepad:\n{0}", logPath), MessageBoxVisualStyle.Error).ShowDialog();
-            }
+            // VIEW LOGS: the log folder in File Explorer with the log file already selected.
+            if (Globals.ShowLogFileInExplorer()) return;
+            string logPath = null;
+            try { logPath = Globals.GetLogPath(); } catch { }
+            new CustomMessageBox(L.T("Log File Unavailable"), string.IsNullOrWhiteSpace(logPath)
+                ? L.T("The log folder could not be opened.")
+                : L.T("The log folder could not be opened. The log file is here:\n{0}", logPath)).ShowDialog();
         }
         private void AccountsList_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
@@ -1043,7 +1065,18 @@ namespace Epic_Games_Account_Switcher_Client
         }
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
         {
-            if (ViewModel == null || Keyboard.Modifiers != ModifierKeys.Control) return;
+            if (ViewModel == null) return;
+            // F2 edits and Delete removes the focused account card (same as its menu), in both layouts.
+            if (Keyboard.Modifiers == ModifierKeys.None && (e.Key == Key.F2 || e.Key == Key.Delete)
+                && Keyboard.FocusedElement is FrameworkElement focused && !(focused is TextBoxBase)
+                && focused.DataContext is Account focusedAccount)
+            {
+                var command = e.Key == Key.F2 ? ViewModel.EditCommand : ViewModel.DeleteCommand;
+                if (command.CanExecute(focusedAccount)) command.Execute(focusedAccount);
+                e.Handled = true;
+                return;
+            }
+            if (Keyboard.Modifiers != ModifierKeys.Control) return;
             if (e.Key == Key.Z && ViewModel.UndoReorderCommand.CanExecute(null))
             {
                 ViewModel.UndoReorderCommand.Execute(null);
@@ -1193,6 +1226,8 @@ namespace Epic_Games_Account_Switcher_Client
     public class ProfileImageConverter : IValueConverter
     {
         private static BitmapSource _defaultAvatar;
+        /// <summary>Forgets the cached default avatar so the next use draws it in the current theme colours.</summary>
+        public static void ResetDefaultAvatar() => _defaultAvatar = null;
         private static BitmapSource GetDefaultAvatar()
         {
             if (_defaultAvatar != null) return _defaultAvatar;

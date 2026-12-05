@@ -34,6 +34,9 @@ Built only in Debug: Client.csproj target CopyGameSyncAddOn copies the add-on to
 | Saved accounts | switcher data `%LOCALAPPDATA%\EpicAccountSwitcher\EG\accounts.json` | read: `AccountService.GetAccounts`; switching: `AccountService.SwitchToAccount` |
 | Learned menu map | `%LOCALAPPDATA%\EpicAccountSwitcher\GameSync\ingame-map.json` | `LearnedMap.Load/Save` (rows, scales, defaults learned while fixing) |
 | Stop screenshots | `%LOCALAPPDATA%\EpicAccountSwitcher\GameSync\fix-stopped-*.png` | `LiveGameScreen.SaveLastFrame` |
+| Ignored settings | `%LOCALAPPDATA%\EpicAccountSwitcher\GameSync\ignored-settings.json` | `IgnoredSettings` (IGNORE / SHOW AGAIN) |
+| Run in progress | `%LOCALAPPDATA%\EpicAccountSwitcher\GameSync\run-in-progress.json` | `RunState`: written at run start, removed at the end; still there at the next open = cut-off run (recovery banner) |
+| Last fix | `%LOCALAPPDATA%\EpicAccountSwitcher\GameSync\last-fix.json` | `LastFix` (UNDO LAST FIX): per account, setting, value before / after |
 | App log | `%PROGRAMDATA%\Epic-Games_Account_Switcher\Epic-Games_Account_Switcher.log` | `Globals.WriteToLog("[GAMESYNC] …")` |
 | OCR models + gear picture | `<add-on>\Models\det`, `Models\rec`, `Models\ui\gear.png` | `OcrReader`, `LiveGameScreen.FindIcon` |
 
@@ -44,15 +47,23 @@ Built only in Debug: Client.csproj target CopyGameSyncAddOn copies the add-on to
 2. `ClientSettingsFile.FillDefaults(readings)`: a key missing in one file = "Game default" there.
    `InGameFix.UseKnownDefaults(readings, learned)`: replaces "Game default" with a default learned while fixing.
 3. `SettingsCompare.Compare(readings)` → `SettingDiff` list (only keys whose values differ; target = majority, tie = "No majority").
-4. `Rebuild` → `DiffRowVm` rows. Where the game row is known (`InGameFix.GameRow`) the report shows the game's tab/row names and
-   values as shown in game (`InGameFix.ShownInGame`, e.g. "0.55 (55.0% in game)").
+4. `Rebuild` → `DiffRowVm` rows, `RebuildGroups` → `DiffGroupVm` per game tab (ignored keys from `IgnoredSettings` last, folded).
+   Each row's target is `SettingsCompare.TargetOf(diff, picked, "make all like" account)` and its change line
+   `SettingsCompare.ChangeLine` ("Main, Alt: Off → On"). Where the game row is known (`InGameFix.GameRow`) the report shows the
+   game's tab/row names and values as shown in game (`InGameFix.ShownInGame`, e.g. "0.55 (55.0% in game)").
+   `Freshness.IsStale` marks readings older than 3 days.
 5. Optional **REFRESH FROM FORTNITE** (`RefreshCommand` → `FortniteRefresher.RunAsync`): per ticked account `OpenGameAsync`
    (below) then `CloseGameAsync`, finally switch back to the starting account; then `ReadFilesAsync` again.
 
 ## 4. The human step
-User ticks rows (and picks a value where "No majority") and accounts, presses **FIX IN GAME** (`FixInGameCommand`: builds the
-work with `FixWork`, shows the confirm panel with a time estimate) and then **START FIXING** (`StartFixCommand`). Nothing below
-asks the user anything; **STOP** (`StopRefreshCommand`) cancels the token at any time.
+User ticks rows (and picks a value where none is aimed at) and accounts, presses **FIX IN GAME** (`FixInGameCommand`: builds the
+work with `FixWork` (`BuildTodo(..., majorityFallback: false)` with the targets above), `ShowPlan` lists per account how many
+changes and which, with time, stop key and safety timer) and then **START** (`StartFixCommand`). **UNDO LAST FIX**
+(`UndoWork`: `LastFix.UndoTodo` per recorded account) and **RETRY FAILED** (the last builder, filtered to failed / not found /
+put-back items) go through the same plan and run. Every run goes through `GameSyncViewModel.RunAsync`: `RunState` written
+(starting account), `KeepAwake.Begin`, safety timer (`SafetyTimer.Budget`), progress (`RunProgress` → window + `StatusOverlay`),
+then `KeepAwake.End`, `RunState.Clear`, `RunFinished` → `DoneAlert`. Nothing below asks the user anything; **STOP**
+(`StopRefreshCommand`) cancels the token at any time.
 
 ## 5. Stage B: fix in game (FortniteFixer)
 ```
@@ -125,7 +136,8 @@ StartFix → ReadFilesAsync (report refreshes) → results list (FixReport)
 | Game asks a question after a key | `SettingsNavigator.SetKey` | stop, change dropped (DON'T SAVE) |
 | Game does not react to input | `OpenSettings` | stop ("did not react"); never worked around |
 | No save within 90 s / save failed | `WaitForSave` | stop |
-| STOP pressed | cancellation token | stops after the current action; leaving drops unapplied changes |
+| STOP pressed, Ctrl+Alt+End (hot key, listen only), or window closed with STOP AND CLOSE | cancellation token | stops after the current action; leaving drops unapplied changes |
+| Safety timer ran out (15 min per account + 30 s per change + 5 min) | `GameSyncViewModel.RunTick` | cancels like STOP (close Fortnite, switch back), then the PC may sleep; 5 min later sleep is allowed even if stopping hangs |
 
 ## 8. How to verify after a change
 - Fast: `developer_tools\Run-Checks.ps1 -Fast` (unit tests incl. simulated game).

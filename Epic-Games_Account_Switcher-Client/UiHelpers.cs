@@ -60,6 +60,9 @@ namespace Epic_Games_Account_Switcher_Client
 
         public static bool IsHighContrast => _forced || SystemParameters.HighContrast;
 
+        /// <summary>Raised on the UI thread after the palette changed (contrast theme turned on or off).</summary>
+        public static event Action ThemeApplied;
+
         /// <summary>Applies the right palette now and keeps following the Windows setting. <paramref name="force"/> is a test switch.</summary>
         public static void Initialize(bool force)
         {
@@ -92,11 +95,13 @@ namespace Epic_Games_Account_Switcher_Client
                         resources[pair.Key] = BrushFor(pair.Value);
                     }
                     _applied = true;
+                    ThemeApplied?.Invoke();
                 }
                 else if (_applied)
                 {
                     foreach (var pair in Originals) resources[pair.Key] = pair.Value;
                     _applied = false;
+                    ThemeApplied?.Invoke();
                 }
             }
             catch (Exception ex) { Globals.WriteToLog("[THEME] Could not apply the contrast theme colours", ex); }
@@ -117,6 +122,23 @@ namespace Epic_Games_Account_Switcher_Client
             var brush = new SolidColorBrush(color);
             brush.Freeze();
             return brush;
+        }
+    }
+
+    /// <summary>
+    /// Plain-language reasons for file and backup problems. The exception itself (its text and stack) goes to the log; the
+    /// user sees only these sentences, and error dialogs offer VIEW LOGS for the details.
+    /// </summary>
+    internal static class UserErrors
+    {
+        public static string DescribeFileError(Exception ex)
+        {
+            if (ex is AccountService.BackupPasswordInvalidException) return L.T("The password is not correct for this backup. Passwords are case-sensitive.");
+            if (ex is FileNotFoundException) return L.T("The backup file could not be found. It may have been moved or deleted.");
+            if (ex is InvalidDataException) return L.T("This file is not a valid Epic Switcher backup, or it is damaged.");
+            if (ex is UnauthorizedAccessException) return L.T("Windows denied access to the file or folder. Choose a folder you can write to, such as Documents or Downloads.");
+            if (ex is IOException) return L.T("The file could not be read or written. Make sure it isn't open in another program and that the drive has free space.");
+            return L.T("Something unexpected went wrong.");
         }
     }
 

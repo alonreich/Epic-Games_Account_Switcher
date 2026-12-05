@@ -194,8 +194,8 @@ namespace Epic_Games_Account_Switcher_Client
                     Dispatcher.Invoke(() => LoadingText.Text = msg);
                 }, _cts.Token, existingName => Task.FromResult(Dispatcher.Invoke(() =>
                     new CustomMessageBox(L.T("Account Already Saved"),
-                        L.T("'{0}' is already saved.\n\nOverwrite its saved sign-in with this one? Its name, email, avatar and notes are kept.", existingName),
-                        L.T("Overwrite"), L.T("Keep Saved One"), null, MessageBoxVisualStyle.Danger).ShowDialog() == true)));
+                        L.T("'{0}' is already saved.\n\nReplace its saved sign-in with this one? Its name, email, avatar and notes are kept.", existingName),
+                        L.T("Replace"), L.T("Keep Saved One"), null, MessageBoxVisualStyle.Danger).ShowDialog() == true)));
 
                 Dispatcher.Invoke(() =>
                 {
@@ -224,7 +224,7 @@ namespace Epic_Games_Account_Switcher_Client
                 Globals.WriteToLog("Embedded sign-in: unexpected capture failure", ex);
                 Dispatcher.Invoke(() =>
                 {
-                    new CustomMessageBox(L.T("Account Not Saved"), L.T("Something unexpected stopped the account from being saved. Please try again.\n\nIf it keeps happening, use SHOW LOGS for details."), MessageBoxVisualStyle.Error).ShowDialog();
+                    new CustomMessageBox(L.T("Account Not Saved"), L.T("Something unexpected stopped the account from being saved. Please try again.\n\nIf it keeps happening, click VIEW LOGS for details."), MessageBoxVisualStyle.Error).ShowDialog();
                     Close();
                 });
             }

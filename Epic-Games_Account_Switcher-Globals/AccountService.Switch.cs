@@ -707,7 +707,7 @@ namespace Epic_Games_Account_Switcher_Globals
                 if (!string.IsNullOrWhiteSpace(tmp) && Directory.Exists(tmp)) await SafeDeleteDirectoryAsync(tmp);
                 throw;
             }
-            catch (Exception ex) { Globals.WriteToLog("[CAPTURE] Fatal error", ex); return new Tuple<bool, string>(false, L.T("Something unexpected stopped the account from being saved. Try again. If it keeps happening, use SHOW LOGS for details.")); }
+            catch (Exception ex) { Globals.WriteToLog("[CAPTURE] Fatal error", ex); return new Tuple<bool, string>(false, L.T("Something unexpected stopped the account from being saved. Try again. If it keeps happening, click VIEW LOGS for details.")); }
             finally { SessionOperationLock.Release(); }
         }
 
@@ -837,7 +837,7 @@ namespace Epic_Games_Account_Switcher_Globals
             catch (Exception ex)
             {
                 Globals.WriteToLog("[EXCHANGE] Fatal error during exchange capture", ex);
-                return new Tuple<bool, string>(false, L.T("Something unexpected stopped the account from being saved. Try again. If it keeps happening, use SHOW LOGS for details."));
+                return new Tuple<bool, string>(false, L.T("Something unexpected stopped the account from being saved. Try again. If it keeps happening, click VIEW LOGS for details."));
             }
             finally
             {
@@ -1103,7 +1103,8 @@ namespace Epic_Games_Account_Switcher_Globals
                 LogSwitch(operationId, "Source validation. " + ValidationSummary(sourceValidation));
                 if (!sourceValidation.IsValid)
                 {
-                    SetLastSwitchFailure(L.T("The saved sign-in of this account is no longer valid: {0}", sourceValidation.Message));
+                    // The technical reason is in the log (Source validation line above); the user gets what to do.
+                    SetLastSwitchFailure(L.T("The saved sign-in of this account has expired or is damaged. Sign in to this account in Epic Games Launcher, then use REPLACE SIGN-IN… on its card."));
                     LogSwitch(operationId, "FAILED Source validation rejected target session.");
                     return false;
                 }
@@ -1240,7 +1241,7 @@ namespace Epic_Games_Account_Switcher_Globals
                 }
                 catch (Exception ex)
                 {
-                    SetLastSwitchFailure(L.T("The switch failed while restoring the account, and the previous sign-in was put back: {0}", ex.Message));
+                    SetLastSwitchFailure(L.T("The switch failed while restoring the account, and the previous sign-in was put back."));
                     LogSwitch(operationId, "FAILED during restore. Starting rollback. RollbackState=" + PathStateSummary(rbB) + "; TempState=" + PathStateSummary(tmpB), ex);
                     await RollbackSwitchAsync(rbB);
                     RestoreRegistrySnapshot(registryRollback);
@@ -1253,7 +1254,7 @@ namespace Epic_Games_Account_Switcher_Globals
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
-                SetLastSwitchFailure(L.T("The switch could not start: {0}", ex.Message));
+                SetLastSwitchFailure(L.T("The switch could not start. Make sure Epic Games Launcher isn't updating or installing something, then try again."));
                 LogSwitch(operationId, "FAILED before restore phase. ElapsedMs=" + sw.ElapsedMilliseconds, ex);
                 return false;
             }

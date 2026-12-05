@@ -25,6 +25,13 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      # Generic part of the private-data guard (CI has no local data): e-mail addresses and C:\Users\<name> paths that
+      # are not public placeholders. The full guard (the real names, e-mails and ids of the PC, then the sanitizer) runs
+      # in the git hooks before every commit and push.
+      - name: Private-data guard
+        shell: pwsh
+        run: ./developer_tools/Guard-PrivateData.ps1 -Mode All -NoHistory -NoSanitizer
+
       - name: Strings.resx up to date
         shell: pwsh
         run: ./developer_tools/Extract-Strings.ps1 -Check

@@ -41,14 +41,53 @@ namespace Epic_Games_Account_Switcher_GameSync
             var fixHere = Array.FindIndex(e.Args, a => string.Equals(a, "--fix-here", StringComparison.OrdinalIgnoreCase));
             if (fixHere >= 0 && e.Args.Length > fixHere + 4) { Shutdown(Probe.FixHere(e.Args[fixHere + 1], e.Args[fixHere + 2], e.Args[fixHere + 3], e.Args[fixHere + 4])); return; }
 
+            // Developer check: --overlay-demo <seconds> [visible] shows the status panel and tests that screen capture skips it.
+            var overlayDemo = Array.FindIndex(e.Args, a => string.Equals(a, "--overlay-demo", StringComparison.OrdinalIgnoreCase));
+            if (overlayDemo >= 0 && e.Args.Length > overlayDemo + 1 && int.TryParse(e.Args[overlayDemo + 1], out var demoSeconds))
+            {
+                ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                var visible = e.Args.Length > overlayDemo + 2 && string.Equals(e.Args[overlayDemo + 2], "visible", StringComparison.OrdinalIgnoreCase);
+                StatusOverlay.Demo(Math.Max(2, demoSeconds), visible, Shutdown);
+                return;
+            }
+
             _mutex = new Mutex(true, "Local\\EpicGamesAccountSwitcher.GameSync" + (dev ? ".DEV" : ""), out var createdNew);
-            if (!createdNew) { Shutdown(0); return; }
+            var showEventName = ShowEventName + (dev ? ".DEV" : "");
+            if (!createdNew)
+            {
+                // Already open (maybe behind other windows): bring that window to the front instead of doing nothing.
+                try { if (EventWaitHandle.TryOpenExisting(showEventName, out var ev)) using (ev) ev.Set(); }
+                catch (Exception ex) { Globals.WriteToLog("[GAMESYNC] Could not signal the open window", ex); }
+                Shutdown(0);
+                return;
+            }
 
             Globals.WriteToLog("[GAMESYNC] Started (reads the game's settings files; sends input to the game only for FIX IN GAME).");
             DispatcherUnhandledException += (s, ev) => { Globals.WriteToLog("[GAMESYNC] Unhandled UI error", ev.Exception); ev.Handled = true; };
             var window = new GameSyncWindow();
             MainWindow = window;
             window.Show();
+            StartShowRequestListener(showEventName);
+        }
+
+        private const string ShowEventName = "Local\\EpicGamesAccountSwitcher.GameSync.ShowRequest";
+        private static EventWaitHandle _showEvent;
+
+        /// <summary>Same pattern as the switcher's ShowRequest: a second start sets the event, this instance shows its window.</summary>
+        private void StartShowRequestListener(string name)
+        {
+            try { _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, name); }
+            catch (Exception ex) { Globals.WriteToLog("[GAMESYNC] Show listener unavailable", ex); return; }
+            var handle = _showEvent;
+            new Thread(() =>
+            {
+                while (true)
+                {
+                    try { handle.WaitOne(); } catch { return; }
+                    try { Dispatcher.BeginInvoke(new Action(() => (MainWindow as GameSyncWindow)?.ShowFromOtherInstance())); }
+                    catch { return; }
+                }
+            }) { IsBackground = true, Name = "GameSyncShowRequestListener" }.Start();
         }
 
         protected override void OnExit(ExitEventArgs e)

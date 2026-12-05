@@ -1,6 +1,10 @@
 #!/bin/sh
-# Fast safety net before every commit: Strings.resx check, build, unit + contract tests (developer_tools/Run-Checks.ps1 -Fast).
-# Skipped when the commit touches no code, markup, project or resource file.
+# 1) Private-data guard: no real account name, e-mail, id or other private value of this PC may be committed
+#    (developer_tools/Guard-PrivateData.ps1 -Mode Staged), then the sanitizer scans the project folder. Must pass.
+#    AI agents read its output, never bypass it (--no-verify) and ask the user when unsure. See docs/SENSITIVE_DATA.md.
+# 2) Fast safety net: Strings.resx check, build, unit + contract tests (developer_tools/Run-Checks.ps1 -Fast).
+#    Skipped when the commit touches no code, markup, project or resource file.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File developer_tools/Guard-PrivateData.ps1 -Mode Staged || exit 1
 if ! git diff --cached --name-only | grep -qiE '\.(cs|xaml|csproj|props|resx|json)$'; then
   exit 0
 fi

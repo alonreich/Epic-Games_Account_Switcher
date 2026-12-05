@@ -17,15 +17,10 @@
 
 Closing now could leave Epic Games Launcher half-switched. Wait for it to finish, or cancel it and close once it has stopped safely.</value>
   </data>
-  <data name="'{0}' (signed in to Epic Games Launcher) is already saved.&#xA;&#xA;Sign in to another account to add it." xml:space="preserve">
-    <value>'{0}' (signed in to Epic Games Launcher) is already saved.
-
-Sign in to another account to add it.</value>
-  </data>
-  <data name="'{0}' could not be deleted. Close any program that might be using its files, then try again.&#xA;&#xA;Use SHOW LOGS for details." xml:space="preserve">
+  <data name="'{0}' could not be deleted. Close any program that might be using its files, then try again.&#xA;&#xA;Click VIEW LOGS for details." xml:space="preserve">
     <value>'{0}' could not be deleted. Close any program that might be using its files, then try again.
 
-Use SHOW LOGS for details.</value>
+Click VIEW LOGS for details.</value>
   </data>
   <data name="'{0}' deleted." xml:space="preserve">
     <value>'{0}' deleted.</value>
@@ -35,16 +30,19 @@ Use SHOW LOGS for details.</value>
 
 Replace its saved sign-in and details with the current login? The old saved sign-in can't be brought back.</value>
   </data>
-  <data name="'{0}' is already saved.&#xA;&#xA;Overwrite its saved sign-in with this one? Its name, email, avatar and notes are kept." xml:space="preserve">
+  <data name="'{0}' is already saved.&#xA;&#xA;Replace its saved sign-in with this one? Its name, email, avatar and notes are kept." xml:space="preserve">
     <value>'{0}' is already saved.
 
-Overwrite its saved sign-in with this one? Its name, email, avatar and notes are kept.</value>
+Replace its saved sign-in with this one? Its name, email, avatar and notes are kept.</value>
   </data>
-  <data name="'{0}' is already the active account in Epic Games Launcher." xml:space="preserve">
-    <value>'{0}' is already the active account in Epic Games Launcher.</value>
+  <data name="'{0}' is already saved. Sign in to the account you want to add." xml:space="preserve">
+    <value>'{0}' is already saved. Sign in to the account you want to add.</value>
   </data>
-  <data name="'{0}' is already the active account. Opening Epic Games Launcher…" xml:space="preserve">
-    <value>'{0}' is already the active account. Opening Epic Games Launcher…</value>
+  <data name="'{0}' is already signed in to Epic Games Launcher." xml:space="preserve">
+    <value>'{0}' is already signed in to Epic Games Launcher.</value>
+  </data>
+  <data name="'{0}' is already signed in. Opening Epic Games Launcher…" xml:space="preserve">
+    <value>'{0}' is already signed in. Opening Epic Games Launcher…</value>
   </data>
   <data name="'{0}' is signed in to Epic Games Launcher." xml:space="preserve">
     <value>'{0}' is signed in to Epic Games Launcher.</value>
@@ -55,17 +53,38 @@ Overwrite its saved sign-in with this one? Its name, email, avatar and notes are
   <data name="+ SAVE ACCOUNT" xml:space="preserve">
     <value>+ SAVE ACCOUNT</value>
   </data>
+  <data name="+{0} more" xml:space="preserve">
+    <value>+{0} more</value>
+  </data>
+  <data name="1  REFRESH" xml:space="preserve">
+    <value>1  REFRESH</value>
+  </data>
   <data name="1 account was saved to:&#xA;{0}&#xA;&#xA;Keep the password somewhere safe. Without it this backup can't be restored." xml:space="preserve">
     <value>1 account was saved to:
 {0}
 
 Keep the password somewhere safe. Without it this backup can't be restored.</value>
   </data>
+  <data name="1 problem" xml:space="preserve">
+    <value>1 problem</value>
+  </data>
   <data name="1 saved account" xml:space="preserve">
     <value>1 saved account</value>
   </data>
+  <data name="1 setting differs" xml:space="preserve">
+    <value>1 setting differs</value>
+  </data>
   <data name="1 switch" xml:space="preserve">
     <value>1 switch</value>
+  </data>
+  <data name="1 ticked setting has no value picked yet and is skipped. Pick its value in the list." xml:space="preserve">
+    <value>1 ticked setting has no value picked yet and is skipped. Pick its value in the list.</value>
+  </data>
+  <data name="2  REVIEW" xml:space="preserve">
+    <value>2  REVIEW</value>
+  </data>
+  <data name="3  FIX" xml:space="preserve">
+    <value>3  FIX</value>
   </data>
   <data name="A backup of your accounts was saved to:&#xA;{0}" xml:space="preserve">
     <value>A backup of your accounts was saved to:
@@ -78,8 +97,8 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   <data name="A different account is signed in to Epic Games Launcher. Sign in to the account you want to save, then try again." xml:space="preserve">
     <value>A different account is signed in to Epic Games Launcher. Sign in to the account you want to save, then try again.</value>
   </data>
-  <data name="ACTIVE NOW" xml:space="preserve">
-    <value>ACTIVE NOW</value>
+  <data name="A run is still going on. Stop it and close? Fortnite is closed and your starting account is switched back first." xml:space="preserve">
+    <value>A run is still going on. Stop it and close? Fortnite is closed and your starting account is switched back first.</value>
   </data>
   <data name="ADD PHOTO…" xml:space="preserve">
     <value>ADD PHOTO…</value>
@@ -95,6 +114,9 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   </data>
   <data name="Account Not Saved" xml:space="preserve">
     <value>Account Not Saved</value>
+  </data>
+  <data name="Account Switcher · {0}" xml:space="preserve">
+    <value>Account Switcher · {0}</value>
   </data>
   <data name="Account order restored." xml:space="preserve">
     <value>Account order restored.</value>
@@ -141,11 +163,17 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   <data name="All accounts have the same settings." xml:space="preserve">
     <value>All accounts have the same settings.</value>
   </data>
+  <data name="All put right: Fortnite is closed and your starting account is signed in again." xml:space="preserve">
+    <value>All put right: Fortnite is closed and your starting account is signed in again.</value>
+  </data>
   <data name="Already Running" xml:space="preserve">
     <value>Already Running</value>
   </data>
   <data name="Already set." xml:space="preserve">
     <value>Already set.</value>
+  </data>
+  <data name="Already signed in" xml:space="preserve">
+    <value>Already signed in</value>
   </data>
   <data name="Also needs changes: {0}" xml:space="preserve">
     <value>Also needs changes: {0}</value>
@@ -207,6 +235,12 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   <data name="CHECK NOW" xml:space="preserve">
     <value>CHECK NOW</value>
   </data>
+  <data name="CLOSE FORTNITE" xml:space="preserve">
+    <value>CLOSE FORTNITE</value>
+  </data>
+  <data name="CLOSE FORTNITE AND SWITCH BACK TO {0}" xml:space="preserve">
+    <value>CLOSE FORTNITE AND SWITCH BACK TO {0}</value>
+  </data>
   <data name="COMPARE FORTNITE SETTINGS…" xml:space="preserve">
     <value>COMPARE FORTNITE SETTINGS…</value>
   </data>
@@ -255,11 +289,20 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   <data name="Capturing session..." xml:space="preserve">
     <value>Capturing session...</value>
   </data>
+  <data name="Change 1 setting, about {0} minutes:" xml:space="preserve">
+    <value>Change 1 setting, about {0} minutes:</value>
+  </data>
+  <data name="Change the ticked settings in the game (FIX IN GAME), or by hand with GUIDE ME." xml:space="preserve">
+    <value>Change the ticked settings in the game (FIX IN GAME), or by hand with GUIDE ME.</value>
+  </data>
   <data name="Change this account's name, email, avatar, saved password or notes." xml:space="preserve">
     <value>Change this account's name, email, avatar, saved password or notes.</value>
   </data>
   <data name="Change {0} here" xml:space="preserve">
     <value>Change {0} here</value>
+  </data>
+  <data name="Change {0} settings on {1} accounts, about {2} minutes:" xml:space="preserve">
+    <value>Change {0} settings on {1} accounts, about {2} minutes:</value>
   </data>
   <data name="Changes Not Saved" xml:space="preserve">
     <value>Changes Not Saved</value>
@@ -281,6 +324,9 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   </data>
   <data name="Check the details and save (Enter)" xml:space="preserve">
     <value>Check the details and save (Enter)</value>
+  </data>
+  <data name="Check the list. Untick what should stay as it is, or pick the value to use." xml:space="preserve">
+    <value>Check the list. Untick what should stay as it is, or pick the value to use.</value>
   </data>
   <data name="Checking for updates…" xml:space="preserve">
     <value>Checking for updates…</value>
@@ -306,11 +352,8 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   <data name="Click ADD ACCOUNT to save the Epic account you use. Repeat for every account you want to switch between." xml:space="preserve">
     <value>Click ADD ACCOUNT to save the Epic account you use. Repeat for every account you want to switch between.</value>
   </data>
-  <data name="Click an avatar to select it, or double-click to use it right away. Use UPLOAD PHOTO to add your own picture." xml:space="preserve">
-    <value>Click an avatar to select it, or double-click to use it right away. Use UPLOAD PHOTO to add your own picture.</value>
-  </data>
-  <data name="Click to switch. Right-click, the ⋯ button or the Menu key opens edit, reorder and delete. Arrow keys move between accounts." xml:space="preserve">
-    <value>Click to switch. Right-click, the ⋯ button or the Menu key opens edit, reorder and delete. Arrow keys move between accounts.</value>
+  <data name="Click an avatar to select it, or double-click to use it right away. Use ADD PHOTO to add your own picture." xml:space="preserve">
+    <value>Click an avatar to select it, or double-click to use it right away. Use ADD PHOTO to add your own picture.</value>
   </data>
   <data name="Close" xml:space="preserve">
     <value>Close</value>
@@ -348,6 +391,9 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   <data name="Compare Fortnite Settings" xml:space="preserve">
     <value>Compare Fortnite Settings</value>
   </data>
+  <data name="Compare Fortnite Settings is working" xml:space="preserve">
+    <value>Compare Fortnite Settings is working</value>
+  </data>
   <data name="Confirm password" xml:space="preserve">
     <value>Confirm password</value>
   </data>
@@ -369,20 +415,23 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   <data name="Could not set {0} on screen." xml:space="preserve">
     <value>Could not set {0} on screen.</value>
   </data>
+  <data name="Could not switch back. Use the switcher to sign in to {0}." xml:space="preserve">
+    <value>Could not switch back. Use the switcher to sign in to {0}.</value>
+  </data>
   <data name="Could not switch to {0}. Open the app for details." xml:space="preserve">
     <value>Could not switch to {0}. Open the app for details.</value>
   </data>
-  <data name="Couldn't switch to '{0}'.&#xA;&#xA;Reason: {1}&#xA;&#xA;Try again. If it keeps failing, use SHOW LOGS and include the log when reporting the problem." xml:space="preserve">
+  <data name="Couldn't switch to '{0}'.&#xA;&#xA;Reason: {1}&#xA;&#xA;Try again. If it keeps failing, click VIEW LOGS and include the log when reporting the problem." xml:space="preserve">
     <value>Couldn't switch to '{0}'.
 
 Reason: {1}
 
-Try again. If it keeps failing, use SHOW LOGS and include the log when reporting the problem.</value>
+Try again. If it keeps failing, click VIEW LOGS and include the log when reporting the problem.</value>
   </data>
-  <data name="Couldn't switch to '{0}'.&#xA;&#xA;Try again. If it keeps failing, use SHOW LOGS and include the log when reporting the problem." xml:space="preserve">
+  <data name="Couldn't switch to '{0}'.&#xA;&#xA;Try again. If it keeps failing, click VIEW LOGS and include the log when reporting the problem." xml:space="preserve">
     <value>Couldn't switch to '{0}'.
 
-Try again. If it keeps failing, use SHOW LOGS and include the log when reporting the problem.</value>
+Try again. If it keeps failing, click VIEW LOGS and include the log when reporting the problem.</value>
   </data>
   <data name="Create backup" xml:space="preserve">
     <value>Create backup</value>
@@ -390,14 +439,14 @@ Try again. If it keeps failing, use SHOW LOGS and include the log when reporting
   <data name="Creating backup…" xml:space="preserve">
     <value>Creating backup…</value>
   </data>
+  <data name="Ctrl + Alt + End" xml:space="preserve">
+    <value>Ctrl + Alt + End</value>
+  </data>
   <data name="DATA" xml:space="preserve">
     <value>DATA</value>
   </data>
   <data name="DELETE…" xml:space="preserve">
     <value>DELETE…</value>
-  </data>
-  <data name="DISMISS" xml:space="preserve">
-    <value>DISMISS</value>
   </data>
   <data name="DOWNLOADING… {0:0}%" xml:space="preserve">
     <value>DOWNLOADING… {0:0}%</value>
@@ -445,6 +494,9 @@ This can't be undone unless you restore a backup.</value>
   <data name="Discard Changes?" xml:space="preserve">
     <value>Discard Changes?</value>
   </data>
+  <data name="Dismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
   <data name="Dismiss signed-in account suggestion" xml:space="preserve">
     <value>Dismiss signed-in account suggestion</value>
   </data>
@@ -459,6 +511,12 @@ This can't be undone unless you restore a backup.</value>
   </data>
   <data name="Don't remind me about this version again." xml:space="preserve">
     <value>Don't remind me about this version again.</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="Done. 1 account refreshed from Fortnite." xml:space="preserve">
+    <value>Done. 1 account refreshed from Fortnite.</value>
   </data>
   <data name="Done. {0} accounts refreshed from Fortnite." xml:space="preserve">
     <value>Done. {0} accounts refreshed from Fortnite.</value>
@@ -486,6 +544,9 @@ This can't be undone unless you restore a backup.</value>
   </data>
   <data name="EPIC GAMES LAUNCHER" xml:space="preserve">
     <value>EPIC GAMES LAUNCHER</value>
+  </data>
+  <data name="Each change is checked in the account's settings file afterwards, and put back if it didn't come out right." xml:space="preserve">
+    <value>Each change is checked in the account's settings file afterwards, and put back if it didn't come out right.</value>
   </data>
   <data name="Email (optional)" xml:space="preserve">
     <value>Email (optional)</value>
@@ -523,10 +584,10 @@ This can't be undone unless you restore a backup.</value>
   <data name="Epic Games Account Switcher was removed." xml:space="preserve">
     <value>Epic Games Account Switcher was removed.</value>
   </data>
-  <data name="Epic Games Launcher closes and reopens with the saved sign-in of '{0}'.&#xA;&#xA;Use it when Epic asks you to sign in although this account is active." xml:space="preserve">
+  <data name="Epic Games Launcher closes and reopens with the saved sign-in of '{0}'.&#xA;&#xA;Use it when Epic asks you to sign in although this account is signed in." xml:space="preserve">
     <value>Epic Games Launcher closes and reopens with the saved sign-in of '{0}'.
 
-Use it when Epic asks you to sign in although this account is active.</value>
+Use it when Epic asks you to sign in although this account is signed in.</value>
   </data>
   <data name="Epic Games Launcher could not be closed. Close it yourself (also from the notification area), then try again." xml:space="preserve">
     <value>Epic Games Launcher could not be closed. Close it yourself (also from the notification area), then try again.</value>
@@ -573,20 +634,32 @@ Use it when Epic asks you to sign in although this account is active.</value>
   <data name="FIX SIGN-IN…" xml:space="preserve">
     <value>FIX SIGN-IN…</value>
   </data>
+  <data name="Failed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
   <data name="Fix Sign-In" xml:space="preserve">
     <value>Fix Sign-In</value>
   </data>
   <data name="Fix Sign-In?" xml:space="preserve">
     <value>Fix Sign-In?</value>
   </data>
+  <data name="Fix finished" xml:space="preserve">
+    <value>Fix finished</value>
+  </data>
   <data name="Fix in game" xml:space="preserve">
     <value>Fix in game</value>
   </data>
-  <data name="Fixing stopped because of an error. See the log for details." xml:space="preserve">
-    <value>Fixing stopped because of an error. See the log for details.</value>
+  <data name="Fixing Fortnite settings" xml:space="preserve">
+    <value>Fixing Fortnite settings</value>
   </data>
-  <data name="For each ticked account: opens Fortnite and changes the selected settings in its menus, then checks them in the settings file. Takes over the mouse and keyboard while it runs." xml:space="preserve">
-    <value>For each ticked account: opens Fortnite and changes the selected settings in its menus, then checks them in the settings file. Takes over the mouse and keyboard while it runs.</value>
+  <data name="Fixing stopped because of an error. Click VIEW LOGS for details." xml:space="preserve">
+    <value>Fixing stopped because of an error. Click VIEW LOGS for details.</value>
+  </data>
+  <data name="Fold or unfold this group" xml:space="preserve">
+    <value>Fold or unfold this group</value>
+  </data>
+  <data name="For each ticked account: opens Fortnite and changes the ticked settings in its menus, then checks them in the settings file. Takes over the mouse and keyboard while it runs. Shows the plan first." xml:space="preserve">
+    <value>For each ticked account: opens Fortnite and changes the ticked settings in its menus, then checks them in the settings file. Takes over the mouse and keyboard while it runs. Shows the plan first.</value>
   </data>
   <data name="For each ticked account: switch to it, start Fortnite until it loads that account's settings, close it. Then switches back. Takes a minute or two per account." xml:space="preserve">
     <value>For each ticked account: switch to it, start Fortnite until it loads that account's settings, close it. Then switches back. Takes a minute or two per account.</value>
@@ -606,6 +679,12 @@ Use it when Epic asks you to sign in although this account is active.</value>
   <data name="Fortnite is signed in to a different account." xml:space="preserve">
     <value>Fortnite is signed in to a different account.</value>
   </data>
+  <data name="Fortnite is still open." xml:space="preserve">
+    <value>Fortnite is still open.</value>
+  </data>
+  <data name="Fortnite opens on each account in turn. The app uses the mouse and keyboard: please don't touch them." xml:space="preserve">
+    <value>Fortnite opens on each account in turn. The app uses the mouse and keyboard: please don't touch them.</value>
+  </data>
   <data name="Fortnite settings are being read account by account. Switch again when that finishes." xml:space="preserve">
     <value>Fortnite settings are being read account by account. Switch again when that finishes.</value>
   </data>
@@ -614,9 +693,6 @@ Use it when Epic asks you to sign in although this account is active.</value>
   </data>
   <data name="Fortnite signed in to a different account." xml:space="preserve">
     <value>Fortnite signed in to a different account.</value>
-  </data>
-  <data name="Fortnite will open on {0} accounts, one after the other, and change {1} settings in its menus. This takes over the mouse and keyboard for about {2} minutes: don't use the PC until it finishes (STOP ends it). Every change is checked in the account's settings file afterwards, and put back if it did not come out right." xml:space="preserve">
-    <value>Fortnite will open on {0} accounts, one after the other, and change {1} settings in its menus. This takes over the mouse and keyboard for about {2} minutes: don't use the PC until it finishes (STOP ends it). Every change is checked in the account's settings file afterwards, and put back if it did not come out right.</value>
   </data>
   <data name="GAME SETTINGS (BETA)" xml:space="preserve">
     <value>GAME SETTINGS (BETA)</value>
@@ -642,17 +718,26 @@ Use it when Epic asks you to sign in although this account is active.</value>
   <data name="Hide until tomorrow." xml:space="preserve">
     <value>Hide until tomorrow.</value>
   </data>
+  <data name="IGNORE" xml:space="preserve">
+    <value>IGNORE</value>
+  </data>
+  <data name="Ignore {0}" xml:space="preserve">
+    <value>Ignore {0}</value>
+  </data>
+  <data name="Ignored" xml:space="preserve">
+    <value>Ignored</value>
+  </data>
   <data name="Images" xml:space="preserve">
     <value>Images</value>
   </data>
   <data name="Improvements and fixes." xml:space="preserve">
     <value>Improvements and fixes.</value>
   </data>
-  <data name="In use now" xml:space="preserve">
-    <value>In use now</value>
+  <data name="Include this account" xml:space="preserve">
+    <value>Include this account</value>
   </data>
-  <data name="Include this account when refreshing" xml:space="preserve">
-    <value>Include this account when refreshing</value>
+  <data name="Include this setting" xml:space="preserve">
+    <value>Include this setting</value>
   </data>
   <data name="Include {0}" xml:space="preserve">
     <value>Include {0}</value>
@@ -700,6 +785,9 @@ This setup: {1}</value>
   <data name="Keep launcher position" xml:space="preserve">
     <value>Keep launcher position</value>
   </data>
+  <data name="Keep running" xml:space="preserve">
+    <value>Keep running</value>
+  </data>
   <data name="Keep running in tray" xml:space="preserve">
     <value>Keep running in tray</value>
   </data>
@@ -721,6 +809,21 @@ This setup: {1}</value>
   <data name="Launching Epic Games..." xml:space="preserve">
     <value>Launching Epic Games...</value>
   </data>
+  <data name="Leave things as they are." xml:space="preserve">
+    <value>Leave things as they are.</value>
+  </data>
+  <data name="Like {0}: {1}" xml:space="preserve">
+    <value>Like {0}: {1}</value>
+  </data>
+  <data name="List this setting again." xml:space="preserve">
+    <value>List this setting again.</value>
+  </data>
+  <data name="Lists the Fortnite settings that differ between your accounts. Video settings are shared on this PC, so they aren't compared." xml:space="preserve">
+    <value>Lists the Fortnite settings that differ between your accounts. Video settings are shared on this PC, so they aren't compared.</value>
+  </data>
+  <data name="Load each account's settings from Fortnite." xml:space="preserve">
+    <value>Load each account's settings from Fortnite.</value>
+  </data>
   <data name="Loading accounts…" xml:space="preserve">
     <value>Loading accounts…</value>
   </data>
@@ -730,14 +833,14 @@ This setup: {1}</value>
   <data name="Looking for the account signed in to Epic Games Launcher…" xml:space="preserve">
     <value>Looking for the account signed in to Epic Games Launcher…</value>
   </data>
-  <data name="MENU" xml:space="preserve">
-    <value>MENU</value>
-  </data>
   <data name="MOVE EARLIER" xml:space="preserve">
     <value>MOVE EARLIER</value>
   </data>
   <data name="MOVE LATER" xml:space="preserve">
     <value>MOVE LATER</value>
+  </data>
+  <data name="Make all accounts" xml:space="preserve">
+    <value>Make all accounts</value>
   </data>
   <data name="Make the window larger to zoom in further." xml:space="preserve">
     <value>Make the window larger to zoom in further.</value>
@@ -757,14 +860,14 @@ This setup: {1}</value>
   <data name="Minimize window" xml:space="preserve">
     <value>Minimize window</value>
   </data>
-  <data name="More options (edit, reorder, delete)" xml:space="preserve">
-    <value>More options (edit, reorder, delete)</value>
+  <data name="More options" xml:space="preserve">
+    <value>More options</value>
   </data>
   <data name="More options for {0}" xml:space="preserve">
     <value>More options for {0}</value>
   </data>
-  <data name="Most have: {0} ({1} of {2})" xml:space="preserve">
-    <value>Most have: {0} ({1} of {2})</value>
+  <data name="Most common: {0}" xml:space="preserve">
+    <value>Most common: {0}</value>
   </data>
   <data name="Move this account one position earlier. You can also drag cards to reorder them." xml:space="preserve">
     <value>Move this account one position earlier. You can also drag cards to reorder them.</value>
@@ -772,17 +875,17 @@ This setup: {1}</value>
   <data name="Move this account one position later. You can also drag cards to reorder them." xml:space="preserve">
     <value>Move this account one position later. You can also drag cards to reorder them.</value>
   </data>
-  <data name="NEW" xml:space="preserve">
-    <value>NEW</value>
-  </data>
   <data name="NO" xml:space="preserve">
     <value>NO</value>
+  </data>
+  <data name="Name from the settings file; the game may call it a little differently." xml:space="preserve">
+    <value>Name from the settings file; the game may call it a little differently.</value>
   </data>
   <data name="Need the settings of at least 2 accounts. Press REFRESH FROM FORTNITE to load them." xml:space="preserve">
     <value>Need the settings of at least 2 accounts. Press REFRESH FROM FORTNITE to load them.</value>
   </data>
-  <data name="Never used" xml:space="preserve">
-    <value>Never used</value>
+  <data name="Never list this setting again (it moves to Ignored at the bottom)." xml:space="preserve">
+    <value>Never list this setting again (it moves to Ignored at the bottom).</value>
   </data>
   <data name="Newer Version Already Installed" xml:space="preserve">
     <value>Newer Version Already Installed</value>
@@ -796,8 +899,8 @@ This setup: {1}</value>
   <data name="No accounts saved yet." xml:space="preserve">
     <value>No accounts saved yet.</value>
   </data>
-  <data name="No majority. Pick the value to use:" xml:space="preserve">
-    <value>No majority. Pick the value to use:</value>
+  <data name="No majority: pick a value" xml:space="preserve">
+    <value>No majority: pick a value</value>
   </data>
   <data name="No password is saved for '{0}'. Add one with EDIT." xml:space="preserve">
     <value>No password is saved for '{0}'. Add one with EDIT.</value>
@@ -820,6 +923,9 @@ This setup: {1}</value>
   <data name="Not read" xml:space="preserve">
     <value>Not read</value>
   </data>
+  <data name="Not refreshed" xml:space="preserve">
+    <value>Not refreshed</value>
+  </data>
   <data name="Not saved. Epic Games Launcher is now signed in to that account." xml:space="preserve">
     <value>Not saved. Epic Games Launcher is now signed in to that account.</value>
   </data>
@@ -835,23 +941,20 @@ This setup: {1}</value>
   <data name="Notes (optional)" xml:space="preserve">
     <value>Notes (optional)</value>
   </data>
+  <data name="Nothing left to retry: those settings are right now, or no longer selected." xml:space="preserve">
+    <value>Nothing left to retry: those settings are right now, or no longer selected.</value>
+  </data>
   <data name="Nothing to back up yet. Add an account first." xml:space="preserve">
     <value>Nothing to back up yet. Add an account first.</value>
   </data>
   <data name="Nothing to change on the ticked accounts." xml:space="preserve">
     <value>Nothing to change on the ticked accounts.</value>
   </data>
+  <data name="Nothing to undo: the settings the last fix changed have been changed again since. Refresh first if you changed them in the game." xml:space="preserve">
+    <value>Nothing to undo: the settings the last fix changed have been changed again since. Refresh first if you changed them in the game.</value>
+  </data>
   <data name="OK" xml:space="preserve">
     <value>OK</value>
-  </data>
-  <data name="OK, we won't offer to save that account again. Use ADD ACCOUNT any time." xml:space="preserve">
-    <value>OK, we won't offer to save that account again. Use ADD ACCOUNT any time.</value>
-  </data>
-  <data name="OK, we'll remind you tomorrow." xml:space="preserve">
-    <value>OK, we'll remind you tomorrow.</value>
-  </data>
-  <data name="OVERWRITE WITH EPIC'S SIGN-IN…" xml:space="preserve">
-    <value>OVERWRITE WITH EPIC'S SIGN-IN…</value>
   </data>
   <data name="Offer to save new sign-ins" xml:space="preserve">
     <value>Offer to save new sign-ins</value>
@@ -865,17 +968,17 @@ This setup: {1}</value>
   <data name="Open Folder" xml:space="preserve">
     <value>Open Folder</value>
   </data>
-  <data name="Open app log file" xml:space="preserve">
-    <value>Open app log file</value>
-  </data>
   <data name="Open launcher on start" xml:space="preserve">
     <value>Open launcher on start</value>
   </data>
-  <data name="Open the app's log file, useful when reporting a problem." xml:space="preserve">
-    <value>Open the app's log file, useful when reporting a problem.</value>
-  </data>
   <data name="Open the full release notes." xml:space="preserve">
     <value>Open the full release notes.</value>
+  </data>
+  <data name="Open the log folder with the log file selected, useful when reporting a problem." xml:space="preserve">
+    <value>Open the log folder with the log file selected, useful when reporting a problem.</value>
+  </data>
+  <data name="Open the log folder with the log file selected." xml:space="preserve">
+    <value>Open the log folder with the log file selected.</value>
   </data>
   <data name="Opening the Epic Games sign-in page…" xml:space="preserve">
     <value>Opening the Epic Games sign-in page…</value>
@@ -886,29 +989,11 @@ This setup: {1}</value>
   <data name="Operation cancelled." xml:space="preserve">
     <value>Operation cancelled.</value>
   </data>
-  <data name="Overwrite" xml:space="preserve">
-    <value>Overwrite</value>
-  </data>
-  <data name="Overwrite Saved Sign-In?" xml:space="preserve">
-    <value>Overwrite Saved Sign-In?</value>
-  </data>
-  <data name="Overwrite the saved sign-in of '{0}' with '{1}' (signed in to Epic Games Launcher now)?" xml:space="preserve">
-    <value>Overwrite the saved sign-in of '{0}' with '{1}' (signed in to Epic Games Launcher now)?</value>
-  </data>
-  <data name="Overwrite the saved sign-in of '{0}' with the account signed in to Epic Games Launcher now?" xml:space="preserve">
-    <value>Overwrite the saved sign-in of '{0}' with the account signed in to Epic Games Launcher now?</value>
-  </data>
-  <data name="Overwrites this account's saved sign-in with the account signed in to Epic Games Launcher now." xml:space="preserve">
-    <value>Overwrites this account's saved sign-in with the account signed in to Epic Games Launcher now.</value>
-  </data>
-  <data name="PLAYER" xml:space="preserve">
-    <value>PLAYER</value>
+  <data name="Other" xml:space="preserve">
+    <value>Other</value>
   </data>
   <data name="PREVIEW" xml:space="preserve">
     <value>PREVIEW</value>
-  </data>
-  <data name="PROFILE PICTURES" xml:space="preserve">
-    <value>PROFILE PICTURES</value>
   </data>
   <data name="Password" xml:space="preserve">
     <value>Password</value>
@@ -937,8 +1022,8 @@ This setup: {1}</value>
   <data name="Photo Not Supported" xml:space="preserve">
     <value>Photo Not Supported</value>
   </data>
-  <data name="Photo added. Choose it from any profile's avatar picker." xml:space="preserve">
-    <value>Photo added. Choose it from any profile's avatar picker.</value>
+  <data name="Photo added. Pick it as any account's avatar." xml:space="preserve">
+    <value>Photo added. Pick it as any account's avatar.</value>
   </data>
   <data name="Photo crop area. Use the arrow keys to move the photo and plus or minus to zoom." xml:space="preserve">
     <value>Photo crop area. Use the arrow keys to move the photo and plus or minus to zoom.</value>
@@ -946,8 +1031,11 @@ This setup: {1}</value>
   <data name="Photo name" xml:space="preserve">
     <value>Photo name</value>
   </data>
-  <data name="Pick a picture, then move and zoom it to fit the circle. It then appears in every profile's avatar picker." xml:space="preserve">
-    <value>Pick a picture, then move and zoom it to fit the circle. It then appears in every profile's avatar picker.</value>
+  <data name="Pick a picture, then move and zoom it to fit the circle. It then appears in every account's avatar picker." xml:space="preserve">
+    <value>Pick a picture, then move and zoom it to fit the circle. It then appears in every account's avatar picker.</value>
+  </data>
+  <data name="Plan" xml:space="preserve">
+    <value>Plan</value>
   </data>
   <data name="Please wait" xml:space="preserve">
     <value>Please wait</value>
@@ -958,14 +1046,32 @@ This setup: {1}</value>
   <data name="Preparing session..." xml:space="preserve">
     <value>Preparing session...</value>
   </data>
+  <data name="Press {0} to stop at any time." xml:space="preserve">
+    <value>Press {0} to stop at any time.</value>
+  </data>
   <data name="Processing login..." xml:space="preserve">
     <value>Processing login...</value>
+  </data>
+  <data name="Progress" xml:space="preserve">
+    <value>Progress</value>
+  </data>
+  <data name="Put back 1 setting, about {0} minutes:" xml:space="preserve">
+    <value>Put back 1 setting, about {0} minutes:</value>
+  </data>
+  <data name="Put back the {0} settings the fix of {1} changed. Fortnite opens on each account again, like a fix." xml:space="preserve">
+    <value>Put back the {0} settings the fix of {1} changed. Fortnite opens on each account again, like a fix.</value>
+  </data>
+  <data name="Put back {0} settings on {1} accounts, about {2} minutes:" xml:space="preserve">
+    <value>Put back {0} settings on {1} accounts, about {2} minutes:</value>
   </data>
   <data name="RECENT" xml:space="preserve">
     <value>RECENT</value>
   </data>
   <data name="REMOVE" xml:space="preserve">
     <value>REMOVE</value>
+  </data>
+  <data name="REPLACE SIGN-IN…" xml:space="preserve">
+    <value>REPLACE SIGN-IN…</value>
   </data>
   <data name="RESTORE" xml:space="preserve">
     <value>RESTORE</value>
@@ -976,17 +1082,23 @@ This setup: {1}</value>
   <data name="Ranks, games, anything worth remembering…" xml:space="preserve">
     <value>Ranks, games, anything worth remembering…</value>
   </data>
+  <data name="Read a while ago: refresh first so the compare is up to date." xml:space="preserve">
+    <value>Read a while ago: refresh first so the compare is up to date.</value>
+  </data>
   <data name="Reading the settings files…" xml:space="preserve">
     <value>Reading the settings files…</value>
-  </data>
-  <data name="Reads each account's settings from the files Fortnite keeps for it (controls, sensitivity, HUD, audio, game options) and lists what differs. Video settings are shared by every account on this PC, so they are not compared." xml:space="preserve">
-    <value>Reads each account's settings from the files Fortnite keeps for it (controls, sensitivity, HUD, audio, game options) and lists what differs. Video settings are shared by every account on this PC, so they are not compared.</value>
   </data>
   <data name="Reads the Fortnite settings of every account (controls, sensitivity, HUD, audio) and shows what differs." xml:space="preserve">
     <value>Reads the Fortnite settings of every account (controls, sensitivity, HUD, audio) and shows what differs.</value>
   </data>
+  <data name="Refresh finished" xml:space="preserve">
+    <value>Refresh finished</value>
+  </data>
   <data name="Refresh from Fortnite" xml:space="preserve">
     <value>Refresh from Fortnite</value>
+  </data>
+  <data name="Refreshing Fortnite settings" xml:space="preserve">
+    <value>Refreshing Fortnite settings</value>
   </data>
   <data name="Remind me later" xml:space="preserve">
     <value>Remind me later</value>
@@ -1024,8 +1136,20 @@ This setup: {1}</value>
   <data name="Replace Saved Accounts?" xml:space="preserve">
     <value>Replace Saved Accounts?</value>
   </data>
+  <data name="Replace Saved Sign-In?" xml:space="preserve">
+    <value>Replace Saved Sign-In?</value>
+  </data>
+  <data name="Replace the saved sign-in of '{0}' with '{1}' (signed in to Epic Games Launcher now)?" xml:space="preserve">
+    <value>Replace the saved sign-in of '{0}' with '{1}' (signed in to Epic Games Launcher now)?</value>
+  </data>
+  <data name="Replace the saved sign-in of '{0}' with the account signed in to Epic Games Launcher now?" xml:space="preserve">
+    <value>Replace the saved sign-in of '{0}' with the account signed in to Epic Games Launcher now?</value>
+  </data>
   <data name="Replace your saved accounts with the ones in a backup file." xml:space="preserve">
     <value>Replace your saved accounts with the ones in a backup file.</value>
+  </data>
+  <data name="Replaces this account's saved sign-in with the account signed in to Epic Games Launcher now." xml:space="preserve">
+    <value>Replaces this account's saved sign-in with the account signed in to Epic Games Launcher now.</value>
   </data>
   <data name="Replacing the saved sign-in of {0}…" xml:space="preserve">
     <value>Replacing the saved sign-in of {0}…</value>
@@ -1072,6 +1196,9 @@ Accounts you added or changed after this backup was made will be lost. Click BAC
   <data name="Results" xml:space="preserve">
     <value>Results</value>
   </data>
+  <data name="Retry failed" xml:space="preserve">
+    <value>Retry failed</value>
+  </data>
   <data name="SAVE ACCOUNT" xml:space="preserve">
     <value>SAVE ACCOUNT</value>
   </data>
@@ -1081,29 +1208,32 @@ Accounts you added or changed after this backup was made will be lost. Click BAC
   <data name="SAVE PHOTO" xml:space="preserve">
     <value>SAVE PHOTO</value>
   </data>
-  <data name="SETTING" xml:space="preserve">
-    <value>SETTING</value>
-  </data>
   <data name="SETUP" xml:space="preserve">
     <value>SETUP</value>
   </data>
   <data name="SHOW" xml:space="preserve">
     <value>SHOW</value>
   </data>
+  <data name="SHOW AGAIN" xml:space="preserve">
+    <value>SHOW AGAIN</value>
+  </data>
   <data name="SHOW DETAILS" xml:space="preserve">
     <value>SHOW DETAILS</value>
   </data>
-  <data name="SHOW LOGS" xml:space="preserve">
-    <value>SHOW LOGS</value>
+  <data name="SIGNED IN" xml:space="preserve">
+    <value>SIGNED IN</value>
   </data>
   <data name="SKIP VERSION" xml:space="preserve">
     <value>SKIP VERSION</value>
   </data>
+  <data name="START" xml:space="preserve">
+    <value>START</value>
+  </data>
   <data name="STOP" xml:space="preserve">
     <value>STOP</value>
   </data>
-  <data name="SUB MENU" xml:space="preserve">
-    <value>SUB MENU</value>
+  <data name="SWITCH BACK TO {0}" xml:space="preserve">
+    <value>SWITCH BACK TO {0}</value>
   </data>
   <data name="Safety Backup Failed" xml:space="preserve">
     <value>Safety Backup Failed</value>
@@ -1141,8 +1271,8 @@ Accounts you added or changed after this backup was made will be lost. Click BAC
   <data name="Saved password (optional)" xml:space="preserve">
     <value>Saved password (optional)</value>
   </data>
-  <data name="Saved sign-in of '{0}' overwritten." xml:space="preserve">
-    <value>Saved sign-in of '{0}' overwritten.</value>
+  <data name="Saved sign-in of '{0}' replaced." xml:space="preserve">
+    <value>Saved sign-in of '{0}' replaced.</value>
   </data>
   <data name="Saving current session..." xml:space="preserve">
     <value>Saving current session...</value>
@@ -1153,14 +1283,11 @@ Accounts you added or changed after this backup was made will be lost. Click BAC
   <data name="Select all" xml:space="preserve">
     <value>Select all</value>
   </data>
-  <data name="Select an account" xml:space="preserve">
-    <value>Select an account</value>
-  </data>
   <data name="Settings" xml:space="preserve">
     <value>Settings</value>
   </data>
-  <data name="Settings from {0}" xml:space="preserve">
-    <value>Settings from {0}</value>
+  <data name="Settings from {0} ({1})" xml:space="preserve">
+    <value>Settings from {0} ({1})</value>
   </data>
   <data name="Settings of other game modes are not changed automatically yet." xml:space="preserve">
     <value>Settings of other game modes are not changed automatically yet.</value>
@@ -1185,14 +1312,17 @@ Please try again. If it keeps failing, check the setup log in your Temp folder (
   <data name="Setup progress" xml:space="preserve">
     <value>Setup progress</value>
   </data>
+  <data name="Show each account's value and pick the value to use" xml:space="preserve">
+    <value>Show each account's value and pick the value to use</value>
+  </data>
   <data name="Show or hide the saved password." xml:space="preserve">
     <value>Show or hide the saved password.</value>
   </data>
   <data name="Show password" xml:space="preserve">
     <value>Show password</value>
   </data>
-  <data name="Show the values" xml:space="preserve">
-    <value>Show the values</value>
+  <data name="Show {0} again" xml:space="preserve">
+    <value>Show {0} again</value>
   </data>
   <data name="Showing the settings Fortnite last saved on this PC. Press REFRESH FROM FORTNITE to update every account first." xml:space="preserve">
     <value>Showing the settings Fortnite last saved on this PC. Press REFRESH FROM FORTNITE to update every account first.</value>
@@ -1215,8 +1345,8 @@ Please try again. If it keeps failing, check the setup log in your Temp folder (
   <data name="Sign in to the Epic Games account you want to add. Security checks and two-factor codes work as usual. Close this window to cancel." xml:space="preserve">
     <value>Sign in to the Epic Games account you want to add. Security checks and two-factor codes work as usual. Close this window to cancel.</value>
   </data>
-  <data name="Sign-In Not Overwritten" xml:space="preserve">
-    <value>Sign-In Not Overwritten</value>
+  <data name="Sign-In Not Replaced" xml:space="preserve">
+    <value>Sign-In Not Replaced</value>
   </data>
   <data name="Sign-In Window Unavailable" xml:space="preserve">
     <value>Sign-In Window Unavailable</value>
@@ -1239,21 +1369,21 @@ Please try again. If it keeps failing, check the setup log in your Temp folder (
   <data name="Small size" xml:space="preserve">
     <value>Small size</value>
   </data>
-  <data name="Some accounts have not been read for this setting." xml:space="preserve">
-    <value>Some accounts have not been read for this setting.</value>
+  <data name="Something unexpected stopped it. Click VIEW LOGS for details." xml:space="preserve">
+    <value>Something unexpected stopped it. Click VIEW LOGS for details.</value>
   </data>
-  <data name="Something unexpected stopped the account from being saved. Please try again.&#xA;&#xA;If it keeps happening, use SHOW LOGS for details." xml:space="preserve">
+  <data name="Something unexpected stopped the account from being saved. Please try again.&#xA;&#xA;If it keeps happening, click VIEW LOGS for details." xml:space="preserve">
     <value>Something unexpected stopped the account from being saved. Please try again.
 
-If it keeps happening, use SHOW LOGS for details.</value>
+If it keeps happening, click VIEW LOGS for details.</value>
   </data>
-  <data name="Something unexpected stopped the account from being saved. Try again. If it keeps happening, use SHOW LOGS for details." xml:space="preserve">
-    <value>Something unexpected stopped the account from being saved. Try again. If it keeps happening, use SHOW LOGS for details.</value>
+  <data name="Something unexpected stopped the account from being saved. Try again. If it keeps happening, click VIEW LOGS for details." xml:space="preserve">
+    <value>Something unexpected stopped the account from being saved. Try again. If it keeps happening, click VIEW LOGS for details.</value>
   </data>
-  <data name="Something unexpected stopped the switch to '{0}'.&#xA;&#xA;Try again. If it keeps happening, use SHOW LOGS for details." xml:space="preserve">
+  <data name="Something unexpected stopped the switch to '{0}'.&#xA;&#xA;Try again. If it keeps happening, click VIEW LOGS for details." xml:space="preserve">
     <value>Something unexpected stopped the switch to '{0}'.
 
-Try again. If it keeps happening, use SHOW LOGS for details.</value>
+Try again. If it keeps happening, click VIEW LOGS for details.</value>
   </data>
   <data name="Something unexpected went wrong." xml:space="preserve">
     <value>Something unexpected went wrong.</value>
@@ -1270,14 +1400,29 @@ Try again. If it keeps happening, use SHOW LOGS for details.</value>
   <data name="Starts hidden in the notification area when you sign in to Windows." xml:space="preserve">
     <value>Starts hidden in the notification area when you sign in to Windows.</value>
   </data>
+  <data name="Steps: 1 refresh, 2 review, 3 fix" xml:space="preserve">
+    <value>Steps: 1 refresh, 2 review, 3 fix</value>
+  </data>
   <data name="Still running" xml:space="preserve">
     <value>Still running</value>
+  </data>
+  <data name="Stop after the current step ({0})." xml:space="preserve">
+    <value>Stop after the current step ({0}).</value>
+  </data>
+  <data name="Stop and close" xml:space="preserve">
+    <value>Stop and close</value>
   </data>
   <data name="Stop the guide" xml:space="preserve">
     <value>Stop the guide</value>
   </data>
-  <data name="Stop the refresh" xml:space="preserve">
-    <value>Stop the refresh</value>
+  <data name="Stop the run" xml:space="preserve">
+    <value>Stop the run</value>
+  </data>
+  <data name="Stopped" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
+  <data name="Stopped by the safety timer after {0} minutes. Fortnite was closed and your account switched back; the PC may sleep again." xml:space="preserve">
+    <value>Stopped by the safety timer after {0} minutes. Fortnite was closed and your account switched back; the PC may sleep again.</value>
   </data>
   <data name="Stopped." xml:space="preserve">
     <value>Stopped.</value>
@@ -1287,6 +1432,9 @@ Try again. If it keeps happening, use SHOW LOGS for details.</value>
   </data>
   <data name="Stopping after the current step…" xml:space="preserve">
     <value>Stopping after the current step…</value>
+  </data>
+  <data name="Stopping safely. This window closes once Fortnite is closed and your account is switched back." xml:space="preserve">
+    <value>Stopping safely. This window closes once Fortnite is closed and your account is switched back.</value>
   </data>
   <data name="Switch Failed" xml:space="preserve">
     <value>Switch Failed</value>
@@ -1327,6 +1475,9 @@ Try again. If it keeps happening, use SHOW LOGS for details.</value>
   <data name="Switching account" xml:space="preserve">
     <value>Switching account</value>
   </data>
+  <data name="Switching back" xml:space="preserve">
+    <value>Switching back</value>
+  </data>
   <data name="Switching back to the account you started with…" xml:space="preserve">
     <value>Switching back to the account you started with…</value>
   </data>
@@ -1339,8 +1490,8 @@ Try again. If it keeps happening, use SHOW LOGS for details.</value>
   <data name="Target account is not saved." xml:space="preserve">
     <value>Target account is not saved.</value>
   </data>
-  <data name="That action couldn't be completed because of an unexpected problem. Try again. If it keeps happening, use SHOW LOGS for details." xml:space="preserve">
-    <value>That action couldn't be completed because of an unexpected problem. Try again. If it keeps happening, use SHOW LOGS for details.</value>
+  <data name="That action couldn't be completed because of an unexpected problem. Try again. If it keeps happening, click VIEW LOGS for details." xml:space="preserve">
+    <value>That action couldn't be completed because of an unexpected problem. Try again. If it keeps happening, click VIEW LOGS for details.</value>
   </data>
   <data name="That password is not correct for this backup (passwords are case-sensitive). Try again, or cancel." xml:space="preserve">
     <value>That password is not correct for this backup (passwords are case-sensitive). Try again, or cancel.</value>
@@ -1348,15 +1499,18 @@ Try again. If it keeps happening, use SHOW LOGS for details.</value>
   <data name="The Epic Games sign-in page couldn't be loaded. Check your internet connection, then try again." xml:space="preserve">
     <value>The Epic Games sign-in page couldn't be loaded. Check your internet connection, then try again.</value>
   </data>
-  <data name="The backup could not be created. {0}&#xA;&#xA;Use SHOW LOGS for details." xml:space="preserve">
+  <data name="The PC is kept awake for up to {0} minutes; then the run stops safely." xml:space="preserve">
+    <value>The PC is kept awake for up to {0} minutes; then the run stops safely.</value>
+  </data>
+  <data name="The backup could not be created. {0}&#xA;&#xA;Click VIEW LOGS for details." xml:space="preserve">
     <value>The backup could not be created. {0}
 
-Use SHOW LOGS for details.</value>
+Click VIEW LOGS for details.</value>
   </data>
-  <data name="The backup could not be restored. {0}&#xA;&#xA;Use SHOW LOGS for details." xml:space="preserve">
+  <data name="The backup could not be restored. {0}&#xA;&#xA;Click VIEW LOGS for details." xml:space="preserve">
     <value>The backup could not be restored. {0}
 
-Use SHOW LOGS for details.</value>
+Click VIEW LOGS for details.</value>
   </data>
   <data name="The backup file could not be found. It may have been moved or deleted." xml:space="preserve">
     <value>The backup file could not be found. It may have been moved or deleted.</value>
@@ -1366,8 +1520,8 @@ Use SHOW LOGS for details.</value>
 
 Try UPDATE NOW again, or download the update from the release page (WHAT'S NEW).</value>
   </data>
-  <data name="The downloaded update failed its digital signature check ({0}). Nothing was installed." xml:space="preserve">
-    <value>The downloaded update failed its digital signature check ({0}). Nothing was installed.</value>
+  <data name="The downloaded update failed its digital signature check. Nothing was installed." xml:space="preserve">
+    <value>The downloaded update failed its digital signature check. Nothing was installed.</value>
   </data>
   <data name="The downloaded update is corrupted or was tampered with (checksum mismatch). Nothing was installed." xml:space="preserve">
     <value>The downloaded update is corrupted or was tampered with (checksum mismatch). Nothing was installed.</value>
@@ -1387,24 +1541,28 @@ Try UPDATE NOW again, or download the update from the release page (WHAT'S NEW).
   <data name="The game saved {0} instead; it was put back." xml:space="preserve">
     <value>The game saved {0} instead; it was put back.</value>
   </data>
-  <data name="The game settings add-on could not start.&#xA;&#xA;Use SHOW LOGS for details." xml:space="preserve">
+  <data name="The game settings add-on could not start.&#xA;&#xA;Click VIEW LOGS for details." xml:space="preserve">
     <value>The game settings add-on could not start.
 
-Use SHOW LOGS for details.</value>
+Click VIEW LOGS for details.</value>
   </data>
   <data name="The game's default for this setting is not known yet." xml:space="preserve">
     <value>The game's default for this setting is not known yet.</value>
   </data>
+  <data name="The last run did not finish" xml:space="preserve">
+    <value>The last run did not finish</value>
+  </data>
+  <data name="The last run did not finish (the app or the PC may have closed during it)." xml:space="preserve">
+    <value>The last run did not finish (the app or the PC may have closed during it).</value>
+  </data>
   <data name="The latest release has a version number this app does not understand ({0})." xml:space="preserve">
     <value>The latest release has a version number this app does not understand ({0}).</value>
   </data>
-  <data name="The log file could not be opened automatically." xml:space="preserve">
-    <value>The log file could not be opened automatically.</value>
+  <data name="The log folder could not be opened." xml:space="preserve">
+    <value>The log folder could not be opened.</value>
   </data>
-  <data name="The log file could not be opened automatically.&#xA;&#xA;You can open it yourself in Notepad:&#xA;{0}" xml:space="preserve">
-    <value>The log file could not be opened automatically.
-
-You can open it yourself in Notepad:
+  <data name="The log folder could not be opened. The log file is here:&#xA;{0}" xml:space="preserve">
+    <value>The log folder could not be opened. The log file is here:
 {0}</value>
   </data>
   <data name="The old saved sign-in of '{0}' can't be brought back. Its name, avatar and notes are kept." xml:space="preserve">
@@ -1416,20 +1574,20 @@ You can open it yourself in Notepad:
   <data name="The password is not correct for this backup. Passwords are case-sensitive." xml:space="preserve">
     <value>The password is not correct for this backup. Passwords are case-sensitive.</value>
   </data>
-  <data name="The photo could not be cropped: {0}" xml:space="preserve">
-    <value>The photo could not be cropped: {0}</value>
+  <data name="The photo could not be cropped. Try again, or pick another photo." xml:space="preserve">
+    <value>The photo could not be cropped. Try again, or pick another photo.</value>
   </data>
-  <data name="The photo could not be removed: {0}" xml:space="preserve">
-    <value>The photo could not be removed: {0}</value>
+  <data name="The photo could not be removed. Make sure it isn't open in another program, then try again." xml:space="preserve">
+    <value>The photo could not be removed. Make sure it isn't open in another program, then try again.</value>
   </data>
-  <data name="The photo could not be saved: {0}" xml:space="preserve">
-    <value>The photo could not be saved: {0}</value>
+  <data name="The photo could not be saved. Check that the drive has free space, then try again." xml:space="preserve">
+    <value>The photo could not be saved. Check that the drive has free space, then try again.</value>
   </data>
   <data name="The program files could not be removed. Your accounts were not touched." xml:space="preserve">
     <value>The program files could not be removed. Your accounts were not touched.</value>
   </data>
-  <data name="The refresh stopped because of an error. See the log for details." xml:space="preserve">
-    <value>The refresh stopped because of an error. See the log for details.</value>
+  <data name="The refresh stopped because of an error. Click VIEW LOGS for details." xml:space="preserve">
+    <value>The refresh stopped because of an error. Click VIEW LOGS for details.</value>
   </data>
   <data name="The release checksum file is not valid." xml:space="preserve">
     <value>The release checksum file is not valid.</value>
@@ -1449,6 +1607,9 @@ Deleting now would permanently remove your saved accounts.</value>
 
 A Clean Install now would permanently delete your saved accounts with no way to get them back.</value>
   </data>
+  <data name="The safety timer ran out. Stopping safely: closing Fortnite and switching back…" xml:space="preserve">
+    <value>The safety timer ran out. Stopping safely: closing Fortnite and switching back…</value>
+  </data>
   <data name="The saved password of '{0}' can't be read on this PC. Enter it again with EDIT." xml:space="preserve">
     <value>The saved password of '{0}' can't be read on this PC. Enter it again with EDIT.</value>
   </data>
@@ -1457,8 +1618,8 @@ A Clean Install now would permanently delete your saved accounts with no way to 
 
 Check which account Epic Games Launcher shows. The app stays open so you can switch again if needed.</value>
   </data>
-  <data name="The saved sign-in of this account is no longer valid: {0}" xml:space="preserve">
-    <value>The saved sign-in of this account is no longer valid: {0}</value>
+  <data name="The saved sign-in of this account has expired or is damaged. Sign in to this account in Epic Games Launcher, then use REPLACE SIGN-IN… on its card." xml:space="preserve">
+    <value>The saved sign-in of this account has expired or is damaged. Sign in to this account in Epic Games Launcher, then use REPLACE SIGN-IN… on its card.</value>
   </data>
   <data name="The sign-in could not be copied completely. Open Epic Games Launcher, make sure you are signed in, then try again." xml:space="preserve">
     <value>The sign-in could not be copied completely. Open Epic Games Launcher, make sure you are signed in, then try again.</value>
@@ -1471,16 +1632,16 @@ Install or repair "Microsoft Edge WebView2 Runtime" from Microsoft, then try aga
   <data name="The signed-in account" xml:space="preserve">
     <value>The signed-in account</value>
   </data>
-  <data name="The signed-in account could not be saved. Make sure Epic Games Launcher is still signed in, then try again.&#xA;&#xA;Use SHOW LOGS for details." xml:space="preserve">
+  <data name="The signed-in account could not be saved. Make sure Epic Games Launcher is still signed in, then try again.&#xA;&#xA;Click VIEW LOGS for details." xml:space="preserve">
     <value>The signed-in account could not be saved. Make sure Epic Games Launcher is still signed in, then try again.
 
-Use SHOW LOGS for details.</value>
+Click VIEW LOGS for details.</value>
   </data>
-  <data name="The switch could not start: {0}" xml:space="preserve">
-    <value>The switch could not start: {0}</value>
+  <data name="The switch could not start. Make sure Epic Games Launcher isn't updating or installing something, then try again." xml:space="preserve">
+    <value>The switch could not start. Make sure Epic Games Launcher isn't updating or installing something, then try again.</value>
   </data>
-  <data name="The switch failed while restoring the account, and the previous sign-in was put back: {0}" xml:space="preserve">
-    <value>The switch failed while restoring the account, and the previous sign-in was put back: {0}</value>
+  <data name="The switch failed while restoring the account, and the previous sign-in was put back." xml:space="preserve">
+    <value>The switch failed while restoring the account, and the previous sign-in was put back.</value>
   </data>
   <data name="The two passwords don't match. Type the same password in both fields." xml:space="preserve">
     <value>The two passwords don't match. Type the same password in both fields.</value>
@@ -1488,8 +1649,8 @@ Use SHOW LOGS for details.</value>
   <data name="The update check failed. Please try again later." xml:space="preserve">
     <value>The update check failed. Please try again later.</value>
   </data>
-  <data name="The update could not be downloaded. Check your internet connection." xml:space="preserve">
-    <value>The update could not be downloaded. Check your internet connection.</value>
+  <data name="The update could not be downloaded. Check your internet connection and free disk space." xml:space="preserve">
+    <value>The update could not be downloaded. Check your internet connection and free disk space.</value>
   </data>
   <data name="The update is saved. Click UPDATE NOW whenever you're ready." xml:space="preserve">
     <value>The update is saved. Click UPDATE NOW whenever you're ready.</value>
@@ -1499,6 +1660,9 @@ Use SHOW LOGS for details.</value>
   </data>
   <data name="The update server is not available right now (code {0}). Try again later." xml:space="preserve">
     <value>The update server is not available right now (code {0}). Try again later.</value>
+  </data>
+  <data name="The value each setting changes to: the one most accounts have, or the one a chosen account has. A value picked on a row always wins." xml:space="preserve">
+    <value>The value each setting changes to: the one most accounts have, or the one a chosen account has. A value picked on a row always wins.</value>
   </data>
   <data name="This backup is password-protected. Enter the password that was chosen when it was created." xml:space="preserve">
     <value>This backup is password-protected. Enter the password that was chosen when it was created.</value>
@@ -1512,6 +1676,9 @@ Use SHOW LOGS for details.</value>
   <data name="This file is not a valid Epic Switcher backup, or it is damaged." xml:space="preserve">
     <value>This file is not a valid Epic Switcher backup, or it is damaged.</value>
   </data>
+  <data name="This is a long run. Untick or IGNORE the settings you don't mind, or fix a few accounts at a time." xml:space="preserve">
+    <value>This is a long run. Untick or IGNORE the settings you don't mind, or fix a few accounts at a time.</value>
+  </data>
   <data name="This permanently deletes every saved account from this PC.&#xA;&#xA;A safety backup will be saved to your Downloads folder first, so you can bring them back later with RESTORE." xml:space="preserve">
     <value>This permanently deletes every saved account from this PC.
 
@@ -1523,8 +1690,8 @@ A safety backup will be saved to your Downloads folder first, so you can bring t
   <data name="This photo is too small. Please pick one at least {0} pixels wide and high." xml:space="preserve">
     <value>This photo is too small. Please pick one at least {0} pixels wide and high.</value>
   </data>
-  <data name="This photo is used by: {0}. Choose another avatar for those profiles first, then remove it." xml:space="preserve">
-    <value>This photo is used by: {0}. Choose another avatar for those profiles first, then remove it.</value>
+  <data name="This photo is used by: {0}. Choose another avatar for those accounts first, then remove it." xml:space="preserve">
+    <value>This photo is used by: {0}. Choose another avatar for those accounts first, then remove it.</value>
   </data>
   <data name="This release has no checksum file, so it cannot be verified. Please download it from the release page." xml:space="preserve">
     <value>This release has no checksum file, so it cannot be verified. Please download it from the release page.</value>
@@ -1559,20 +1726,29 @@ A safety backup will be saved to your Downloads folder first, so you can bring t
   <data name="Try Again" xml:space="preserve">
     <value>Try Again</value>
   </data>
+  <data name="Try again only the changes that failed, were not found or were put back." xml:space="preserve">
+    <value>Try again only the changes that failed, were not found or were put back.</value>
+  </data>
   <data name="UNDO" xml:space="preserve">
     <value>UNDO</value>
   </data>
   <data name="UPDATES" xml:space="preserve">
     <value>UPDATES</value>
   </data>
-  <data name="UPLOAD PHOTO…" xml:space="preserve">
-    <value>UPLOAD PHOTO…</value>
-  </data>
   <data name="USE AVATAR" xml:space="preserve">
     <value>USE AVATAR</value>
   </data>
   <data name="Undo account order change" xml:space="preserve">
     <value>Undo account order change</value>
+  </data>
+  <data name="Undo finished" xml:space="preserve">
+    <value>Undo finished</value>
+  </data>
+  <data name="Undo last fix" xml:space="preserve">
+    <value>Undo last fix</value>
+  </data>
+  <data name="Undoing the last fix" xml:space="preserve">
+    <value>Undoing the last fix</value>
   </data>
   <data name="Uninstall Complete" xml:space="preserve">
     <value>Uninstall Complete</value>
@@ -1595,8 +1771,8 @@ A safety backup will be saved to your Downloads folder first, so you can bring t
   <data name="Update available" xml:space="preserve">
     <value>Update available</value>
   </data>
-  <data name="Update available, update now" xml:space="preserve">
-    <value>Update available, update now</value>
+  <data name="Update available, show update options" xml:space="preserve">
+    <value>Update available, show update options</value>
   </data>
   <data name="Update download cancelled." xml:space="preserve">
     <value>Update download cancelled.</value>
@@ -1613,17 +1789,14 @@ A safety backup will be saved to your Downloads folder first, so you can bring t
   <data name="Upgrade &amp; Keep Accounts Instead" xml:space="preserve">
     <value>Upgrade &amp; Keep Accounts Instead</value>
   </data>
-  <data name="Upload your own photo" xml:space="preserve">
-    <value>Upload your own photo</value>
-  </data>
   <data name="Use a password with at least {0} characters." xml:space="preserve">
     <value>Use a password with at least {0} characters.</value>
   </data>
   <data name="Use the selected avatar (Enter)" xml:space="preserve">
     <value>Use the selected avatar (Enter)</value>
   </data>
-  <data name="Value to use" xml:space="preserve">
-    <value>Value to use</value>
+  <data name="Use this value" xml:space="preserve">
+    <value>Use this value</value>
   </data>
   <data name="Verifying Epic sign-in..." xml:space="preserve">
     <value>Verifying Epic sign-in...</value>
@@ -1636,8 +1809,8 @@ A safety backup will be saved to your Downloads folder first, so you can bring t
 
 Going back to an older version can break features and data saved by the newer one. Keep the newer version unless you have a specific reason.</value>
   </data>
-  <data name="Version {0} is available  (you have {1})" xml:space="preserve">
-    <value>Version {0} is available  (you have {1})</value>
+  <data name="Version {0} is available (you have {1})" xml:space="preserve">
+    <value>Version {0} is available (you have {1})</value>
   </data>
   <data name="Version {0} is available." xml:space="preserve">
     <value>Version {0} is available.</value>
@@ -1650,11 +1823,20 @@ The app will close, install the update and reopen by itself. Your saved accounts
   <data name="Version {0} skipped. You can still update from Settings." xml:space="preserve">
     <value>Version {0} skipped. You can still update from Settings.</value>
   </data>
+  <data name="View logs" xml:space="preserve">
+    <value>View logs</value>
+  </data>
   <data name="View release notes" xml:space="preserve">
     <value>View release notes</value>
   </data>
   <data name="WHAT'S NEW" xml:space="preserve">
     <value>WHAT'S NEW</value>
+  </data>
+  <data name="Waiting" xml:space="preserve">
+    <value>Waiting</value>
+  </data>
+  <data name="We'll remind you tomorrow." xml:space="preserve">
+    <value>We'll remind you tomorrow.</value>
   </data>
   <data name="Windows Installer is busy or a reboot is pending. Please wait and try again." xml:space="preserve">
     <value>Windows Installer is busy or a reboot is pending. Please wait and try again.</value>
@@ -1667,6 +1849,12 @@ The app will close, install the update and reopen by itself. Your saved accounts
   </data>
   <data name="Windows is locked. Fixing needs the PC unlocked (turn off the lock / screen saver while it runs)." xml:space="preserve">
     <value>Windows is locked. Fixing needs the PC unlocked (turn off the lock / screen saver while it runs).</value>
+  </data>
+  <data name="Won't offer this account again. Use ADD ACCOUNT to save it." xml:space="preserve">
+    <value>Won't offer this account again. Use ADD ACCOUNT to save it.</value>
+  </data>
+  <data name="Working…" xml:space="preserve">
+    <value>Working…</value>
   </data>
   <data name="Yesterday at {0}" xml:space="preserve">
     <value>Yesterday at {0}</value>
@@ -1685,10 +1873,10 @@ Discard the changes, or keep editing?</value>
   <data name="You signed in, but the app couldn't read the result from Epic Games. Please sign in again." xml:space="preserve">
     <value>You signed in, but the app couldn't read the result from Epic Games. Please sign in again.</value>
   </data>
-  <data name="Your changes to '{0}' could not be saved, so the previous details were kept. Check that the drive has free space, then try again.&#xA;&#xA;Use SHOW LOGS for details." xml:space="preserve">
+  <data name="Your changes to '{0}' could not be saved, so the previous details were kept. Check that the drive has free space, then try again.&#xA;&#xA;Click VIEW LOGS for details." xml:space="preserve">
     <value>Your changes to '{0}' could not be saved, so the previous details were kept. Check that the drive has free space, then try again.
 
-Use SHOW LOGS for details.</value>
+Click VIEW LOGS for details.</value>
   </data>
   <data name="Your current version keeps working. Try again later, or click WHAT'S NEW to download the update from the release page." xml:space="preserve">
     <value>Your current version keeps working. Try again later, or click WHAT'S NEW to download the update from the release page.</value>
@@ -1696,10 +1884,10 @@ Use SHOW LOGS for details.</value>
   <data name="Your details are kept, so you can try again." xml:space="preserve">
     <value>Your details are kept, so you can try again.</value>
   </data>
-  <data name="Your latest account changes could not be saved. Check that the drive has free space, then try again.&#xA;&#xA;Use SHOW LOGS for details." xml:space="preserve">
+  <data name="Your latest account changes could not be saved. Check that the drive has free space, then try again.&#xA;&#xA;Click VIEW LOGS for details." xml:space="preserve">
     <value>Your latest account changes could not be saved. Check that the drive has free space, then try again.
 
-Use SHOW LOGS for details.</value>
+Click VIEW LOGS for details.</value>
   </data>
   <data name="Your photo {0}" xml:space="preserve">
     <value>Your photo {0}</value>
@@ -1735,8 +1923,11 @@ What would you like to remove?</value>
   <data name="Zoom out (Ctrl + Minus, or Ctrl + mouse wheel down)" xml:space="preserve">
     <value>Zoom out (Ctrl + Minus, or Ctrl + mouse wheel down)</value>
   </data>
-  <data name="an error (see the log)" xml:space="preserve">
-    <value>an error (see the log)</value>
+  <data name="about {0} min left" xml:space="preserve">
+    <value>about {0} min left</value>
+  </data>
+  <data name="an error (details in the log)" xml:space="preserve">
+    <value>an error (details in the log)</value>
   </data>
   <data name="changed" xml:space="preserve">
     <value>changed</value>
@@ -1747,6 +1938,9 @@ What would you like to remove?</value>
   <data name="closing Fortnite…" xml:space="preserve">
     <value>closing Fortnite…</value>
   </data>
+  <data name="done." xml:space="preserve">
+    <value>done.</value>
+  </data>
   <data name="e.g., Main Account / Alt 1" xml:space="preserve">
     <value>e.g., Main Account / Alt 1</value>
   </data>
@@ -1756,14 +1950,17 @@ What would you like to remove?</value>
   <data name="e.g., user@domain.com" xml:space="preserve">
     <value>e.g., user@domain.com</value>
   </data>
-  <data name="failed" xml:space="preserve">
-    <value>failed</value>
+  <data name="hands off the mouse and keyboard" xml:space="preserve">
+    <value>hands off the mouse and keyboard</value>
+  </data>
+  <data name="less than a minute left" xml:space="preserve">
+    <value>less than a minute left</value>
+  </data>
+  <data name="like {0}" xml:space="preserve">
+    <value>like {0}</value>
   </data>
   <data name="no settings file" xml:space="preserve">
     <value>no settings file</value>
-  </data>
-  <data name="not changed" xml:space="preserve">
-    <value>not changed</value>
   </data>
   <data name="not found in the game" xml:space="preserve">
     <value>not found in the game</value>
@@ -1774,6 +1971,9 @@ What would you like to remove?</value>
   <data name="opening the settings…" xml:space="preserve">
     <value>opening the settings…</value>
   </data>
+  <data name="pick a value below" xml:space="preserve">
+    <value>pick a value below</value>
+  </data>
   <data name="put back" xml:space="preserve">
     <value>put back</value>
   </data>
@@ -1783,11 +1983,23 @@ What would you like to remove?</value>
   <data name="settings loaded, letting Fortnite finish saving…" xml:space="preserve">
     <value>settings loaded, letting Fortnite finish saving…</value>
   </data>
+  <data name="skipped" xml:space="preserve">
+    <value>skipped</value>
+  </data>
   <data name="starting Fortnite…" xml:space="preserve">
     <value>starting Fortnite…</value>
   </data>
   <data name="switching account…" xml:space="preserve">
     <value>switching account…</value>
+  </data>
+  <data name="the game showed something unexpected (details in the log)" xml:space="preserve">
+    <value>the game showed something unexpected (details in the log)</value>
+  </data>
+  <data name="the most common value" xml:space="preserve">
+    <value>the most common value</value>
+  </data>
+  <data name="today" xml:space="preserve">
+    <value>today</value>
   </data>
   <data name="took too long" xml:space="preserve">
     <value>took too long</value>
@@ -1804,8 +2016,14 @@ What would you like to remove?</value>
   <data name="was already right" xml:space="preserve">
     <value>was already right</value>
   </data>
-  <data name="{0} (Active)" xml:space="preserve">
-    <value>{0} (Active)</value>
+  <data name="yesterday" xml:space="preserve">
+    <value>yesterday</value>
+  </data>
+  <data name="your starting account" xml:space="preserve">
+    <value>your starting account</value>
+  </data>
+  <data name="{0} (signed in)" xml:space="preserve">
+    <value>{0} (signed in)</value>
   </data>
   <data name="{0} (your photo — right-click or press Delete to remove it)" xml:space="preserve">
     <value>{0} (your photo — right-click or press Delete to remove it)</value>
@@ -1819,8 +2037,23 @@ What would you like to remove?</value>
 
 Keep the password somewhere safe. Without it this backup can't be restored.</value>
   </data>
+  <data name="{0} already right" xml:space="preserve">
+    <value>{0} already right</value>
+  </data>
+  <data name="{0} changed" xml:space="preserve">
+    <value>{0} changed</value>
+  </data>
   <data name="{0} days ago" xml:space="preserve">
     <value>{0} days ago</value>
+  </data>
+  <data name="{0} failed" xml:space="preserve">
+    <value>{0} failed</value>
+  </data>
+  <data name="{0} has no value: pick one" xml:space="preserve">
+    <value>{0} has no value: pick one</value>
+  </data>
+  <data name="{0} ignored" xml:space="preserve">
+    <value>{0} ignored</value>
   </data>
   <data name="{0} in game" xml:space="preserve">
     <value>{0} in game</value>
@@ -1834,32 +2067,53 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   <data name="{0} min ago" xml:space="preserve">
     <value>{0} min ago</value>
   </data>
+  <data name="{0} problems" xml:space="preserve">
+    <value>{0} problems</value>
+  </data>
+  <data name="{0} put back" xml:space="preserve">
+    <value>{0} put back</value>
+  </data>
   <data name="{0} saved accounts" xml:space="preserve">
     <value>{0} saved accounts</value>
   </data>
   <data name="{0} settings differ" xml:space="preserve">
     <value>{0} settings differ</value>
   </data>
+  <data name="{0} skipped" xml:space="preserve">
+    <value>{0} skipped</value>
+  </data>
+  <data name="{0} stops" xml:space="preserve">
+    <value>{0} stops</value>
+  </data>
   <data name="{0} switches" xml:space="preserve">
     <value>{0} switches</value>
   </data>
-  <data name="{0} · {1} · In use: {2}" xml:space="preserve">
-    <value>{0} · {1} · In use: {2}</value>
+  <data name="{0} ticked settings have no value picked yet and are skipped. Pick their values in the list." xml:space="preserve">
+    <value>{0} ticked settings have no value picked yet and are skipped. Pick their values in the list.</value>
+  </data>
+  <data name="{0} was signed in before it." xml:space="preserve">
+    <value>{0} was signed in before it.</value>
   </data>
   <data name="{0} · {1} · Last used: {2} ({3})" xml:space="preserve">
     <value>{0} · {1} · Last used: {2} ({3})</value>
   </data>
-  <data name="{0} › {1}: {2} → {3}" xml:space="preserve">
-    <value>{0} › {1}: {2} → {3}</value>
+  <data name="{0} · {1} · Signed in: {2}" xml:space="preserve">
+    <value>{0} · {1} · Signed in: {2}</value>
   </data>
-  <data name="{0}, active account" xml:space="preserve">
-    <value>{0}, active account</value>
+  <data name="{0}, 1 setting" xml:space="preserve">
+    <value>{0}, 1 setting</value>
   </data>
-  <data name="{0}, active now" xml:space="preserve">
-    <value>{0}, active now</value>
+  <data name="{0}, signed in" xml:space="preserve">
+    <value>{0}, signed in</value>
+  </data>
+  <data name="{0}, {1} settings" xml:space="preserve">
+    <value>{0}, {1} settings</value>
   </data>
   <data name="{0}. Click an account to switch to it." xml:space="preserve">
     <value>{0}. Click an account to switch to it.</value>
+  </data>
+  <data name="{0}: 1 change" xml:space="preserve">
+    <value>{0}: 1 change</value>
   </data>
   <data name="{0}: change these {1} settings in Fortnite. This list updates as Fortnite saves them." xml:space="preserve">
     <value>{0}: change these {1} settings in Fortnite. This list updates as Fortnite saves them.</value>
@@ -1867,8 +2121,23 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   <data name="{0}: nothing to change." xml:space="preserve">
     <value>{0}: nothing to change.</value>
   </data>
+  <data name="{0}: read more than {1} days ago. Press REFRESH FROM FORTNITE first for an up-to-date compare." xml:space="preserve">
+    <value>{0}: read more than {1} days ago. Press REFRESH FROM FORTNITE first for an up-to-date compare.</value>
+  </data>
+  <data name="{0}: {1} changes" xml:space="preserve">
+    <value>{0}: {1} changes</value>
+  </data>
+  <data name="{0}: {1} → {2}" xml:space="preserve">
+    <value>{0}: {1} → {2}</value>
+  </data>
   <data name="• Upgrade keeps all your saved accounts and settings (recommended).&#xA;• Clean Install deletes the app AND all saved accounts, then installs fresh. A safety backup is saved to your Downloads folder first." xml:space="preserve">
     <value>• Upgrade keeps all your saved accounts and settings (recommended).
 • Clean Install deletes the app AND all saved accounts, then installs fresh. A safety backup is saved to your Downloads folder first.</value>
+  </data>
+  <data name="✓  REFRESH" xml:space="preserve">
+    <value>✓  REFRESH</value>
+  </data>
+  <data name="✓  REVIEW" xml:space="preserve">
+    <value>✓  REVIEW</value>
   </data>
 </root>

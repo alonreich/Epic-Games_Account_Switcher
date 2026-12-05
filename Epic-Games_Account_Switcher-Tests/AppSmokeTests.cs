@@ -70,7 +70,7 @@ namespace Epic_Games_Account_Switcher_Tests
                 Assert.IsNotNull(gear, "Settings gear not found.");
                 ((InvokePattern)gear.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
                 var pid = app.Id;
-                foreach (var name in new[] { "Start with Windows", "Create backup", "Restore backup", "Open app log file", "Exit the app" })
+                foreach (var name in new[] { "Start with Windows", "Create backup", "Restore backup", "View logs", "Exit the app" })
                     Assert.IsNotNull(WaitFor(() => FindInProcess(pid, name), TimeSpan.FromSeconds(10), "'" + name + "' in Settings"), "'" + name + "' missing from Settings.");
 
                 // Exit the way setup does (graceful shutdown request).

@@ -1,3 +1,7 @@
 #!/bin/sh
-# Full safety net before every push: everything in pre-commit plus the end-to-end smoke test of the real app.
+# 1) Private-data guard on everything being pushed: every commit's added lines, messages and author identities, and the
+#    pushed file trees (developer_tools/Guard-PrivateData.ps1 -Mode Push), then the sanitizer. Must pass.
+#    AI agents read its output, never bypass it (--no-verify) and ask the user when unsure. See docs/SENSITIVE_DATA.md.
+# 2) Full safety net: everything in pre-commit plus the end-to-end smoke test of the real app.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File developer_tools/Guard-PrivateData.ps1 -Mode Push || exit 1
 exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File developer_tools/Run-Checks.ps1

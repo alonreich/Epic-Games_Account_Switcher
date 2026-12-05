@@ -5,7 +5,7 @@ AI agents: first read the private agent notes in the vault (`AGENT_NOTES.md`, se
 | Document | Audience | Purpose |
 | :--- | :--- | :--- |
 | `../project_structure.txt` | Agents / developers | Architecture, file map, non-negotiable rules, task checklist. |
-| `GAME_SYNC.md` | Agents / developers | Game settings add-on (#10): start-here for agents, installed OCR models, read → report → FIX IN GAME flow, measured screen map, rules, limits, live tests. |
+| `GAME_SYNC.md` | Agents / developers | Game settings add-on (#10): start-here for agents, maintenance runbook when Fortnite's menus change, installed OCR models, read → report → FIX IN GAME flow, measured screen map, rules, limits, live tests. |
 | `GAME_SYNC_FLOW.md` | Agents / developers | Game settings add-on end to end: processes, data files, call flow read → report → fix → verify, dependency map, stop conditions. |
 | `SENSITIVE_DATA.md` | Agents / maintainers | The private vault outside the repo (certificates, key backup, repository owner): layout, `EGAS_SENSITIVE_DIR`, who reads it, how to check with the sanitizer. |
 | `RELEASING.md` | Maintainers | Versioning, build, signing, release and update pipeline. |

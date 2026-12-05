@@ -10,6 +10,10 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- Windows Forms only for the "run finished" notification (NotifyIcon) and the screen bounds of the status panel.
+         WFO0003 is advice for Windows Forms apps: this WPF app keeps PerMonitorV2 in app.manifest (game pixel coordinates). -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <LangVersion>14</LangVersion>
     <ImplicitUsings>disable</ImplicitUsings>
     <Platforms>x64</Platforms>

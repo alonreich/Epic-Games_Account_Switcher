@@ -42,7 +42,11 @@ namespace Epic_Games_Account_Switcher_GameSync
 
     public sealed class FixResult
     {
+        public string AccountId { get; set; }
         public string AccountName { get; set; }
+        /// <summary>Value before / wanted value (set for changes that were made, so they can be undone later).</summary>
+        public string From { get; set; }
+        public string To { get; set; }
         public string Key { get; set; }
         public string Label { get; set; }
         public FixOutcome Outcome { get; set; }

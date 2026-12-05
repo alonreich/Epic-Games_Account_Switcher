@@ -67,7 +67,7 @@
 
             <StackPanel Grid.Row="0" Margin="0,0,0,20">
                 <TextBlock Text="{local:T 'CHOOSE AN AVATAR'}" Foreground="{DynamicResource PrimaryTextForeground}" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center"/>
-                <TextBlock Text="{local:T 'Click an avatar to select it, or double-click to use it right away. Use UPLOAD PHOTO to add your own picture.'}" Foreground="{DynamicResource SubTextForeground}" FontSize="13" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="620" Margin="0,6,0,0"/>
+                <TextBlock Text="{local:T 'Click an avatar to select it, or double-click to use it right away. Use ADD PHOTO to add your own picture.'}" Foreground="{DynamicResource SubTextForeground}" FontSize="13" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="620" Margin="0,6,0,0"/>
             </StackPanel>
 
             <!-- Fixed width so the avatars wrap into rows (4 per row) and scroll, instead of one row wider than the screen. -->
@@ -117,8 +117,8 @@
             </ListBox>
 
             <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,20,0,0">
-                <Button Content="{local:T 'UPLOAD PHOTO…'}" Click="Upload_Click" MinWidth="140" Height="35" Margin="0,0,20,0" Style="{StaticResource SecondaryButton}" Padding="16,8"
-                        ToolTip="{local:T 'Add your own picture. You can move and zoom it to fit the circle before it is saved.'}" AutomationProperties.Name="{local:T 'Upload your own photo'}"/>
+                <Button Content="{local:T 'ADD PHOTO…'}" Click="Upload_Click" MinWidth="140" Height="35" Margin="0,0,20,0" Style="{StaticResource SecondaryButton}" Padding="16,8"
+                        ToolTip="{local:T 'Add your own picture. You can move and zoom it to fit the circle before it is saved.'}" AutomationProperties.Name="{local:T 'Add photo'}"/>
                 <Button Content="{local:T 'CANCEL'}" Click="Cancel_Click" Width="100" Height="35" Margin="0,0,20,0" Style="{StaticResource CancelButton}" Padding="10,8" IsCancel="True" ToolTip="{local:T 'Keep the current avatar (Esc)'}"/>
                 <Button x:Name="SelectButton" Content="{local:T 'USE AVATAR'}" Click="Select_Click" MinWidth="150" Height="35" Padding="20,8" Style="{StaticResource OkButton}" IsDefault="True" IsEnabled="False" ToolTip="{local:T 'Use the selected avatar (Enter)'}"/>
             </StackPanel>

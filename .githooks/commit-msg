@@ -1,0 +1,4 @@
+#!/bin/sh
+# Private-data guard for the commit message: no real account name, e-mail, id or other private value of this PC
+# (developer_tools/Guard-PrivateData.ps1 -Mode CommitMsg). See docs/SENSITIVE_DATA.md.
+exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File developer_tools/Guard-PrivateData.ps1 -Mode CommitMsg -MessageFile "$1"

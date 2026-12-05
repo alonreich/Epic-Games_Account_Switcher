@@ -460,7 +460,9 @@ namespace Epic_Games_Account_Switcher_Client
             {
                 try { if (File.Exists(path)) File.Delete(path); } catch { }
                 log?.Invoke("WARNING: Safety backup FAILED: " + ex.Message);
-                return ex.Message;
+                Globals.WriteToLog("[SETUP] Safety backup failed", ex);
+                // Shown in a dialog: plain words only; the details are in the log (VIEW LOGS).
+                return UserErrors.DescribeFileError(ex);
             }
         }
 
@@ -618,7 +620,7 @@ namespace Epic_Games_Account_Switcher_Client
                     log("FATAL: " + ex.Message);
                     Globals.WriteToLog("[SETUP] Fatal error", ex);
                     AskOnUi(title.IndexOf("Uninstall", StringComparison.OrdinalIgnoreCase) >= 0 ? L.T("Uninstall Failed") : L.T("Setup Failed"),
-                        ex.Message + (logFile != null ? "\n\n" + L.T("Setup log: {0}", logFile) : ""), L.T("OK"), null, null, MessageBoxVisualStyle.Error);
+                        L.T("Something unexpected stopped it. Click VIEW LOGS for details.") + (logFile != null ? "\n\n" + L.T("Setup log: {0}", logFile) : ""), L.T("OK"), null, null, MessageBoxVisualStyle.Error);
                     exitCode = ExitFailed;
                 }
                 finally { try { _progress.Dispatcher.Invoke(() => _progress.Close()); } catch { } }

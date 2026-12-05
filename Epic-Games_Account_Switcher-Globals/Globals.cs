@@ -65,6 +65,28 @@ namespace Epic_Games_Account_Switcher_Globals
             return ld;
         }
 
+        /// <summary>
+        /// VIEW LOGS: opens the log folder in File Explorer with the app's log file already selected (created empty when it
+        /// does not exist yet). Error details stay in the log; the user only sees plain-language messages. False on failure.
+        /// </summary>
+        public static bool ShowLogFileInExplorer()
+        {
+            try
+            {
+                var logPath = GetLogPath();
+                var logDir = Path.GetDirectoryName(logPath);
+                if (!string.IsNullOrWhiteSpace(logDir) && !Directory.Exists(logDir)) Directory.CreateDirectory(logDir);
+                if (!File.Exists(logPath)) File.WriteAllText(logPath, "");
+                Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + logPath + "\"") { UseShellExecute = false })?.Dispose();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                WriteToLog("Could not show the log file in File Explorer", ex);
+                return false;
+            }
+        }
+
         public static void WriteToLog(string msg, Exception ex = null)
         {
             try

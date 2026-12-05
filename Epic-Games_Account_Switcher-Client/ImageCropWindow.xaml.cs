@@ -9,6 +9,12 @@ using Epic_Games_Account_Switcher_Globals;
 
 namespace Epic_Games_Account_Switcher_Client
 {
+    /// <summary>A photo the app refuses for a reason written for the user (too large, too small).</summary>
+    public sealed class PhotoRejectedException : Exception
+    {
+        public PhotoRejectedException(string message) : base(message) { }
+    }
+
     /// <summary>
     /// Lets the user place an uploaded photo inside the round avatar frame (drag to move, wheel/slider/keys to zoom),
     /// with live previews, and produces a square 512x512 JPEG. The photo always covers the whole circle.
@@ -63,7 +69,7 @@ namespace Epic_Games_Account_Switcher_Client
             catch (Exception ex)
             {
                 Globals.WriteToLog("[SKINS] Could not open photo " + dialog.FileName, ex);
-                new CustomMessageBox(L.T("Photo Not Supported"), ex is InvalidDataException ? ex.Message : L.T("This file could not be opened as a picture. Try a JPG or PNG photo."), MessageBoxVisualStyle.Error) { Owner = owner }.ShowDialog();
+                new CustomMessageBox(L.T("Photo Not Supported"), ex is PhotoRejectedException ? ex.Message : L.T("This file could not be opened as a picture. Try a JPG or PNG photo."), MessageBoxVisualStyle.Error) { Owner = owner }.ShowDialog();
                 return null;
             }
 
@@ -79,7 +85,7 @@ namespace Epic_Games_Account_Switcher_Client
             catch (Exception ex)
             {
                 Globals.WriteToLog("[SKINS] Could not save photo.", ex);
-                new CustomMessageBox(L.T("Photo Not Saved"), L.T("The photo could not be saved: {0}", ex.Message), MessageBoxVisualStyle.Error) { Owner = owner }.ShowDialog();
+                new CustomMessageBox(L.T("Photo Not Saved"), L.T("The photo could not be saved. Check that the drive has free space, then try again."), MessageBoxVisualStyle.Error) { Owner = owner }.ShowDialog();
                 return null;
             }
         }
@@ -87,14 +93,14 @@ namespace Epic_Games_Account_Switcher_Client
         /// <summary>Loads a photo upright (camera rotation applied) and no larger than needed.</summary>
         private static BitmapSource LoadPhoto(string path)
         {
-            if (new FileInfo(path).Length > MaxFileBytes) throw new InvalidDataException(L.T("This photo is larger than 40 MB. Please pick a smaller one."));
+            if (new FileInfo(path).Length > MaxFileBytes) throw new PhotoRejectedException(L.T("This photo is larger than 40 MB. Please pick a smaller one."));
             BitmapFrame frame;
             using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
                 frame = BitmapDecoder.Create(stream, BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.OnLoad).Frames[0];
 
             BitmapSource result = frame;
             if (Math.Min(frame.PixelWidth, frame.PixelHeight) < MinSourceSide)
-                throw new InvalidDataException(L.T("This photo is too small. Please pick one at least {0} pixels wide and high.", MinSourceSide));
+                throw new PhotoRejectedException(L.T("This photo is too small. Please pick one at least {0} pixels wide and high.", MinSourceSide));
 
             var longest = Math.Max(frame.PixelWidth, frame.PixelHeight);
             var transform = new TransformGroup();
@@ -221,7 +227,7 @@ namespace Epic_Games_Account_Switcher_Client
             catch (Exception ex)
             {
                 Globals.WriteToLog("[SKINS] Cropping failed.", ex);
-                new CustomMessageBox(L.T("Photo Not Saved"), L.T("The photo could not be cropped: {0}", ex.Message), MessageBoxVisualStyle.Error) { Owner = this }.ShowDialog();
+                new CustomMessageBox(L.T("Photo Not Saved"), L.T("The photo could not be cropped. Try again, or pick another photo."), MessageBoxVisualStyle.Error) { Owner = this }.ShowDialog();
             }
         }
 

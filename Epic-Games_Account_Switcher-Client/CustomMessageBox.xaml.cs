@@ -25,13 +25,16 @@ namespace Epic_Games_Account_Switcher_Client
             Title = title;
             Message.Text = message;
             System.Windows.Automation.AutomationProperties.SetHelpText(this, message ?? "");
-            ButtonOk.Content = primaryBtnText;
+            // One button casing everywhere: dialog buttons are upper case like every other button in the app.
+            ButtonOk.Content = Caps(primaryBtnText);
             bool hasSecondary = !string.IsNullOrEmpty(secondaryBtnText);
             bool hasCancel = !string.IsNullOrEmpty(cancelBtnText);
             if (!hasSecondary) { ButtonNo.Visibility = Visibility.Collapsed; }
-            else { ButtonNo.Content = secondaryBtnText; ButtonNo.Visibility = Visibility.Visible; }
+            else { ButtonNo.Content = Caps(secondaryBtnText); ButtonNo.Visibility = Visibility.Visible; }
             if (!hasCancel) { ButtonCancel.Visibility = Visibility.Collapsed; }
-            else { ButtonCancel.Content = cancelBtnText; ButtonCancel.Visibility = Visibility.Visible; }
+            else { ButtonCancel.Content = Caps(cancelBtnText); ButtonCancel.Visibility = Visibility.Visible; }
+            // Error details are kept in the log only; every error dialog offers to show it.
+            ButtonLogs.Visibility = style == MessageBoxVisualStyle.Error ? Visibility.Visible : Visibility.Collapsed;
             ButtonNo.IsCancel = hasSecondary && !hasCancel;
             ButtonCancel.IsCancel = hasCancel;
             // A plain alert with only one button closes with Esc as well as Enter.
@@ -71,6 +74,19 @@ namespace Epic_Games_Account_Switcher_Client
             {
                 Loaded += (s, e) => ButtonOk.Focus();
             }
+        }
+
+        private static string Caps(string text) => text?.ToUpper(System.Globalization.CultureInfo.CurrentUICulture);
+
+        private void ButtonLogs_OnClick(object sender, RoutedEventArgs e)
+        {
+            if (Epic_Games_Account_Switcher_Globals.Globals.ShowLogFileInExplorer()) return;
+            string path = null;
+            try { path = Epic_Games_Account_Switcher_Globals.Globals.GetLogPath(); } catch { }
+            new CustomMessageBox(Epic_Games_Account_Switcher_Globals.L.T("Log File Unavailable"),
+                string.IsNullOrWhiteSpace(path)
+                    ? Epic_Games_Account_Switcher_Globals.L.T("The log folder could not be opened.")
+                    : Epic_Games_Account_Switcher_Globals.L.T("The log folder could not be opened. The log file is here:\n{0}", path)) { Owner = this }.ShowDialog();
         }
 
         private static Brush ThemeBrush(string key, Color fallback)

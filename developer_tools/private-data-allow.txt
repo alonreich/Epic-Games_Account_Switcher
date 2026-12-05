@@ -1,0 +1,22 @@
+# Public placeholders the private-data guard (Guard-PrivateData.ps1) never reports. Generic checks only: e-mail addresses
+# and C:\Users\<name> paths. Real values NEVER go here (this file is public): a real value that is fine in one place goes
+# into the vault's private-data-allow.txt instead ("value" or "value | path glob").
+#   email: <address>     domain: <domain and its sub-domains>     userpath: <folder name after C:\Users\>
+
+email: noreply@anthropic.com
+email: user@domain.com
+# Reserved for tests and examples (RFC 2606): any address under these.
+domain: test
+domain: example
+domain: invalid
+domain: localhost
+domain: example.com
+domain: example.org
+domain: example.net
+domain: example.invalid
+domain: users.noreply.github.com
+
+userpath: Public
+userpath: Default
+userpath: All Users
+userpath: runneradmin

@@ -133,7 +133,7 @@ namespace Epic_Games_Account_Switcher_Client
         private void ShowUpdateBanner(UpdateInfo info)
         {
             _availableUpdate = info;
-            UpdateBannerTitle = L.T("Version {0} is available  (you have {1})", info.Version, Globals.Version);
+            UpdateBannerTitle = L.T("Version {0} is available (you have {1})", info.Version, Globals.Version);
             UpdateBannerNotes = SummarizeReleaseNotes(info.ReleaseNotes);
             UpdateDownloadProgress = 0;
             IsUpdateBannerVisible = true;
@@ -159,7 +159,7 @@ namespace Epic_Games_Account_Switcher_Client
             AppSettings.Instance.UpdateRemindAfterUtc = DateTime.UtcNow.Add(AutoCheckInterval);
             AppSettings.SaveSettings();
             IsUpdateBannerVisible = false;
-            ShowToast(L.T("OK, we'll remind you tomorrow."));
+            ShowToast(L.T("We'll remind you tomorrow."));
         }
 
         private void SkipThisVersion()
@@ -199,10 +199,10 @@ namespace Epic_Games_Account_Switcher_Client
             catch (Exception ex)
             {
                 Globals.WriteToLog("[UPDATE] Download/verify failed", ex);
-                // UpdateService throws these with messages written for users; anything else is shown generically.
-                var reason = ex is System.IO.IOException || ex is System.Security.Cryptography.CryptographicException || ex is InvalidOperationException || ex is System.IO.InvalidDataException
+                // Only UpdateService's own reasons (written for users) are shown; any other error text stays in the log.
+                var reason = ex is UpdateService.UpdateProblemException
                     ? ex.Message
-                    : L.T("The update could not be downloaded. Check your internet connection.");
+                    : L.T("The update could not be downloaded. Check your internet connection and free disk space.");
                 new CustomMessageBox(L.T("Update Not Installed"), reason + "\n\n" + L.T("Your current version keeps working. Try again later, or click WHAT'S NEW to download the update from the release page."), MessageBoxVisualStyle.Error).ShowDialog();
                 return;
             }

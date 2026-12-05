@@ -39,8 +39,8 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.AreEqual("Main", account.ToString());
 
             account.IsActive = true;
-            Assert.AreEqual("Main, active now", account.AccessibleName);
-            Assert.AreEqual("Main, active account", account.SwitchActionName);
+            Assert.AreEqual("Main, signed in", account.AccessibleName);
+            Assert.AreEqual("Main, signed in", account.SwitchActionName);
 
             account.Password = "secret";
             Assert.IsTrue(account.HasSavedPassword);

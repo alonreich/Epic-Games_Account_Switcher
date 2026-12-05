@@ -36,6 +36,10 @@ namespace Epic_Games_Account_Switcher_GameSync
     public sealed class UnexpectedScreenException : Exception
     {
         public UnexpectedScreenException(string message) : base(message) { }
+        /// <param name="forUser">True when <paramref name="message"/> is a localized sentence written for the user; other
+        /// messages are technical and only go to the log (the user sees a plain summary).</param>
+        public UnexpectedScreenException(string message, bool forUser) : base(message) { ForUser = forUser; }
+        public bool ForUser { get; }
     }
 
     /// <summary>A settings row found on screen: its label, and its value box when the value is text.</summary>
