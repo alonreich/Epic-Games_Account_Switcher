@@ -75,5 +75,17 @@ namespace Epic_Games_Account_Switcher_Globals
             if (i.LauncherMaximized) return Decision.FitMaximized;
             return Decision.Wrap;
         }
+
+        /// <summary>
+        /// Whether the frame must be moved, resized or re-stacked. Re-applying an unchanged placement (4 times a second
+        /// and on every window event) made the launcher area flicker, so it is applied only when something changed.
+        /// Rectangles are left, top, width, height in pixels.
+        /// </summary>
+        public static bool NeedsPlacement(int[] current, int[] target, bool directlyBelowLauncher)
+        {
+            if (!directlyBelowLauncher || current == null || target == null || current.Length != 4 || target.Length != 4) return true;
+            for (int k = 0; k < 4; k++) if (current[k] != target[k]) return true;
+            return false;
+        }
     }
 }

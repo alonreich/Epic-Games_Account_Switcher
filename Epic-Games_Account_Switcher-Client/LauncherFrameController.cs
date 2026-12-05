@@ -370,8 +370,15 @@ namespace Epic_Games_Account_Switcher_Client
 
             _launcherHwnd = launcher;
             EnsureLauncherHook(launcher);
-            // One call moves, sizes and stacks the frame directly below the launcher: no intermediate jumps.
-            SetWindowPos(me, launcher, r.Left - side, r.Top - top, launcherWidth + 2 * side, launcherHeight + top + bottom, SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+            var target = new[] { r.Left - side, r.Top - top, launcherWidth + 2 * side, launcherHeight + top + bottom };
+            int[] current = null;
+            if (!entering && GetWindowRect(me, out RECT now)) current = new[] { now.Left, now.Top, now.Right - now.Left, now.Bottom - now.Top };
+            // Only when something changed: re-applying the same placement on every tick made the launcher area flicker.
+            if (entering || LauncherFrameLifecycle.NeedsPlacement(current, target, GetWindow(launcher, GW_HWNDNEXT) == me))
+            {
+                // One call moves, sizes and stacks the frame directly below the launcher: no intermediate jumps.
+                SetWindowPos(me, launcher, target[0], target[1], target[2], target[3], SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+            }
             if (entering) _window.PlayFrameEnter();
             return true;
         }
@@ -520,7 +527,7 @@ namespace Epic_Games_Account_Switcher_Client
         private const uint MONITOR_DEFAULTTONEAREST = 2;
         private const int GWL_EXSTYLE = -20;
         private const int WS_EX_TOOLWINDOW = 0x00000080;
-        private const uint GW_OWNER = 4;
+        private const uint GW_OWNER = 4, GW_HWNDNEXT = 2;
         private const uint GA_ROOT = 2;
         private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
         private const int OBJID_WINDOW = 0;

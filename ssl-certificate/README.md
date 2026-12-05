@@ -7,7 +7,7 @@ The certificate files themselves are **not** here: they live in the private vaul
 | File | Public? | Purpose |
 | :--- | :--- | :--- |
 | `Create-CodeSigningCert.ps1` | yes | One-time setup: creates the certificate on the release PC. |
-| `Sign-File.ps1` | yes | Called by `Build.cmd` to sign `Epic-Games_Account_Switcher.exe`, `-Globals.dll` and the installer. |
+| `Sign-File.ps1` | yes | Legacy, manual use only: signs one file by hand. Builds sign through `build\RepoBuild` with the key in `Cert:\CurrentUser\My`. |
 | `thumbprint.txt` | yes (committed) | Certificate fingerprint. Builds embed it so the **in-app updater only accepts installers signed by this exact certificate**. |
 | `<vault>\ssl-certificate\EpicGamesAccountSwitcher-CodeSigning.cer` | public, but kept in the vault | Public certificate. `developer_tools\Copy-PublicCertificate.ps1` copies it to `compiled\` during the build and the release attaches it, so users can verify the signature or choose to trust it. |
 | `<vault>\ssl-certificate\private\codesign.pfx` | **NO, never in the repo** | Password-protected backup of the private key. Back it up offline. The signing key itself lives in `Cert:\CurrentUser\My` on the release PC; builds need no file. |

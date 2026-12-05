@@ -179,6 +179,18 @@ namespace Epic_Games_Account_Switcher_Tests
 
         [TestMethod]
         public void LauncherNeverSeen_ShowsDashboard() => Assert.AreEqual(D.ShowNormal, LauncherFrameLifecycle.Decide(Gone(60, seen: false)));
+
+        [TestMethod]
+        public void UnchangedPlacement_IsNotReapplied()
+        {
+            var at = new[] { 100, 50, 1600, 900 };
+            // Regression: re-applying the same placement every tick made the launcher area flicker.
+            Assert.IsFalse(LauncherFrameLifecycle.NeedsPlacement(at, new[] { 100, 50, 1600, 900 }, true));
+            Assert.IsTrue(LauncherFrameLifecycle.NeedsPlacement(at, new[] { 101, 50, 1600, 900 }, true), "Moved.");
+            Assert.IsTrue(LauncherFrameLifecycle.NeedsPlacement(at, new[] { 100, 50, 1600, 901 }, true), "Resized.");
+            Assert.IsTrue(LauncherFrameLifecycle.NeedsPlacement(at, at, false), "Another window got between the launcher and the frame.");
+            Assert.IsTrue(LauncherFrameLifecycle.NeedsPlacement(null, at, true));
+        }
     }
 
     [TestClass]

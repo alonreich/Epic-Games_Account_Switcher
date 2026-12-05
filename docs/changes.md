@@ -14,6 +14,8 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
 
 ## [Unreleased]
 ### Fixed
+- Frame mode: `LauncherFrameController.Frame` re-applied the frame's position, size and z-order (`SetWindowPos` below the launcher) on every 250 ms tick and every window event, even when nothing changed. It now skips the call when the frame already has the target rectangle and sits directly below the launcher (`LauncherFrameLifecycle.NeedsPlacement`, tested).
+  - Public: The frame around Epic Games Launcher no longer flickers.
 - Build: release assets (`assets` in `build/app.json`) count as deliverables, so the output cleanup no longer deletes the public `.cer` that `Copy-PublicCertificate.ps1` copies into `compiled/`. A release now stops before anything is pushed when a listed asset is missing; a dev build only warns (`build/RepoBuild/Program.cs` `ValidateOutputs`).
   - Public: -
 
