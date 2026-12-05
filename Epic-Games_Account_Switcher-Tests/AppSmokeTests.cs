@@ -68,8 +68,21 @@ namespace Epic_Games_Account_Switcher_Tests
                 // Settings opens from the title-bar gear and holds Data and Start with Windows.
                 var gear = FindByName(window, "Settings");
                 Assert.IsNotNull(gear, "Settings gear not found.");
-                ((InvokePattern)gear.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
                 var pid = app.Id;
+                // Right after a fresh build the first start is slow and a click on the gear can come before the app
+                // handles input (the release run failed that way once). Click again if Settings did not open.
+                AutomationElement opened = null;
+                for (var attempt = 0; attempt < 3 && opened == null; attempt++)
+                {
+                    ((InvokePattern)gear.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+                    var sw = Stopwatch.StartNew();
+                    while (opened == null && sw.Elapsed < TimeSpan.FromSeconds(8))
+                    {
+                        try { opened = FindInProcess(pid, "Start with Windows"); } catch (ElementNotAvailableException) { }
+                        if (opened == null) Thread.Sleep(250);
+                    }
+                }
+                Assert.IsNotNull(opened, "Settings did not open from the gear (3 clicks).");
                 foreach (var name in new[] { "Start with Windows", "Create backup", "Restore backup", "View logs", "Exit the app" })
                     Assert.IsNotNull(WaitFor(() => FindInProcess(pid, name), TimeSpan.FromSeconds(10), "'" + name + "' in Settings"), "'" + name + "' missing from Settings.");
 
