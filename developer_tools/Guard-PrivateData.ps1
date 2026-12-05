@@ -189,8 +189,11 @@ function Import-PrivateValues {
     $vault = Get-VaultFolder
     foreach ($v in Read-ValueLines (Join-Path $vault 'repository-owner.txt')) { Add-Term $v 'vault repository-owner.txt' }
     foreach ($v in Read-ValueLines (Join-Path $vault 'private-terms.txt')) { if ($v -match '@') { Add-Email $v 'vault private-terms.txt' } else { Add-Term $v 'vault private-terms.txt' } }
-    Add-Term $env:USERNAME 'Windows user name'
-    Add-Term $env:COMPUTERNAME 'PC name'
+    # On CI these belong to the build machine (runneradmin, a random host name), not to a person.
+    if ($env:GITHUB_ACTIONS -ne 'true') {
+        Add-Term $env:USERNAME 'Windows user name'
+        Add-Term $env:COMPUTERNAME 'PC name'
+    }
     $gitName = Invoke-GitText @('config', '--global', 'user.name') -AllowFailure
     $gitEmail = Invoke-GitText @('config', '--global', 'user.email') -AllowFailure
     if ($gitName) { Add-Term $gitName.Trim() 'global git name' }

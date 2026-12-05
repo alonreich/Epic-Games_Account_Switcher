@@ -49,7 +49,7 @@ namespace Epic_Games_Account_Switcher_Tests
             catch { }
         }
 
-        private static (int code, string output) Run(string file, string args, string cwd, string vault = null, string stdin = "")
+        private static (int code, string output) Run(string file, string args, string cwd, string vault = null, string stdin = "", (string name, string value)[] env = null)
         {
             var psi = new ProcessStartInfo(file, args)
             {
@@ -63,6 +63,7 @@ namespace Epic_Games_Account_Switcher_Tests
             };
             if (vault != null) psi.Environment["EGAS_SENSITIVE_DIR"] = vault;
             psi.Environment.Remove("EGAS_SANITIZER");
+            foreach (var (name, value) in env ?? []) psi.Environment[name] = value;
             using var p = Process.Start(psi)!;
             p.StandardInput.Write(stdin);
             p.StandardInput.Close();   // never leave the guard waiting for input
@@ -80,10 +81,23 @@ namespace Epic_Games_Account_Switcher_Tests
             return output.Trim();
         }
 
-        private (int code, string output) Guard(string args, string stdin = "", string vault = null)
+        private (int code, string output) Guard(string args, string stdin = "", string vault = null, (string, string)[] env = null)
         {
             var script = Path.Combine(Repo.Root, "developer_tools", "Guard-PrivateData.ps1");
-            return Run("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\" " + args, _repo, vault ?? _vault, stdin);
+            return Run("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\" " + args, _repo, vault ?? _vault, stdin, env);
+        }
+
+        [TestMethod]
+        public void On_CI_the_build_machine_user_and_name_are_not_private()
+        {
+            // CI's user (also a public allow-list placeholder) must not block the CI check itself.
+            Stage("allow.txt", "userpath: runneradmin\r\nhost: fv-az123-456\r\n");
+            var ci = new[] { ("GITHUB_ACTIONS", "true"), ("USERNAME", "runneradmin"), ("COMPUTERNAME", "fv-az123-456") };
+            var (code, output) = Guard("-Mode Staged -NoSanitizer", env: ci);
+            Assert.AreEqual(0, code, output);
+            // Off CI the same names count as private.
+            var local = new[] { ("GITHUB_ACTIONS", ""), ("USERNAME", "runneradmin"), ("COMPUTERNAME", "fv-az123-456") };
+            Assert.AreEqual(1, Guard("-Mode Staged -NoSanitizer", env: local).code);
         }
 
         private void Stage(string name, string text)
