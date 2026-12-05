@@ -13,6 +13,9 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
 -->
 
 ## [Unreleased]
+### Fixed
+- Build: release assets (`assets` in `build/app.json`) count as deliverables, so the output cleanup no longer deletes the public `.cer` that `Copy-PublicCertificate.ps1` copies into `compiled/` (v3.1.1 was published without it; it was attached by hand). A release now stops before anything is pushed when a listed asset is missing; a dev build only warns (`build/RepoBuild/Program.cs` `ValidateOutputs`).
+  - Public: -
 
 ## [3.1.1] - 2026-12-05
 ### Security

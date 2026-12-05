@@ -98,6 +98,14 @@ internal static class Program
         var expected = new HashSet<string>(exact.Concat(ctx.Config.Outputs.Where(o => o.Contains('*') || o.Contains('?')).SelectMany(o => Steps.Glob(Versioning.Expand(o, ctx), ctx.Root))), StringComparer.OrdinalIgnoreCase);
         var missing = exact.Where(e => !File.Exists(e)).ToList();
         if (missing.Count > 0) throw new StepFailed("Expected output missing: " + string.Join(", ", missing.Select(m => Path.GetRelativePath(ctx.Root, m))));
+        // Release assets are deliverables too (e.g. a public certificate copied in by a build step): keep them.
+        // A release must have every one of them; a dev build may lack one (its own step only warns).
+        var assetsExact = ctx.Config.Assets.Where(a => !a.Contains('*') && !a.Contains('?')).Select(a => Steps.Inside(ctx.Root, Versioning.Expand(a, ctx))).ToList();
+        expected.UnionWith(assetsExact.Where(File.Exists));
+        expected.UnionWith(ctx.Config.Assets.Where(a => a.Contains('*') || a.Contains('?')).SelectMany(a => Steps.Glob(Versioning.Expand(a, ctx), ctx.Root)));
+        var missingAssets = assetsExact.Where(a => !File.Exists(a)).ToList();
+        if (missingAssets.Count > 0 && !ctx.Dev) throw new StepFailed("Release asset missing: " + string.Join(", ", missingAssets.Select(m => Path.GetRelativePath(ctx.Root, m))));
+        foreach (string m in missingAssets) log.Warn($"[OUTPUT] Release asset not built (fine for a dev build, a release stops): {Path.GetRelativePath(ctx.Root, m)}");
         foreach (string entry in Directory.EnumerateFileSystemEntries(outDir))
         {
             if (expected.Contains(entry)) continue;
