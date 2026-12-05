@@ -20,7 +20,7 @@
   "build": [
     { "title": "Publish the app {version}", "run": ["dotnet", "publish", "Epic-Games_Account_Switcher-Client/Epic-Games_Account_Switcher-Client.csproj", "-c", "Release", "-r", "win-x64", "--self-contained", "true", "-p:PublishReadyToRun=true", "-o", "Payload", "-p:DebugType=none", "-p:DebugSymbols=false", "-p:VersionPrefix={version}", "-v", "minimal"] },
     { "copy": { "dirFrom": "Skin_Icons", "to": "Payload" } },
-    { "sign": ["Payload/Epic-Games_Account_Switcher.exe", "Payload/Epic-Games_Account_Switcher-Globals.dll"] },
+    { "sign": ["Payload/Epic-Games_Account_Switcher.exe", "Payload/Epic-Games_Account_Switcher-Globals.dll", "Payload/AddOns/GameSync/Epic-Games_Account_Switcher-GameSync.exe", "Payload/AddOns/GameSync/Epic-Games_Account_Switcher-GameSync.dll", "Payload/AddOns/GameSync/Epic-Games_Account_Switcher-Globals.dll"] },
     { "title": "Pack the payload", "run": ["dotnet", "run", "--project", "SingleFilePacker/SingleFilePacker.csproj", "--property:VersionPrefix={version}", "--", "--pack"] },
     { "title": "Build the installer", "run": ["dotnet", "build", "SingleFilePacker/SingleFilePacker.csproj", "-c", "Release", "-r", "win-x64", "-o", "obj/_packer", "-p:RequirePayload=true", "-p:DebugType=none", "-p:DebugSymbols=false", "-p:VersionPrefix={version}", "-v", "minimal"] },
     { "move": { "from": "obj/_packer/SingleFilePacker.exe", "to": "compiled/Epic-Games_Account_Switcher.exe" } },

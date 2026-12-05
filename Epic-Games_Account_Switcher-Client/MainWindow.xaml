@@ -622,9 +622,9 @@
                     </CheckBox>
                     <CheckBox IsChecked="{Binding ExperimentalLauncherFrameSetting, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                               Margin="0,0,0,14"
-                              AutomationProperties.Name="{local:T 'Attach to launcher (beta)'}"
+                              AutomationProperties.Name="{local:T 'Attach to launcher'}"
                               ToolTip="{local:T 'This window wraps around Epic Games Launcher like a frame, with account cards on both sides. They move, minimize and hide together.'}">
-                        <TextBlock Text="{local:T 'Attach to launcher (beta)'}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{local:T 'Attach to launcher'}" TextWrapping="Wrap"/>
                     </CheckBox>
 
                     <TextBlock Text="{local:T 'AVATARS'}" Style="{StaticResource SettingsHeading}"/>
@@ -641,7 +641,7 @@
                     <Button Content="{local:T 'CHECK NOW'}" Command="{Binding CheckForUpdatesCommand}" Style="{StaticResource SecondaryButton}" Padding="16,6" FontSize="11" HorizontalAlignment="Left" Margin="0,0,0,14" ToolTip="{local:T 'Check GitHub for a newer version right now.'}" AutomationProperties.Name="{local:T 'Check for updates now'}"/>
 
                     <StackPanel Visibility="{Binding IsGameSyncAvailable, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <TextBlock Text="{local:T 'GAME SETTINGS (BETA)'}" Style="{StaticResource SettingsHeading}"/>
+                        <TextBlock Text="{local:T 'GAME SETTINGS'}" Style="{StaticResource SettingsHeading}"/>
                         <Button Content="{local:T 'COMPARE FORTNITE SETTINGS…'}" Click="OpenGameSync_Click" Style="{StaticResource SecondaryButton}" Padding="16,6" FontSize="11" HorizontalAlignment="Left" Margin="0,0,0,14"
                                 ToolTip="{local:T 'Reads the Fortnite settings of every account (controls, sensitivity, HUD, audio) and shows what differs.'}" AutomationProperties.Name="{local:T 'Compare Fortnite settings'}"/>
                     </StackPanel>

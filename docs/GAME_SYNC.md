@@ -1,6 +1,6 @@
-# Game Settings Compare (#10, beta add-on)
+# Game Settings Compare (#10)
 
-Compares the Fortnite settings of every saved account, lists only what differs, and after the user approves the list changes those settings in the game itself, account by account. Fully automatic apart from that approval. Separate add-on app: `Epic-Games_Account_Switcher-GameSync\`.
+Compares the Fortnite settings of every saved account, lists only what differs, and after the user approves the list changes those settings in the game itself, account by account. Fully automatic apart from that approval. Separate app installed with the switcher: `Epic-Games_Account_Switcher-GameSync\`.
 
 ## Start here (for agents)
 - **User says Fortnite's menus changed (new season / chapter / version)?** Follow "When Fortnite's menus change: maintenance runbook" below. This is expected, recurring maintenance.
@@ -49,7 +49,7 @@ Both models are Apache-2.0, taken from `Sdcb.PaddleOCR.Models.LocalV5` (only det
 - **Input only to fix approved settings, only through `GameInput.cs`.** Reading and refreshing never send input. FIX IN GAME clicks and presses keys in Fortnite's settings menus, by the user's decision (2026-12-04). No memory access, ever. `GameSyncAddOnTests.AddOn_InputOnlyThroughGameInputAndNeverDisguised` enforces both.
 - **Plain input.** Fixed timings and positions; no randomization, ever (also enforced by that test).
 - **Look before every click.** The navigator reads the screen (local OCR) before each action and only clicks what it has just recognised. It never clicks text such as purchase, refund, buy, delete, sign out or V-Bucks (`InGameFix.Denylist`), stops when such text shows on a settings screen, and never opens the ACCOUNT AND PRIVACY tab. Changes it did not apply are dropped with DON'T SAVE, never saved.
-- **Removable.** The switcher shows the Settings entry only when `AddOns\GameSync\Epic-Games_Account_Switcher-GameSync.exe` exists next to it. The add-on runs as its own process.
+- **Installed with the app.** Every build and the installer put it in `AddOns\GameSync\` next to the switcher (self-contained, like the switcher). Settings shows the entry when `AddOns\GameSync\Epic-Games_Account_Switcher-GameSync.exe` is there. It runs as its own process.
 
 ## How it works (summary)
 Read every saved account's file and compare them (no input to the game) → optional **REFRESH FROM FORTNITE** (switch, start Fortnite, wait for its settings, close) → the user ticks what to change → **FIX IN GAME** shows the plan, starts on START and, per account, switches, starts Fortnite, opens Settings by reading the screen, changes each row, presses APPLY, proves every change in the file, puts back what did not come out right and closes the game → switch back to the starting account. **GUIDE ME** and **UNDO LAST FIX** use the same parts.
@@ -101,7 +101,7 @@ Expect this regularly. Every new season, chapter or game version, the user may s
 - Update this file: the screen map date, "Last verified on the real game <date>", and anything learned under "Lessons". Add a `docs\changes.md` entry.
 - Tell the user what changed, what was verified live, and what was not. Ask them to watch the first real FIX IN GAME run.
 
-## Limits (beta)
+## Limits
 - Labels come from the file's internal names ("Auto Pickup Weapons Console PC"), not always the exact words in the game's menus.
 - A setting at its game default in one account and set to the same value in another shows as a difference ("Game default" vs the value): the game does not store defaults.
 - About 1–2 minutes per account for a refresh (game start and sign-in); fixing adds about 30 s per APPLY (the game's save delay).
@@ -110,7 +110,7 @@ Expect this regularly. Every new season, chapter or game version, the user may s
 - Fixing is measured on a 16:9 game window (2560×1440, English menus). Other aspect ratios or languages may not be recognised; the navigator then stops without clicking.
 - Keyboard bindings: only the "all modes" bindings, keyboard keys in slot 1 / 2. A key already used by another action makes the game ask a question; the fixer never answers it and drops the change.
 - Sliders are set by clicking the bar, one screen pixel at a time. One pixel can move a value by more than the shown decimal (Targeting / Scope Sensitivity: about 0.18 % a pixel at 2560 wide), so the fixer settles on the closest value the bar can show, for example 55.1 % for 55.0 % (0.001 in the file). Arrow keys and the mouse wheel do not move the slider.
-- Uses local OCR (PaddleOCR PP-OCRv5 on the CPU; sizes: "What is installed" above). **Not in the installer**: Debug builds copy the add-on to `AddOns\GameSync`.
+- Uses local OCR (PaddleOCR PP-OCRv5 on the CPU; sizes: "What is installed" above). Installed with the app in `AddOns\GameSync` (about 500 MB, mostly the OCR engine and its own .NET runtime).
 - The status panel is hidden from all screen capture, so screen recordings and screenshots do not show it either. Over a game in exclusive Fullscreen no window can show; use Windowed Fullscreen to see it.
 
 ## Files
@@ -140,4 +140,4 @@ Expect this regularly. Every new season, chapter or game version, the user may s
 - `GameSyncRunTests`: "make all like" targets, the change line, ignored settings, the cut-off-run record, undo of the last fix, safety timer, reading age, progress that never goes back.
 - `GameSyncFixTests`: planning (steps, skip reasons, learned rows / scales / defaults), OCR label matching (cut-off and misread labels, finding a row by internal name), save time from the log, and the navigator against a simulated game: lobby pop-up → menu → tab (also after tabs moved) → scroll → toggle / choice / non-linear slider / key slot → APPLY, choices put back when no option fits, DON'T SAVE when leaving, stop on a refund screen without clicking, never the account tab.
 - `GameSyncLiveTests` (category LiveGame, opt-in with `EGAS_LIVE_GAME=1`; they take over the mouse and keyboard): change a value in the real game's menu, check that the app reads it from the file and the compare report lists it, put it back, and check the whole settings file is as before. Toggle and slider on the open game (`--fix-here`); the full run with `EGAS_LIVE_ACCOUNT=<id>` and Fortnite closed (`--fix-account`).
-- `GameSyncAddOnTests`: input only through `GameInput.cs` and no randomization; real OCR on a rendered Video tab (`--selftest`); the window opens, reads the files and shows its buttons. The last two are category Smoke (pre-push) and need a Debug build.
+- `GameSyncAddOnTests`: input only through `GameInput.cs` and no randomization; real OCR on a rendered Video tab (`--selftest`); the window opens, reads the files and shows its buttons. The last two are category Smoke (pre-push) and use the newest built add-on.

@@ -45,12 +45,12 @@
   </Target>
 
   <!--
-    Game settings add-on (#10, beta): Debug builds only. It is built first and copied to AddOns\GameSync next to the app,
-    where Settings finds it. Release builds and the installer never include it. Delete the add-on folder to remove it.
+    Game settings add-on (#10): part of the app in every build. It is built first and copied to AddOns\GameSync next to
+    the app, where Settings finds it; publishing (the installer payload) publishes it self-contained into the same place.
   -->
   <PropertyGroup>
     <GameSyncProject>$(MSBuildThisFileDirectory)..\Epic-Games_Account_Switcher-GameSync\Epic-Games_Account_Switcher-GameSync.csproj</GameSyncProject>
-    <IncludeGameSync Condition="'$(Configuration)' == 'Debug' And Exists('$(GameSyncProject)')">true</IncludeGameSync>
+    <IncludeGameSync Condition="Exists('$(GameSyncProject)')">true</IncludeGameSync>
     <!-- The add-on is only built first, never loaded into this app, so its own deployment mode doesn't matter. -->
     <ValidateExecutableReferencesMatchSelfContained Condition="'$(IncludeGameSync)' == 'true'">false</ValidateExecutableReferencesMatchSelfContained>
   </PropertyGroup>
@@ -65,6 +65,12 @@
       <GameSyncFiles Include="$([System.IO.Path]::GetDirectoryName('$(GameSyncTargetPath)'))\**\*.*" />
     </ItemGroup>
     <Copy SourceFiles="@(GameSyncFiles)" DestinationFolder="$(TargetDir)AddOns\GameSync\%(RecursiveDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <!-- Installer payload: the add-on carries its own .NET runtime (like the app), so users need no separate .NET install. -->
+  <Target Name="PublishGameSyncAddOn" AfterTargets="Publish" Condition="'$(IncludeGameSync)' == 'true'">
+    <MSBuild Projects="$(GameSyncProject)" Targets="Publish"
+             Properties="Configuration=$(Configuration);Platform=$(Platform);PublishDir=$([System.IO.Path]::GetFullPath('$(PublishDir)'))AddOns\GameSync\;DebugType=none;DebugSymbols=false;VersionPrefix=$(VersionPrefix)" />
+    <Error Condition="!Exists('$(PublishDir)AddOns\GameSync\Epic-Games_Account_Switcher-GameSync.exe')" Text="The game settings add-on was not published into $(PublishDir)AddOns\GameSync." />
   </Target>
 
 </Project>

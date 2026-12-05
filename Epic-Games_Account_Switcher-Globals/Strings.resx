@@ -202,8 +202,8 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   <data name="Another settings refresh is already running." xml:space="preserve">
     <value>Another settings refresh is already running.</value>
   </data>
-  <data name="Attach to launcher (beta)" xml:space="preserve">
-    <value>Attach to launcher (beta)</value>
+  <data name="Attach to launcher" xml:space="preserve">
+    <value>Attach to launcher</value>
   </data>
   <data name="Avatar list" xml:space="preserve">
     <value>Avatar list</value>
@@ -694,8 +694,8 @@ Use it when Epic asks you to sign in although this account is signed in.</value>
   <data name="Fortnite signed in to a different account." xml:space="preserve">
     <value>Fortnite signed in to a different account.</value>
   </data>
-  <data name="GAME SETTINGS (BETA)" xml:space="preserve">
-    <value>GAME SETTINGS (BETA)</value>
+  <data name="GAME SETTINGS" xml:space="preserve">
+    <value>GAME SETTINGS</value>
   </data>
   <data name="GENERAL" xml:space="preserve">
     <value>GENERAL</value>

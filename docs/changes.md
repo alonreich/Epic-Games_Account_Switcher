@@ -13,6 +13,9 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
 -->
 
 ## [Unreleased]
+### Added
+- Game settings add-on ships with the app (user decision 2026-12-05: it is part of the product, not a beta). `Client.csproj` builds it in every configuration and new target `PublishGameSyncAddOn` publishes it into the installer payload (`AddOns\GameSync`); `GameSync.csproj` is self-contained (English resources only) so it runs without a separate .NET install; `build/app.json` signs its exe and dlls. "(beta)" removed from the Settings texts ("GAME SETTINGS", "Attach to launcher") and the docs.
+  - Public: Settings now includes Compare Fortnite Settings: compare every account's Fortnite settings, see a report of what differs and fix them in the game.
 ### Fixed
 - Frame mode: `LauncherFrameController.Frame` re-applied the frame's position, size and z-order (`SetWindowPos` below the launcher) on every 250 ms tick and every window event, even when nothing changed. It now skips the call when the frame already has the target rectangle and sits directly below the launcher (`LauncherFrameLifecycle.NeedsPlacement`, tested).
   - Public: The frame around Epic Games Launcher no longer flickers.

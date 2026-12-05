@@ -274,7 +274,7 @@ namespace Epic_Games_Account_Switcher_Client
             }
         }
 
-        /// <summary>Game settings add-on (beta): AddOns\GameSync next to the app. Settings shows it only when it is there.</summary>
+        /// <summary>Game settings add-on: AddOns\GameSync next to the app (installed with it). Settings shows it only when it is there.</summary>
         public static string GameSyncExePath => System.IO.Path.Combine(AppContext.BaseDirectory, "AddOns", "GameSync", "Epic-Games_Account_Switcher-GameSync.exe");
         public bool IsGameSyncAvailable => System.IO.File.Exists(GameSyncExePath);
 

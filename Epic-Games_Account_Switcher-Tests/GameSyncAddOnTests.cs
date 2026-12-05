@@ -16,7 +16,7 @@ namespace Epic_Games_Account_Switcher_Tests
     /// <summary>
     /// End-to-end checks of the game settings add-on (#10): the real OCR on a rendered Video tab, the window starting the
     /// OCR engine, and the watch-only rule (no code that could send input to the game).
-    /// The first two need the add-on built (Debug builds copy it next to the app) and are Inconclusive otherwise.
+    /// The first two need the add-on built (every build of the app copies it next to the app) and are Inconclusive otherwise.
     /// </summary>
     [TestClass]
     public class GameSyncAddOnTests
@@ -58,7 +58,7 @@ namespace Epic_Games_Account_Switcher_Tests
         public void SelfTest_RealOcrReadsARenderedVideoTab()
         {
             var exe = AddOnExe();
-            if (exe == null) Assert.Inconclusive("The add-on is not built (Debug build of the app copies it to AddOns\\GameSync).");
+            if (exe == null) Assert.Inconclusive("The add-on is not built (building the app copies it to AddOns\\GameSync).");
             var dir = Path.Combine(Path.GetTempPath(), "egas_ocr_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
             try

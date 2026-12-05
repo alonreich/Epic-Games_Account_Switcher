@@ -23,7 +23,8 @@ Epic-Games_Account_Switcher.exe (Client)                    Epic-Games_Account_S
           └── respects ── Globals\ExternalAutomation (named mutex) ◄─┘ (switcher: launcher restarts are planned,
                                                                        no own switches, no sign-in questions)
 Both reference Epic-Games_Account_Switcher-Globals (AccountService, Globals, L, ExternalAutomation).
-Built only in Debug: Client.csproj target CopyGameSyncAddOn copies the add-on to <client bin>\AddOns\GameSync. Never in the installer.
+Every build: Client.csproj target CopyGameSyncAddOn copies the add-on to <client bin>\AddOns\GameSync; publishing (installer payload) runs
+PublishGameSyncAddOn, which publishes it self-contained to <payload>\AddOns\GameSync. build\app.json signs its exe and dlls.
 ```
 
 ## 2. Data sources (read) and files written
