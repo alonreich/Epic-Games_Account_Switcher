@@ -7,9 +7,9 @@ Compares the Fortnite settings of every saved account, lists only what differs, 
 - **Call flow and dependencies, step by step:** `docs\GAME_SYNC_FLOW.md`. Private data (none of it in this repo): `docs\SENSITIVE_DATA.md`.
 - **No AI decides anything.** There is no language model and no learning network that makes choices. The only neural networks are two small OCR models that turn screenshots into text (below). Every decision (what differs, what the target is, which row to click, whether a change worked) is plain C# rules, unit-tested.
 - **Ground truth is the settings file, never the screen.** The screen is only used to find where to click; success is always checked by decoding `ClientSettings.Sav` after the game saves.
-- **Entry points:** window → `GameSyncViewModel` (commands Refresh, FixInGame / StartFix / CancelFix, GuideMe); engine → `FortniteFixer.RunAsync` → `FortniteRefresher.OpenGameAsync` → `FixInGame` → `DoBatch` → `SettingsNavigator` → `LiveGameScreen` (OCR + `GameInput`).
+- **Entry points:** window → `GameSyncViewModel` (commands Refresh, FixInGame / StartFix / CancelFix, GuideMe); My settings → `GameSyncViewModel.Sets.cs` (`FixToSetsCommand` → `SetWork` → the same plan and StartFix); engine → `FortniteFixer.RunAsync` → `FortniteRefresher.OpenGameAsync` → `FixInGame` → `DoBatch` → `SettingsNavigator` → `LiveGameScreen` (OCR + `GameInput`).
 - **Logs:** app log `C:\ProgramData\Epic-Games_Account_Switcher\Epic-Games_Account_Switcher.log` (lines `[GAMESYNC] fix: …`, one per click plus `<key> file <before> -> <after> (wanted <to>)`); Fortnite's log `%LOCALAPPDATA%\FortniteGame\Saved\Logs\FortniteGame.log` (timestamps are UTC); stop screenshots `%LOCALAPPDATA%\EpicAccountSwitcher\GameSync\fix-stopped-*.png`; learned map `%LOCALAPPDATA%\EpicAccountSwitcher\GameSync\ingame-map.json`.
-- **Run the live tests** (Fortnite open in the lobby, PC unlocked, hands off): `$env:EGAS_LIVE_GAME='1'; dotnet test Epic-Games_Account_Switcher-Tests --filter "FullyQualifiedName~Live_ToggleInMenu|FullyQualifiedName~Live_SliderInMenu"`. Full run (Fortnite closed): also set `$env:EGAS_LIVE_ACCOUNT='<saved account id>'` and filter `Live_FullRun`. Last verified on the real game 2026-12-07 (Fortnite Release-44.00, 1920×1080: toggle and slider passed; the full run was last verified 2026-12-04).
+- **Run the live tests** (Fortnite open in the lobby, PC unlocked, hands off): `$env:EGAS_LIVE_GAME='1'; dotnet test Epic-Games_Account_Switcher-Tests --filter "FullyQualifiedName~Live_ToggleInMenu|FullyQualifiedName~Live_SliderInMenu"`. Full run (Fortnite closed): also set `$env:EGAS_LIVE_ACCOUNT='<saved account id>'` and filter `Live_FullRun`. Last verified on the real game 2026-12-07 (Fortnite Release-44.00, 1920×1080: toggle and slider passed; at 2560×1440 a Battle Royale key was set in box 2 and then removed with clear-and-set, both checked in the file; the full run was last verified 2026-12-04). Not verified live yet: a FIX TO MY SETTINGS run across several accounts.
 - **Never** stop Fortnite with a kill while it may be saving; the app closes it with `CloseMainWindow` and only kills after 60 s.
 
 ## What is installed (models and libraries)
@@ -20,7 +20,7 @@ Compares the Fortnite settings of every saved account, lists only what differs, 
 | Gear picture | `Models\ui\gear.png` (52×52 crop of the 2026 menu at 2560×1440) | 2 KB | Template image to find the Settings gear (OpenCV template match, score ≥ 0.8, scaled by window height / 1440). Not a neural network. |
 | OCR engine | NuGet `Sdcb.PaddleOCR` 3.3.1 + `Sdcb.PaddleInference.runtime.win64.mkl` 3.3.1.70 | ~290 MB of DLLs (`paddle_inference_c`, `mklml`, `mkldnn`, `phi`, …) | Runs the two models on the CPU (oneDNN, 2 threads). No GPU, no internet. |
 | Image library | NuGet `OpenCvSharp4.runtime.win` 4.14 | ~70 MB | Image conversion and the gear template match. |
-Both models are Apache-2.0, taken from `Sdcb.PaddleOCR.Models.LocalV5` (only det + English rec, 13 MB instead of 116 MB). Angle classification and rotated text are off. The whole add-on folder is about 360 MB, almost all of it the runtime DLLs. `OcrReader.cs` loads the models; `GameCapture.cs` takes the screenshot (window capture, `LooksBlack` check).
+Both models are Apache-2.0, taken from `Sdcb.PaddleOCR.Models.LocalV5` (only det + English rec, 13 MB instead of 116 MB). Angle classification and rotated text are off. The whole add-on folder is about 520 MB (measured 2026-12-07), almost all of it the OCR runtime DLLs and the add-on's own .NET runtime. `OcrReader.cs` loads the models; `GameCapture.cs` takes the screenshot (window capture, `LooksBlack` check).
 
 ## Measured screen map (2560×1440 on 2026-12-04, re-checked at 1920×1080 on 2026-12-07 for Release-44.00; fractions of the game window)
 - Lobby avatar (opens the side menu) `0.943, 0.063`. Side menu proof texts: "Just you", "Not in a game yet", "Invite only", "YOU". Icon row at y≈0.066: chat 0.749, **gear 0.8115**, ☰ 0.874, X 0.9417 (☰ leads to Exit: never click blind). The Discover page shows "ESC GO TO LOBBY" and ignores the avatar. Release-44.00: the lobby's top bar has SEASON and CREW (no TREASURE) and the side menu's icon row starts with a new party icon at 0.689; avatar and gear did not move.
@@ -35,7 +35,7 @@ Both models are Apache-2.0, taken from `Sdcb.PaddleOCR.Models.LocalV5` (only det
 - APPLY bottom bar (y ≥ 0.88, x≈0.62; OCR reads "A APPLY" or "IAPPLY"); leaving with changes shows "SETTINGS CHANGED" → SAVE / DON'T SAVE.
 - Scales (screen = file × scale): MouseSensitivityX/Y × 400, TargetingSlow / ScopedSlow × 100 (`InGameFix` seeds; others learned).
 
-## Lessons from the live runs (2026-12-04)
+## Lessons from the live runs (2026-12-04 unless a line gives its own date)
 - The launcher's "current account" can differ from the account the game is signed in to: always take the game's account from its log (`FortniteLog.Parse().AccountId`). The fixer refuses otherwise.
 - A save that was requested before APPLY can finish after it and still hold the old values: only a "settings save was requested" at/after APPLY followed by "finished saving" counts (`SaveFinishedAfter`), then wait for the file's write time.
 - A blind click where the gear "should" be once hit the menu that quits the game: always confirm the side menu by its text and find the gear by picture.
@@ -114,10 +114,10 @@ Expect this regularly. Every new season, chapter or game version, the user may s
 - About 1–2 minutes per account for a refresh (game start and sign-in); fixing adds about 30 s per APPLY (the game's save delay).
 - If the game stops reacting to the app's clicks and keys (seen once on 2026-12-04, in a new game session), fixing stops with "the game did not react" and changes nothing. The app never tries to get around that.
 - Windows must stay unlocked while fixing runs (lock screen / screen saver stops it straight away).
-- Fixing is measured on a 16:9 game window (2560×1440, English menus). Other aspect ratios or languages may not be recognised; the navigator then stops without clicking.
+- Fixing works at any 16:9 game window size (positions are fractions of the window, pixel steps use its real width; tested 1280–3840 wide, live at 1920×1080 and 2560×1440). Other aspect ratios and non-English menus are untested and may not be recognised; the navigator then stops without clicking.
 - Keyboard bindings: only the Battle Royale bindings (the ones the Keyboard Controls screen changes), keyboard keys in box 1 / 2; mouse buttons and other modes are view only. If the game asks a question about a key, the fixer never answers it and drops the change.
 - Sliders are set by clicking the bar, one screen pixel at a time. One pixel can move a value by more than the shown decimal (Targeting / Scope Sensitivity: about 0.18 % a pixel at 2560 wide), so the fixer settles on the closest value the bar can show, for example 55.1 % for 55.0 % (0.001 in the file). Arrow keys and the mouse wheel do not move the slider.
-- Uses local OCR (PaddleOCR PP-OCRv5 on the CPU; sizes: "What is installed" above). Installed with the app in `AddOns\GameSync` (about 500 MB, mostly the OCR engine and its own .NET runtime).
+- Uses local OCR (PaddleOCR PP-OCRv5 on the CPU; sizes: "What is installed" above). Installed with the app in `AddOns\GameSync` (size: "What is installed" above).
 - The status panel is hidden from all screen capture, so screen recordings and screenshots do not show it either. Over a game in exclusive Fullscreen no window can show; use Windowed Fullscreen to see it.
 
 ## Files

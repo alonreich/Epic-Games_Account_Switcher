@@ -79,7 +79,7 @@ Build.cmd
 ```bat
 Release.cmd 3.0.1
 ```
-*See [docs/RELEASING.md](docs/RELEASING.md). Every change must be logged in [docs/changes.md](docs/changes.md). Start with [project_structure.txt](project_structure.txt).*
+*See [docs/RELEASING.md](docs/RELEASING.md). Every change must be logged in [docs/changes.md](docs/changes.md). Start with [docs/index.md](docs/index.md).*
 
 ## 📁 Architecture
 

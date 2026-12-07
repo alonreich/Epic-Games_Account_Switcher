@@ -231,7 +231,7 @@ namespace Epic_Games_Account_Switcher_Tests
 
         /// <summary>
         /// QA #6: closing Epic before a switch also kills every CrashReportClient.exe and UnrealCEFSubProcess.exe by name
-        /// (taskkill /IM, Stop-Process -Name). Any Unreal Engine game uses these names; project_structure.txt principle 3
+        /// (taskkill /IM, Stop-Process -Name). Any Unreal Engine game uses these names; docs\index.md principle 3
         /// says Epic processes are identified by install path. Source check only: running it would close real processes.
         /// </summary>
         [TestMethod]

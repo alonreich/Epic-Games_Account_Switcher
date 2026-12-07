@@ -50,7 +50,8 @@ ever deleted automatically. Never delete the user's `ingame-map.json` (stale row
 
 ## 3. Stage A: read and report (no input to the game)
 1. `GameSyncViewModel` constructor / `ReadFilesCommand` → `ReadFilesAsync`:
-   `ClientSettingsFile.ReadAccount(id, name)` for every saved account → `AccountReading` (key → value text; ECFD + zlib + UE tagged
+   `SettingsSnapshots.Read(id, name)` for every saved account (`ClientSettingsFile.ReadAccount` on the game's file and a kept
+   copy in `GameSync\snapshots`; the copy is used only when the game's file is gone) → `AccountReading` (key → value text; ECFD + zlib + UE tagged
    properties decoded by `Decode` → `Flatten`; bindings keyed by action; bookkeeping dropped).
 2. `ClientSettingsFile.FillDefaults(readings)`: a key missing in one file = "Game default" there.
    `InGameFix.UseKnownDefaults(readings, learned)`: replaces "Game default" with a default learned while fixing.
@@ -103,6 +104,7 @@ StartFix → FortniteFixer.RunAsync(work, progress, ct)              [worker thr
       steps = InGameFix.Plan(todo, reading, learned, skipped)
                                        tab / row / kind (Toggle, Choice, Number, Key) / target; items clicking cannot do → Skipped + reason
       FixInGame(acc, steps)            using LiveGameScreen (capture + OCR + GameInput)
+        waits = Pause(ms × Speed: Safer 1.6 / Normal 1 / Faster 0.6, at least 100 ms); PauseFull (re-checks) never shortened
         check FortniteLog.AccountId == acc.Id   (else stop: "signed in to a different account")
         SettingsNavigator.WaitForLobby  (dismiss pop-ups, GO TO LOBBY from Discover)
         SettingsNavigator.OpenSettings  (avatar → verify side menu text → FindIcon("gear") → click)
@@ -110,6 +112,8 @@ StartFix → FortniteFixer.RunAsync(work, progress, ct)              [worker thr
         for each batch → DoBatch
           SelectTab(tab) (by title; tries neighbours; never ACCOUNT AND PRIVACY)
           before = file values
+          clear pass (ClearFirst key steps, all before any key is set; such a tab is one batch):
+            FindStepRow → Focus → ClearKeys (row's X clears both boxes; never answers a question)
           per step DoStep:
             FindRow (scroll, read labels; LabelScore / HintScore) → Focus (click label)
             Toggle/Choice: SetByArrows (click < > until the value fits; wrap-around safe; restores on failure)
@@ -134,6 +138,9 @@ StartFix → ReadFilesAsync (report refreshes) → results list (FixReport)
 | Component | Depends on | Pure / tested by |
 | :--- | :--- | :--- |
 | `GameSyncViewModel` | ClientSettingsFile, SettingsCompare, InGameFix, LearnedMap, FortniteRefresher, FortniteFixer, AccountService | `GameSyncAddOnTests` (window smoke) |
+| `GameSyncViewModel.Sets` (MY SETTINGS) | SettingsSets, SettingsSetsSupport, InGameFix, FortniteFixer | `GameSyncAddOnTests` (window smoke) |
+| `Core\SettingsSets` (`SettingsSetStore`, `SetLogic`, `SettingCatalog`, `KeySlots`, `FixSpeeds`) | ClientSettingsFile, InGameFix, JsonFile (add-on data folder) | pure; `GameSyncSetsTests` |
+| `Core\SettingsSetsSupport` (`KeyNames`, `SettingsSnapshots`, `VideoSettings`) | ClientSettingsFile, GameKeys, JsonFile | `GameSyncSetsTests`, `GameSyncFileTests` |
 | `Core\ClientSettingsFile` | — | pure; `GameSyncFileTests` |
 | `Core\FortniteLog` | — | pure; `GameSyncFileTests`, `GameSyncFixTests` |
 | `Core\SettingsCompare` | — | pure; `GameSyncTests`, `GameSyncRunTests` |

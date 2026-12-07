@@ -18,7 +18,7 @@ All three are one identical, argument-free wrapper over `build/Bootstrap.ps1` an
 
 Every change must add an entry to `docs\changes.md` -> `## [Unreleased]` (rules at the top of that file).
 
-Runtime facts (.NET 10 self-contained, net48 bootstrapper, no NativeAOT): see `../project_structure.txt` section 1. Installer ≈ 68 MB.
+Runtime facts (.NET 10 self-contained, net48 bootstrapper, no NativeAOT): see `docs\index.md` section 1. Installer ≈ 260 MB (v3.1.3; most of it is the game add-on's OCR engine and the two .NET runtimes).
 
 ## 3. Release (build.cmd)
 1. Bumps the patch number in `VersionPrefix`.

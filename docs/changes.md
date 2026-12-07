@@ -1,7 +1,7 @@
 # Internal Change Log
 
 <!--
-AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
+AGENT / DEVELOPER RULES (mandatory, see docs\index.md section 6)
 1. EVERY change to code, build scripts or behaviour gets an entry under "## [Unreleased]" IN THE SAME COMMIT.
 2. Put it under one of: ### Security, ### Added, ### Changed, ### Fixed, ### Removed, ### Internal
 3. Line 1 ("- ...") is technical: what changed and where (files, classes). Be precise.
@@ -38,6 +38,7 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
 - `SettingsNavigator.FindApply` accepts one or two stray letters before APPLY (OCR reads the key icon as "IAPPLY"); before, FIX IN GAME stopped with "APPLY button not found".
   - Public: Fixing in the game no longer stops at the Apply button on the new season.
 ### Internal
+- Docs audit 2026-12-07: the architectural guide moved from `project_structure.txt` to `docs\index.md`, the single entry (`project_structure.txt` is now a pointer; `AGENTS.md` / `CLAUDE.md` / `GEMINI.md`, `README.md`, `docs\SENSITIVE_DATA.md`, `docs\RELEASING.md` and a `QaAuditTests` comment point there). Its test-folder row is shortened and the repeated commit-check lines point to the PRIVATE DATA RULE. `docs\GAME_SYNC.md`: one add-on size (about 520 MB), any 16:9 window size, My settings entry point, last live check, lessons heading. `docs\GAME_SYNC_FLOW.md`: kept copies in the read step, key clear pass and speed in the fix flow, settings-set modules in the dependency map. `docs\RELEASING.md`: installer about 260 MB. Two outdated lines of the 3.1.1 notes were corrected.
 - New `GameSyncSetsTests` (key boxes, sets store, to-do from a set, catalog kinds, speed, video values, key-clash plans); `GameSyncFixTests` navigator tests for clearing keys, a key in use (the game's question stops it), speed, sliders at 1280–3840 wide and sleep mode; `GameSyncFileTests` for "- / X" values and kept copies; `AccountServiceSafetyTests.BackupRoundTripsGameSettingsSets`; the add-on window smoke test opens MY SETTINGS. `GameKeys` / `GameInput` accept "NumPadOne" names. Strings.resx regenerated.
 - `GameSyncFixTests`: the simulated game can land clicks on whole pixels (`ScreenWidth`), give the slider play (`SliderPlay`) and misread values (`Misread`); new tests `Navigator_SliderWithPlayAtFullHdStillSettles`, `Navigator_SliderMisreadIsReadAgainNeverSettledOn`, `Navigator_FindsApplyAsOcrReadsIt`. docs\GAME_SYNC.md screen map and lessons updated for 2026-12-07.
 
@@ -147,7 +148,7 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
   - Public: -
 - `AppSettings`: `RegistryKeysToSwap` / `DismissedUnsavedLoginIds` use `ObjectCreationHandling.Replace` (Newtonsoft appended the saved entries to the defaults, so `appsettings.json` grew by six lines on every load/save); new `AppSettings.FromJson` + normalization removes duplicates from files written by older versions. QA #4.
   - Public: The settings file no longer grows a little every time the app starts.
-- Repository owner corrected from a placeholder to the real GitHub owner in `UpdateService.RepositoryOwner` (update check + uninstall entry "About" link), `developer_tools\Release-Notes.ps1` (release-body history link), `README.md` download links and the `docs\CHANGELOG.md` header link.
+- Update check and download links point to the project's GitHub page (owner from the private vault, see the Security entry above).
   - Public: Update checks and download links now point to the project's real GitHub page.
 - Startup no longer blocks the UI thread waiting for the launcher (`PrepareLauncherForInitialSync` runs in the background after the window shows; `MainWindow.StartLauncherAndDetectAsync`).
   - Public: The app opens right away and picks up the signed-in account as soon as Epic Games Launcher is ready.
@@ -192,7 +193,7 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
 
 ### Internal
 - `docs\GAME_SYNC.md`: new runbook "When Fortnite's menus change" for AI agents (collect evidence, what to change for each kind of menu change, rules that never change, validation with unit and live tests). Linked from its start-here, `docs\index.md` and `project_structure.txt`.
-- Agent onboarding: new `AGENTS.md` / `CLAUDE.md` / `GEMINI.md` and `project_structure.txt` step 0 send every AI agent to the private vault's `AGENT_NOTES.md` before any work (`docs/SENSITIVE_DATA.md`, `docs/index.md`). Some background notes on the game add-on moved there; the add-on's rules are unchanged (input only through `GameInput.cs`, no randomization, no memory access). Git history rewritten to match.
+- Agent onboarding: new `AGENTS.md` / `CLAUDE.md` / `GEMINI.md` and `project_structure.txt` step 0 send every AI agent to the private vault's `AGENT_NOTES.md` before any work (`docs/SENSITIVE_DATA.md`, `docs/index.md`). Some background notes on the game add-on moved there; the add-on's rules are unchanged (input only through `GameInput.cs`, no randomization, no memory access).
 - QA audit (2026-12-04): new `Epic-Games_Account_Switcher-Tests\QaRegressionTests.cs` with the `KnownDefect` expected-failure marker (regression guards for QA #1-#4, see ### Security / ### Fixed) and coverage for account list persistence, delete, startup cleanup, tampered/truncated backups and cancelled restore. New `developer_tools\Run-Tests.ps1` (one log per test file in `logs\`, git-ignored; the PC name, user name and profile path are replaced with placeholders, and there is no MSTest deployment folder).
 - Build: `dev.cmd`, `dev_build.cmd`, `build.cmd` are one identical argument-free wrapper over `build/Bootstrap.ps1` and the C# build tool `build/RepoBuild` (configured by `build/app.json`). `Release.cmd` is gone: `build.cmd` releases (automatic patch bump, full preflight incl. green CI and leak scan, red RELEASE BLOCKED banner, draft-first SHA-256-verified publish, retention). `dev_build.cmd` now runs the tests; `dev.cmd` keeps the dev data between runs.
 - New `UpdateServiceTests` (thumbprint list parsing).
