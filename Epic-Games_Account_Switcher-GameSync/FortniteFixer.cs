@@ -19,7 +19,8 @@ namespace Epic_Games_Account_Switcher_GameSync
     {
         private readonly bool _devMode;
         private readonly LearnedMap _learned;
-        public FortniteFixer(bool devMode) { _devMode = devMode; _learned = LearnedMap.Load(); }
+        private readonly FixSpeed _speed;
+        public FortniteFixer(bool devMode, FixSpeed speed = FixSpeed.Normal) { _devMode = devMode; _speed = speed; _learned = LearnedMap.Load(); }
 
         public sealed class AccountWork
         {
@@ -42,7 +43,7 @@ namespace Epic_Games_Account_Switcher_GameSync
                 if (signal == null) throw new PlainMessageException(L.T("Another settings refresh is already running."));
                 if (FortniteRefresher.IsGameRunning()) throw new PlainMessageException(L.T("Fortnite is running. Close it first, then start again."));
                 var original = FortniteRefresher.SafeCurrentAccountId();
-                Globals.WriteToLog("[GAMESYNC] Fix in game started. Accounts=" + work.Count);
+                Globals.WriteToLog("[GAMESYNC] Fix in game started. Accounts=" + work.Count + ", speed " + _speed);
                 try
                 {
                     for (int i = 0; i < work.Count; i++)
@@ -139,7 +140,7 @@ namespace Epic_Games_Account_Switcher_GameSync
             var pending = new HashSet<FixStep>(steps);
             using (var screen = new LiveGameScreen(ct))
             {
-                var nav = new SettingsNavigator(screen, ct, s => Globals.WriteToLog("[GAMESYNC] fix: " + s));
+                var nav = new SettingsNavigator(screen, ct, s => Globals.WriteToLog("[GAMESYNC] fix: " + s)) { Speed = FixSpeeds.Factor(_speed) };
                 try
                 {
                     // Every change is checked in this account's file: the game must be signed in to it.
@@ -154,9 +155,11 @@ namespace Epic_Games_Account_Switcher_GameSync
                     nav.OpenSettings();
 
                     // Known rows of one tab go together (one APPLY); a row found by its name for the first time goes alone,
-                    // so the file shows exactly what it changed.
+                    // so the file shows exactly what it changed. A tab where keys are cleared goes as one batch: every clear is
+                    // done before any key is set, so no key is still taken by another action when it is pressed.
                     var batches = steps.Where(s => s.Tab != InGameFix.NeverOpenTab).GroupBy(s => s.Tab)
-                        .SelectMany(g => new[] { g.Where(s => s.Confirmed).ToList() }.Concat(g.Where(s => !s.Confirmed).Select(s => new List<FixStep> { s })))
+                        .SelectMany(g => g.Any(s => s.ClearFirst) ? new[] { g.ToList() }
+                            : new[] { g.Where(s => s.Confirmed).ToList() }.Concat(g.Where(s => !s.Confirmed).Select(s => new List<FixStep> { s })))
                         .Where(b => b.Count > 0).ToList();
                     var total = Math.Max(1, batches.Sum(b => b.Count));
                     var doneSteps = 0;
@@ -194,9 +197,30 @@ namespace Epic_Games_Account_Switcher_GameSync
             nav.SelectTab(tab);
             var before = Flat(acc);
             var done = new List<Done>();
-            foreach (var step in batch)
+            var cleared = new Dictionary<FixStep, string>();
+            var work = batch.ToList();
+            foreach (var step in batch.Where(s => s.Kind == FixKind.Key && s.ClearFirst))
+            {
+                progress(L.T("clearing the keys of {0}…", step.Label));
+                var row = FindStepRow(nav, step, tab, out var rowLabel);
+                if (row == null)
+                {
+                    results.Add(Result(acc, step.Key, step.Label, FixOutcome.NotFound, L.T("Not found on the {0} tab.", tab)));
+                    work.Remove(step);
+                    continue;
+                }
+                row = nav.Focus(row, rowLabel, tab);
+                nav.ClearKeys(row);
+                cleared[step] = rowLabel;
+            }
+            foreach (var step in work)
             {
                 progress(L.T("changing {0}…", step.Label));
+                if (cleared.TryGetValue(step, out var clearedRow) && step.Keys.All(k => k == null))
+                {
+                    done.Add(new Done { Step = step, RowLabel = clearedRow, Changed = true });
+                    continue;
+                }
                 var d = DoStep(nav, step, tab, out var problem);
                 if (d != null) done.Add(d);
                 else results.Add(Result(acc, step.Key, step.Label, problem == null ? FixOutcome.NotFound : FixOutcome.Failed,
@@ -247,10 +271,11 @@ namespace Epic_Games_Account_Switcher_GameSync
             return results;
         }
 
-        private Done DoStep(SettingsNavigator nav, FixStep step, string tab, out string problem)
+        /// <summary>The step's row on the tab: by its known label, else (first time) by the words of its name. Null when not found.</summary>
+        private ScreenRow FindStepRow(SettingsNavigator nav, FixStep step, string tab, out string foundLabel)
         {
-            problem = null;
             var rowLabel = step.RowLabel;
+            foundLabel = rowLabel;
             ScreenRow row = null;
             if (rowLabel != null) row = nav.FindRow(s => InGameFix.LabelScore(s, rowLabel), 0.8, tab);
             if (row == null && !string.IsNullOrWhiteSpace(step.Hint))
@@ -261,6 +286,14 @@ namespace Epic_Games_Account_Switcher_GameSync
                 row = nav.FindRow(s => not.Any(n => InGameFix.LabelScore(s, n) >= 0.9) ? 0 : InGameFix.HintScore(s, step.Hint), 0.5, tab);
                 if (row != null) { rowLabel = row.Label.Text; step.Confirmed = false; }
             }
+            foundLabel = rowLabel;
+            return row;
+        }
+
+        private Done DoStep(SettingsNavigator nav, FixStep step, string tab, out string problem)
+        {
+            problem = null;
+            var row = FindStepRow(nav, step, tab, out var rowLabel);
             if (row == null) return null;
 
             row = nav.Focus(row, rowLabel, tab);
@@ -334,6 +367,7 @@ namespace Epic_Games_Account_Switcher_GameSync
         {
             var s = x.Step;
             if (fileValue == ClientSettingsFile.GameDefault) return wasValue != ClientSettingsFile.GameDefault;
+            if (s.Kind == FixKind.Key) return KeySlots.Same(fileValue, s.TargetText ?? s.To);
             if (s.To == ClientSettingsFile.GameDefault) return s.TargetText != null && InGameFix.ValueMatches(fileValue, s.TargetText);
             return s.Kind == FixKind.Number ? InGameFix.ValueMatches(fileValue, s.To, x.Tolerance) : InGameFix.ValueMatches(fileValue, s.To);
         }
@@ -344,8 +378,8 @@ namespace Epic_Games_Account_Switcher_GameSync
             row.Tab = x.Step.Tab;
             row.Row = x.RowLabel;
             if (x.Scale.HasValue) row.Scale = x.Scale;
-            // Set to a value and the file dropped the setting: that value is the game's default.
-            if (fileValue == ClientSettingsFile.GameDefault)
+            // Set to a value and the file dropped the setting: that value is the game's default (keys: not learned).
+            if (fileValue == ClientSettingsFile.GameDefault && x.Step.Kind != FixKind.Key)
             {
                 var def = x.Step.TargetText ?? (x.Step.To != ClientSettingsFile.GameDefault ? x.Step.To : null);
                 if (def != null) _learned.Defaults[x.Step.Key] = def;
@@ -376,12 +410,21 @@ namespace Epic_Games_Account_Switcher_GameSync
                 }
                 else if (found != null && x.Step.Kind == FixKind.Key)
                 {
-                    // Keys: put the key that was there back in each slot we changed (when there was one).
-                    var was = (x.Step.From ?? "").Split(new[] { " / " }, StringSplitOptions.None).Select(k => k.Trim()).ToArray();
+                    // Keys: put the key that was there back in each slot we changed (when there was one); after a clear, both boxes.
+                    var was = KeySlots.Parse(x.Step.From) ?? new string[2];
                     found = nav.Focus(found, x.RowLabel, tab);
-                    back = true;
-                    for (int slot = 0; slot < 2; slot++)
-                        if (x.Step.Keys[slot] != null) back &= slot < was.Length && GameKeys.IsKnown(was[slot]) && nav.SetKey(found, slot, was[slot]);
+                    back = KeySlots.Parse(x.Step.From) != null;
+                    // A box that was empty can only be emptied again by clearing the row: then every key that was there is
+                    // put back (only when all of them are keyboard keys, so nothing that can't be pressed is lost).
+                    var clear = x.Step.ClearFirst || Enumerable.Range(0, 2).Any(i => x.Step.Keys[i] != null && was[i] == null);
+                    if (back && clear)
+                    {
+                        back = was.All(k => k == null || GameKeys.IsKnown(k));
+                        if (back) nav.ClearKeys(found);
+                    }
+                    for (int slot = 0; slot < 2 && back; slot++)
+                        if (clear ? was[slot] != null : x.Step.Keys[slot] != null)
+                            back &= was[slot] != null && GameKeys.IsKnown(was[slot]) && nav.SetKey(found, slot, was[slot]);
                 }
                 changedSomething |= back;
                 var detail = !x.Step.Confirmed && others.Count > 0 && Value(after, x.Step.Key) == Value(before, x.Step.Key)

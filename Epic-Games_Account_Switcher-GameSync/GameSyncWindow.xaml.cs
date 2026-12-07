@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using Epic_Games_Account_Switcher_Globals;
@@ -151,6 +152,26 @@ namespace Epic_Games_Account_Switcher_GameSync
             }
             _vm.Stop();
             if (_hotkeyRegistered && _source != null) { UnregisterHotKey(_source.Handle, StopHotkeyId); _hotkeyRegistered = false; }
+        }
+
+        // ---------- My settings: key boxes and number boxes ----------
+
+        /// <summary>A key box has the focus and a key is pressed: that key goes in the box (Esc leaves the box).</summary>
+        private void KeyBox_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (!(sender is FrameworkElement box) || !(box.DataContext is KeySlotVm slot)) return;
+            var key = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (key == Key.ImeProcessed || key == Key.DeadCharProcessed || key == Key.None) return;
+            e.Handled = true;
+            if (key == Key.Escape) { box.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)); return; }
+            slot.Pressed(KeyNames.FromWpf(key.ToString()));
+        }
+
+        private void NumberBox_LostFocus(object sender, RoutedEventArgs e) => ((sender as FrameworkElement)?.DataContext as SetRowVm)?.CommitNumber();
+
+        private void NumberBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter) ((sender as FrameworkElement)?.DataContext as SetRowVm)?.CommitNumber();
         }
 
         protected override void OnClosed(EventArgs e)

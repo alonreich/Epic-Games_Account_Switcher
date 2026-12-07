@@ -31,6 +31,8 @@ namespace Epic_Games_Account_Switcher_GameSync
         public double? CurrentNumber { get; set; }
         /// <summary>Key: the key wanted for slot 1 and 2 (null = leave that slot as it is).</summary>
         public string[] Keys { get; set; }
+        /// <summary>Key: clear both boxes (the X button) before setting <see cref="Keys"/>. All clears of a tab are done before any key is set.</summary>
+        public bool ClearFirst { get; set; }
         /// <summary>True when this row was seen working before (built in, or learned from an earlier fix).</summary>
         public bool Confirmed { get; set; }
         /// <summary>The value the report wants (for messages).</summary>
@@ -116,6 +118,12 @@ namespace Epic_Games_Account_Switcher_GameSync
         };
         public const string NeverOpenTab = "ACCOUNT AND PRIVACY";
 
+        /// <summary>
+        /// The bindings the game's Keyboard Controls screen changes. Release-44.00 (checked live 2026-12-07): a key set there is
+        /// saved under the Battle Royale bindings ("kbd|ESubGame::Athena|…"); the "all modes" list (ESubGame::Invalid) stays as it was.
+        /// </summary>
+        public const string KeyMode = "ESubGame::Athena";
+
         /// <summary>Text that is never clicked, and that stops fixing when it shows up on a settings screen.</summary>
         public static readonly Regex Denylist = new Regex(
             @"\b(PURCHASE|REFUND|RETURN|BUY|DELETE|SIGN ?OUT|LOG ?OUT|V-?BUCKS|REDEEM|GIFT|REPORT|BLOCK|UNFRIEND|CONFIRM PURCHASE)\b",
@@ -141,6 +149,9 @@ namespace Epic_Games_Account_Switcher_GameSync
 
         /// <summary>Keys the game names in the file that a keyboard press can produce.</summary>
         private static readonly Regex MouseKey = new Regex("Mouse|Wheel|Gamepad|Thumb|Touch", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>True for a mouse button, wheel, gamepad or touch key name (a key press cannot produce it).</summary>
+        public static bool IsMouseKey(string key) => key != null && MouseKey.IsMatch(key);
 
         /// <summary>The row label and tab the game shows for a setting, when known (built in or learned). Null otherwise.</summary>
         public static (string Tab, string Row)? GameRow(string key, LearnedMap learned)
@@ -189,7 +200,32 @@ namespace Epic_Games_Account_Switcher_GameSync
                 if (step != null) steps.Add(step);
                 else skipped?.Add(new FixResult { AccountName = account?.AccountName, Key = t.Key, Label = t.Label, Outcome = FixOutcome.Skipped, Detail = reason });
             }
+            ResolveKeyClashes(steps, account, skipped);
             return steps;
+        }
+
+        /// <summary>
+        /// A key that another action of the same game mode gives up in this run is freed first: that action is cleared before
+        /// any key is set (all clears of a tab come first), so pressing the key never finds it still taken. A key another
+        /// action keeps is simply shared: the game's own defaults share keys between contexts (Reload and a build rotate both
+        /// on R, seen 2026-12-07). Should the game ever ask a question about it, the navigator stops without answering.
+        /// </summary>
+        private static void ResolveKeyClashes(List<FixStep> steps, AccountReading account, List<FixResult> skipped)
+        {
+            if (account == null) return;
+            var byKey = steps.Where(s => s.Kind == FixKind.Key).ToDictionary(s => s.Key, StringComparer.Ordinal);
+            foreach (var s in byKey.Values.ToList())
+            {
+                var mode = KeySlots.ModePrefix(s.Key);
+                foreach (var wantedKey in s.Keys.Where(k => k != null))
+                    foreach (var held in account.Settings.Where(kv => kv.Key != s.Key && KeySlots.ModePrefix(kv.Key) == mode
+                                 && KeySlots.Keys(kv.Value?.Value).Contains(wantedKey, StringComparer.OrdinalIgnoreCase)))
+                    {
+                        if (!byKey.TryGetValue(held.Key, out var holder) || KeySlots.Keys(holder.TargetText).Contains(wantedKey, StringComparer.OrdinalIgnoreCase)) continue;
+                        holder.ClearFirst = true;
+                        holder.Keys = KeySlots.Parse(holder.TargetText) ?? new string[2];
+                    }
+            }
         }
 
         private static string TryPlan(TodoItem t, AccountReading account, LearnedMap learned, out FixStep step)
@@ -240,23 +276,28 @@ namespace Epic_Games_Account_Switcher_GameSync
             // kbd|<ESubGame::X>|<Action>[|rev][|n]
             var parts = key.Split('|');
             if (parts.Length < 3) return L.T("Unknown key binding.");
-            if (!parts[1].EndsWith("::Invalid", StringComparison.Ordinal)) return L.T("Keys for one game mode only are not changed automatically yet.");
+            if (parts[1] != KeyMode) return L.T("Only Battle Royale keys are changed automatically (they are the ones the game's Keyboard Controls screen changes).");
             if (parts.Length > 4 || (parts.Length == 4 && parts[3] != "rev")) return L.T("Extra bindings of the same action are not changed automatically yet.");
             var action = parts[2] + (parts.Length == 4 ? "|rev" : "");
-            if (to == "Not bound") return L.T("Removing a key is not done automatically yet.");
-            var wanted = to.Split(new[] { " / " }, StringSplitOptions.None).Select(s => s.Trim()).ToArray();
-            var now = (t.From ?? "").Split(new[] { " / " }, StringSplitOptions.None).Select(s => s.Trim()).ToArray();
-            if (wanted.Length > 2) return L.T("Unknown key binding.");
-            if (now.Length > wanted.Length && t.From != ClientSettingsFile.GameDefault && t.From != "Not bound") return L.T("Removing a key is not done automatically yet.");
-            if (wanted.Any(w => MouseKey.IsMatch(w) || !GameKeys.IsKnown(w))) return L.T("Only keyboard keys are set automatically (not mouse buttons).");
-
+            var wanted = KeySlots.Parse(to);
+            if (wanted == null || to.Split(new[] { " / " }, StringSplitOptions.None).Length > 2) return L.T("Unknown key binding.");
+            if (wanted.Any(w => w != null && (MouseKey.IsMatch(w) || !GameKeys.IsKnown(w)))) return L.T("Only keyboard keys are set automatically (not mouse buttons).");
+            // "Game default" = the keys are not known: clear the action, then set what is wanted.
+            var now = KeySlots.Parse(t.From);
+            var clear = now == null
+                        || Enumerable.Range(0, 2).Any(i => wanted[i] == null && now[i] != null)
+                        // a key moving to the other box of the same action
+                        || Enumerable.Range(0, 2).Any(i => wanted[i] != null && string.Equals(now[1 - i], wanted[i], StringComparison.OrdinalIgnoreCase)
+                                                           && !string.Equals(now[i], wanted[i], StringComparison.OrdinalIgnoreCase));
             var keys = new string[2];
-            for (int i = 0; i < wanted.Length; i++)
-                if (i >= now.Length || !string.Equals(now[i], wanted[i], StringComparison.OrdinalIgnoreCase)) keys[i] = wanted[i];
-            if (keys.All(k => k == null)) return L.T("Already set.");
+            for (int i = 0; i < 2; i++)
+                if (wanted[i] != null && (clear || !string.Equals(now[i], wanted[i], StringComparison.OrdinalIgnoreCase))) keys[i] = wanted[i];
+            if (!clear && keys.All(k => k == null)) return L.T("Already set.");
 
             planned.Kind = FixKind.Key;
             planned.Keys = keys;
+            planned.ClearFirst = clear;
+            planned.TargetText = KeySlots.Format(wanted);
             planned.Tab = planned.Tab ?? "KEYBOARD CONTROLS";
             if (planned.RowLabel == null && ActionRows.TryGetValue(action, out var row)) { planned.RowLabel = row; planned.Confirmed = false; }
             planned.Hint = Hint(parts[2], ClientSettingsFile.Humanize(parts[2]));
@@ -264,7 +305,7 @@ namespace Epic_Games_Account_Switcher_GameSync
             return null;
         }
 
-        private static string TabFor(string key)
+        public static string TabFor(string key)
         {
             if (key.StartsWith("audio|", StringComparison.Ordinal)) return "AUDIO";
             if (key.StartsWith("hud|", StringComparison.Ordinal)) return "GAME UI";
@@ -398,7 +439,7 @@ namespace Epic_Games_Account_Switcher_GameSync
             if (string.IsNullOrWhiteSpace(name)) return false;
             if (name.Length == 1 && char.IsLetterOrDigit(name[0])) return true;
             if (Regex.IsMatch(name, @"^F([1-9]|1[0-9]|2[0-4])$")) return true;
-            if (Regex.IsMatch(name, @"^NumPad ?[0-9]$")) return true;
+            if (Regex.IsMatch(name, @"^NumPad ?([0-9]|Zero|One|Two|Three|Four|Five|Six|Seven|Eight|Nine)$")) return true;
             return Named.Contains(name);
         }
     }

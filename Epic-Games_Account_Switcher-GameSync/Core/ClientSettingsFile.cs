@@ -390,8 +390,11 @@ namespace Epic_Games_Account_Switcher_GameSync
                 seen[baseKey] = seen.TryGetValue(baseKey, out var c) ? c + 1 : 1;
                 var key = seen[baseKey] == 1 ? baseKey : baseKey + "|" + seen[baseKey];
                 var label = Humanize(action) + (reverse ? " (reverse)" : "") + (seen[baseKey] == 1 ? "" : " #" + seen[baseKey]);
-                var keys = new[] { KeyName(b.Get("KeyBind1")), KeyName(b.Get("KeyBind2")) }.Where(k => !string.IsNullOrEmpty(k)).ToList();
-                Add(output, key, menu, menu == "Controller" ? sub : section, label, keys.Count == 0 ? "Not bound" : string.Join(" / ", keys));
+                var slots = new[] { KeyName(b.Get("KeyBind1")), KeyName(b.Get("KeyBind2")) };
+                var keys = slots.Where(k => !string.IsNullOrEmpty(k)).ToList();
+                // Keyboard: the two key boxes stay apart ("- / X" = only the second box), so either box counts.
+                var value = menu == "Controller" ? (keys.Count == 0 ? "Not bound" : string.Join(" / ", keys)) : KeySlots.Format(slots);
+                Add(output, key, menu, menu == "Controller" ? sub : section, label, value);
             }
         }
 

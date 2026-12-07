@@ -78,6 +78,8 @@ namespace Epic_Games_Account_Switcher_GameSync
             if (name.StartsWith("F") && int.TryParse(name.Substring(1), out var f) && f >= 1 && f <= 24) { vk = (ushort)(0x70 + f - 1); return true; }
             if (name.StartsWith("NumPad") && int.TryParse(name.Substring(6), out var n) && n >= 0 && n <= 9) { vk = (ushort)(0x60 + n); return true; }
             var words = new Dictionary<string, string> { ["Zero"] = "0", ["One"] = "1", ["Two"] = "2", ["Three"] = "3", ["Four"] = "4", ["Five"] = "5", ["Six"] = "6", ["Seven"] = "7", ["Eight"] = "8", ["Nine"] = "9" };
+            // The settings file names number-pad keys "NumPadOne".
+            if (name.StartsWith("NumPad") && words.TryGetValue(name.Substring(6), out var pad)) { vk = (ushort)(0x60 + pad[0] - '0'); return true; }
             if (words.TryGetValue(name, out var digit)) { vk = digit[0]; return true; }
             return Named.TryGetValue(name, out vk);
         }

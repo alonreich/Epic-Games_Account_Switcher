@@ -21,6 +21,8 @@ namespace Epic_Games_Account_Switcher_GameSync
         public string AccountName { get; set; }
         public DateTime UpdatedUtc { get; set; }
         public Dictionary<string, SettingValue> Settings { get; set; } = new Dictionary<string, SettingValue>();
+        /// <summary>Read from the app's kept copy because the game's own file is gone (see <see cref="SettingsSnapshots"/>).</summary>
+        public bool IsKeptCopy { get; set; }
 
         /// <summary>Adds or updates the rows that are on screen now; rows read earlier (other scroll positions) are kept.</summary>
         public void Merge(IEnumerable<SettingRow> rows, string menu, DateTime nowUtc)

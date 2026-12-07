@@ -110,6 +110,15 @@ namespace Epic_Games_Account_Switcher_Tests
                 Assert.IsNotNull(Find(window, "Refresh from Fortnite"), "REFRESH FROM FORTNITE button");
                 Assert.IsNotNull(Find(window, "Fix in game"), "FIX IN GAME button");
                 Assert.IsNotNull(Find(window, "Guide me"), "GUIDE ME button");
+                Assert.IsNotNull(Find(window, "Fix speed"), "speed picker");
+
+                // My settings (2026-12-07): the step opens its own view; with no set yet it says how to make one.
+                var mySettings = Find(window, "My settings");
+                Assert.IsNotNull(mySettings, "MY SETTINGS step");
+                ((InvokePattern)mySettings.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+                Assert.IsNotNull(Wait(() => Find(window, "No settings set yet", true), 15, "no-set hint"));
+                Assert.IsNotNull(Find(window, "Fix to my settings"), "FIX TO MY SETTINGS button");
+                Assert.IsNotNull(Find(window, "New set"), "NEW SET button");
 
                 ((WindowPattern)window.GetCurrentPattern(WindowPattern.Pattern)).Close();
                 Assert.IsTrue(app.WaitForExit(15000), "Add-on did not close.");

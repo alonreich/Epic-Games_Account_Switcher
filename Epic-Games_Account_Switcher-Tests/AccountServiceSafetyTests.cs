@@ -169,6 +169,27 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.IsFalse(Directory.Exists(Path.Combine(Globals.UserDataFolder, "EG", "Skin_Icons")), "avatars must not land inside the account folder");
         }
 
+        /// <summary>The game settings add-on's "My settings" sets go into every backup and come back on restore (2026-12-07).</summary>
+        [TestMethod]
+        public void BackupRoundTripsGameSettingsSets()
+        {
+            AccountService.SaveAccounts(new List<Account> { new Account("acc77", "Player-A1") });
+            var sets = Path.Combine(Globals.UserDataFolder, "GameSync", "settings-sets.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(sets));
+            File.WriteAllText(sets, "{\"Version\":1,\"Sets\":[{\"Id\":\"set1\",\"Name\":\"Main\"}]}");
+
+            var backup = Path.Combine(_root, "sets.egbackup");
+            AccountService.BackupAccounts(backup, null, CancellationToken.None);
+            TryDeleteDirectory(Globals.UserDataFolder);
+            Directory.CreateDirectory(Globals.UserDataFolder);
+            AccountService.RestoreAccounts(backup, CancellationToken.None);
+
+            Assert.IsTrue(File.Exists(sets), "the sets file comes back where the add-on reads it");
+            StringAssert.Contains(File.ReadAllText(sets), "\"Main\"");
+            Assert.IsFalse(File.Exists(Path.Combine(Globals.UserDataFolder, "EG", "gamesync-settings-sets.json")), "never left inside the account folder");
+            Assert.AreEqual(0, Directory.GetFiles(Globals.UserDataFolder, "settings-sets.restore_*.json").Length, "the restore copy is cleaned up");
+        }
+
         [TestMethod]
         public void LegacyPerAccountAvatarCopyMapsToShippedAvatar()
         {

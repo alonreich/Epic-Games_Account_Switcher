@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -30,6 +31,8 @@ namespace Epic_Games_Account_Switcher_GameSync
         void Wait(int ms);
         /// <summary>Where a known icon ("gear") is on screen now, found by its picture. Null when it is not there.</summary>
         (double X, double Y)? FindIcon(string name);
+        /// <summary>One screen pixel as a fraction of the game window's width (the window size differs from PC to PC).</summary>
+        double PixelWidth => 1.0 / 2560;
     }
 
     /// <summary>Thrown when the screen is not what the navigator expected: it stops instead of clicking blind.</summary>
@@ -65,9 +68,10 @@ namespace Epic_Games_Account_Switcher_GameSync
         // Around a focused row's value box: the < > arrows, and the slider bar's ends (offsets from the value box centre).
         public const double ArrowLeft = -0.0967, ArrowRight = 0.0963, BarLeft = -0.1073, BarRight = 0.1088;
         // Keyboard Controls, focused row: key slot 1 and 2.
-        public const double KeySlot1X = 0.369, KeySlot2X = 0.4313;
+        public const double KeySlot1X = 0.369, KeySlot2X = 0.4313, KeyClearX = 0.490;
 
-        private static readonly string[] PopupButtons = { "DISMISS", "CLOSE", "CONTINUE", "SKIP", "GOT IT", "NOT NOW", "LATER", "NO THANKS", "OKAY", "OK" };
+        // "KEEP PLAYING" leaves the game's idle "sleep mode" screen (seen 2026-12-07); its other button closes the game and is never clicked.
+        private static readonly string[] PopupButtons = { "KEEP PLAYING", "DISMISS", "CLOSE", "CONTINUE", "SKIP", "GOT IT", "NOT NOW", "LATER", "NO THANKS", "OKAY", "OK" };
 
         private readonly IGameScreen _screen;
         private readonly CancellationToken _ct;
@@ -80,6 +84,12 @@ namespace Epic_Games_Account_Switcher_GameSync
             _log = log ?? (_ => { });
         }
 
+        /// <summary>
+        /// Multiplies every wait (Safer 1.6, Normal 1, Faster 0.6: <see cref="FixSpeeds"/>). The screen is still read before
+        /// every click, and a reading that may come from a screen not ready yet is read again after a longer wait.
+        /// </summary>
+        public double Speed { get; set; } = 1.0;
+
         /// <summary>Labels of every row seen on each tab (the catalogue that keeps the fixer up to date when menus change).</summary>
         public Dictionary<string, HashSet<string>> SeenRows { get; } = new Dictionary<string, HashSet<string>>();
 
@@ -91,7 +101,13 @@ namespace Epic_Games_Account_Switcher_GameSync
             return _screen.Read() ?? Array.Empty<ScreenText>();
         }
 
-        private void Pause(int ms) { _ct.ThrowIfCancellationRequested(); _screen.Wait(ms); }
+        private void Pause(int ms) { _ct.ThrowIfCancellationRequested(); _screen.Wait(Math.Max(100, (int)Math.Round(ms * Speed))); }
+
+        /// <summary>A wait that is never shortened (used before deciding something from a reading that may be early).</summary>
+        private void PauseFull(int ms) { _ct.ThrowIfCancellationRequested(); _screen.Wait(Math.Max(ms, (int)Math.Round(ms * Speed))); }
+
+        /// <summary>One screen pixel across the window (slider steps are whole pixels at any window size).</summary>
+        private double Px => _screen.PixelWidth > 0 && _screen.PixelWidth < 0.01 ? _screen.PixelWidth : 1.0 / 2560;
 
         public static bool IsLobby(IReadOnlyList<ScreenText> texts) =>
             texts.Any(t => t.Y < 0.1 && InGameFix.SameText(t.Text, "PLAY")) &&
@@ -114,7 +130,8 @@ namespace Epic_Games_Account_Switcher_GameSync
 
         /// <summary>The APPLY button of the bottom bar. OCR reads its key hint with it ("A APPLY", "AAPPLY") or apart ("APPLY").</summary>
         public static ScreenText FindApply(IReadOnlyList<ScreenText> texts) =>
-            texts.Where(t => t.Y >= 0.88 && Regex.IsMatch(Regex.Replace(t.Text.ToUpperInvariant(), "[^A-Z ]", " ").Trim(), @"^(A\s*)?APPLY$"))
+            // The key icon in front of it is read as one or two stray letters: "A APPLY", "IAPPLY" (2026-12-07).
+            texts.Where(t => t.Y >= 0.88 && Regex.IsMatch(Regex.Replace(t.Text.ToUpperInvariant(), "[^A-Z ]", " ").Trim(), @"^([A-Z]{1,2}\s*)?APPLY$"))
                  .OrderByDescending(t => t.Text.Length).FirstOrDefault();
 
         private static bool Has(IReadOnlyList<ScreenText> texts, string words) =>
@@ -140,7 +157,9 @@ namespace Epic_Games_Account_Switcher_GameSync
         /// </summary>
         public static List<ScreenRow> Rows(IReadOnlyList<ScreenText> texts)
         {
-            var labels = texts.Where(t => t.X > 0.13 && t.X < 0.47 && t.Y > 0.14 && t.Y < 0.93 && t.Text.Length >= 3
+            // Left edge, not centre: short labels of a focused row ("Jump") start at ~0.10 while the section list on the left
+            // (Release-44.00 Keyboard Controls) ends before 0.08.
+            var labels = texts.Where(t => t.X - t.W / 2 > 0.08 && t.X < 0.47 && t.Y > 0.14 && t.Y < 0.93 && t.Text.Length >= 3
                                           && t.Text.Any(char.IsLower) && t.Text.Count(char.IsLetter) >= 3
                                           && t.Text.IndexOf("FPS", StringComparison.Ordinal) < 0).ToList();
             var rows = new List<ScreenRow>();
@@ -304,12 +323,19 @@ namespace Epic_Games_Account_Switcher_GameSync
 
         private void ScrollToTop()
         {
+            // Long tabs (Keyboard Controls has 100+ rows and moves about a row per 3 notches, 2026-12-07) need many turns.
             var texts = Look();
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < 40; i++)
             {
-                ScrollRows(10, texts);
+                ScrollRows(15, texts);
                 var next = Look();
-                if (Signature(next) == Signature(texts)) return;
+                if (Signature(next) == Signature(texts))
+                {
+                    // Scrolling is animated: look again after a full wait before calling it the top.
+                    PauseFull(800);
+                    next = Look();
+                    if (Signature(next) == Signature(texts)) return;
+                }
                 texts = next;
             }
         }
@@ -321,7 +347,7 @@ namespace Epic_Games_Account_Switcher_GameSync
         {
             ScrollToTop();
             string last = null;
-            for (int page = 0; page < 40; page++)
+            for (int page = 0; page < 150; page++)
             {
                 var texts = Look();
                 CheckSafe(texts);
@@ -332,9 +358,18 @@ namespace Epic_Games_Account_Switcher_GameSync
                 // Rows at the very bottom can be half hidden by the APPLY bar: scroll them up first.
                 if (best != null && best.r.Label.Y < 0.86) return best.r;
                 var sig = Signature(texts);
-                if (sig == last) return best?.r;
+                if (sig == last)
+                {
+                    // Scrolling is animated: the same rows may only mean the list has not moved yet. Look again after a full wait.
+                    PauseFull(800);
+                    texts = Look();
+                    CheckSafe(texts);
+                    if (TabTitle(texts) != tab) throw new UnexpectedScreenException("The settings tab changed by itself.");
+                    if (Signature(texts) == last) return best?.r;
+                    continue;
+                }
                 last = sig;
-                ScrollRows(-3, texts);
+                ScrollRows(-5, texts);
             }
             return null;
         }
@@ -357,11 +392,18 @@ namespace Epic_Games_Account_Switcher_GameSync
         {
             ClickText(row.Label);
             Pause(700);
-            var texts = Look();
-            CheckSafe(texts);
-            if (TabTitle(texts) != tab) throw new UnexpectedScreenException("The settings tab changed after clicking a row.");
-            var again = Rows(texts).Where(r => Math.Abs(r.Label.Y - row.Label.Y) < 0.03)
-                .OrderByDescending(r => InGameFix.LabelScore(r.Label.Text, rowLabel)).FirstOrDefault();
+            ScreenRow again = null;
+            for (int look = 0; look < 2; look++)
+            {
+                // The row moves when it gets the focus: a reading taken mid-move is read again after a full wait.
+                if (look > 0) PauseFull(700);
+                var texts = Look();
+                CheckSafe(texts);
+                if (TabTitle(texts) != tab) throw new UnexpectedScreenException("The settings tab changed after clicking a row.");
+                again = Rows(texts).Where(r => Math.Abs(r.Label.Y - row.Label.Y) < 0.03)
+                    .OrderByDescending(r => InGameFix.LabelScore(r.Label.Text, rowLabel)).FirstOrDefault();
+                if (again != null && InGameFix.LabelScore(again.Label.Text, rowLabel) >= 0.75) break;
+            }
             if (again == null || InGameFix.LabelScore(again.Label.Text, rowLabel) < 0.75)
                 throw new UnexpectedScreenException("Lost the row \"" + rowLabel + "\" after clicking it.");
             return again;
@@ -399,7 +441,15 @@ namespace Epic_Games_Account_Switcher_GameSync
                     var now = ValueAt(y)?.Text;
                     if (now == null) throw new UnexpectedScreenException("Lost the value while changing it.");
                     if (matches(now)) return true;
-                    if (now == prev) break; // end of the list
+                    if (now == prev)
+                    {
+                        // Same value: the end of the list, or a screen not redrawn yet. Look again after a full wait.
+                        PauseFull(500);
+                        now = ValueAt(y)?.Text;
+                        if (now == null) throw new UnexpectedScreenException("Lost the value while changing it.");
+                        if (matches(now)) return true;
+                        if (now == prev) break; // end of the list
+                    }
                     if (Same(now, original)) { wrapped = true; break; } // the options go round: all seen
                     if (direction != null && Math.Sign(direction(now)) != dir) break; // went past a number
                     prev = now;
@@ -436,37 +486,82 @@ namespace Epic_Games_Account_Switcher_GameSync
             double? best = null;
             double bestX = 0;
             bool below = false, above = false;
-            for (int i = 0; i < 18 && hi - lo > 0.0003; i++)
+            double loVal = double.NegativeInfinity, hiVal = double.PositiveInfinity;
+            double minSeen = double.PositiveInfinity, maxSeen = double.NegativeInfinity;
+            // A value left of a click can't be higher, nor one right of it lower (a little play allowed).
+            bool OutOfOrder(double v)
+            {
+                var slack = tolerance + (maxSeen > minSeen ? 0.02 * (maxSeen - minSeen) : 0);
+                return v < loVal - slack || v > hiVal + slack;
+            }
+            var px = Px;
+            for (int i = 0; i < 24 && hi - lo > 0.6 * px; i++)
             {
                 var mid = (lo + hi) / 2;
-                _screen.Click(mid, y);
-                Pause(300);
-                var now = InGameFix.ShownNumber(ValueAt(y)?.Text);
+                var now = ClickSlider(mid, y);
+                // OCR can misread a value the bar's marker runs through ("75.6%" read as "1", 2026-12-07): a reading that
+                // breaks the bar's order is read again, then tried one pixel over; if it still makes no sense, stop.
+                if (now.HasValue && OutOfOrder(now.Value)) { PauseFull(300); now = ReadSlider(y); }
+                if (now.HasValue && OutOfOrder(now.Value)) { mid += px; now = ClickSlider(mid, y); }
+                if (now == null) { PauseFull(300); now = ReadSlider(y); }
                 if (now == null) throw new UnexpectedScreenException("Could not read the slider.");
+                if (OutOfOrder(now.Value)) throw new UnexpectedScreenException("The slider reads out of order: " + now.Value.ToString(CultureInfo.InvariantCulture));
+                minSeen = Math.Min(minSeen, now.Value); maxSeen = Math.Max(maxSeen, now.Value);
                 reached = now.Value;
                 if (Math.Abs(now.Value - target) <= tolerance) return true;
                 if (best == null || Math.Abs(now.Value - target) < Math.Abs(best.Value - target)) { best = now; bestX = mid; }
-                if (now.Value < target) { lo = mid; below = true; } else { hi = mid; above = true; }
+                if (now.Value < target) { lo = mid; loVal = now.Value; below = true; } else { hi = mid; hiVal = now.Value; above = true; }
             }
-            // Down to a pixel with values seen on both sides: the closest one is as near as the bar goes.
-            if (best == null || !below || !above || hi - lo > 0.0006) return false;
-            // Bisection only visits some pixels: the ones right next to the best may be closer still.
-            foreach (var x in new[] { bestX - 0.0004, bestX + 0.0004 })
+            // Down to a pixel with values seen on both sides, and the closest value seen right there: it is as near as the bar goes.
+            if (best == null || !below || !above || hi - lo > 1.5 * px || bestX < lo - 3 * px || bestX > hi + 3 * px)
             {
-                _screen.Click(x, y);
-                Pause(300);
-                var now = InGameFix.ShownNumber(ValueAt(y)?.Text);
+                _log("slider stopped: best " + (best?.ToString(CultureInfo.InvariantCulture) ?? "none") + ", seen below " + below + ", above " + above + ", gap " + (hi - lo).ToString("0.0000", CultureInfo.InvariantCulture));
+                return false;
+            }
+            // Bisection only visits some pixels: the ones right next to the best (one and two pixels of this window) may be closer still.
+            foreach (var x in new[] { bestX - px, bestX + px, bestX - 2 * px, bestX + 2 * px })
+            {
+                var now = ClickSlider(x, y);
                 if (now == null) continue;
                 reached = now.Value;
                 if (Math.Abs(now.Value - target) <= tolerance) return true;
                 if (Math.Abs(now.Value - target) < Math.Abs(best.Value - target)) { best = now; bestX = x; }
             }
-            _screen.Click(bestX, y);
+            // The bar has play: the same pixel can show a neighbouring value depending on the side the pointer came from
+            // (seen 2026-12-07). So the best spot and its neighbours are tried again, and the first one that shows a value as
+            // close as the best seen is where it stays; the value is read after every click, never assumed.
+            var goal = Math.Abs(best.Value - target) + tolerance;
+            foreach (var x in new[] { bestX, bestX - px, bestX + px, bestX - 2 * px, bestX + 2 * px, bestX })
+            {
+                var now = ClickSlider(x, y);
+                if (now == null) continue;
+                reached = now.Value;
+                if (Math.Abs(now.Value - target) <= goal)
+                {
+                    _log("slider settled on " + now.Value.ToString(CultureInfo.InvariantCulture) + " (wanted " + target.ToString(CultureInfo.InvariantCulture) + ")");
+                    return true;
+                }
+            }
+            _log("slider could not settle: closest seen " + best.Value.ToString(CultureInfo.InvariantCulture) + ", wanted " + target.ToString(CultureInfo.InvariantCulture));
+            return false;
+        }
+
+        /// <summary>Clicks the slider bar at <paramref name="x"/> and reads the value it shows then. Null when unreadable.</summary>
+        private double? ClickSlider(double x, double y)
+        {
+            _screen.Click(x, y);
             Pause(300);
-            var last = InGameFix.ShownNumber(ValueAt(y)?.Text);
-            if (last == null) throw new UnexpectedScreenException("Could not read the slider.");
-            reached = last.Value;
-            return Math.Abs(last.Value - target) <= Math.Abs(best.Value - target) + tolerance;
+            var now = InGameFix.ShownNumber(ValueAt(y)?.Text);
+            _log("slider " + x.ToString("0.0000", CultureInfo.InvariantCulture) + " -> " + (now?.ToString(CultureInfo.InvariantCulture) ?? "unreadable"));
+            return now;
+        }
+
+        /// <summary>Reads the slider's value again without clicking.</summary>
+        private double? ReadSlider(double y)
+        {
+            var now = InGameFix.ShownNumber(ValueAt(y)?.Text);
+            _log("slider read again -> " + (now?.ToString(CultureInfo.InvariantCulture) ?? "unreadable"));
+            return now;
         }
 
         /// <summary>Puts a key in a binding slot: click the slot, wait for "Press Any Key", press the key.</summary>
@@ -475,14 +570,30 @@ namespace Epic_Games_Account_Switcher_GameSync
             _screen.Click(slot == 0 ? KeySlot1X : KeySlot2X, row.Label.Y);
             Pause(700);
             var texts = Look();
+            if (!Has(texts, "Press Any Key")) { PauseFull(700); texts = Look(); }
             if (!Has(texts, "Press Any Key")) throw new UnexpectedScreenException("The key box did not open.");
             if (!_screen.Press(key)) { _screen.Press("Escape"); Pause(500); return false; }
             Pause(800);
             texts = Look();
+            if (Has(texts, "Press Any Key")) { PauseFull(800); texts = Look(); }
             if (Has(texts, "Press Any Key")) { _screen.Press("Escape"); Pause(500); return false; }
             // A question (for example: this key is used by another action) is never answered: stop and drop the change.
             if (TabTitle(texts) == null) throw new UnexpectedScreenException("The game asked something after the key press: " + string.Join(" ", texts.Take(6).Select(t => t.Text)));
             return true;
+        }
+
+        /// <summary>Empties both key boxes of a focused Keyboard Controls row (its X button), then checks the settings screen is still there.</summary>
+        public void ClearKeys(ScreenRow row)
+        {
+            _log("clear keys of '" + row.Label.Text + "'");
+            _screen.Click(KeyClearX, row.Label.Y);
+            Pause(700);
+            var texts = Look();
+            if (TabTitle(texts) == null) { PauseFull(700); texts = Look(); }
+            CheckSafe(texts);
+            // A question is never answered: stop and drop the change.
+            if (TabTitle(texts) == null) throw new UnexpectedScreenException("The game asked something after clearing keys: " + string.Join(" ", texts.Take(6).Select(t => t.Text)));
+            if (Has(texts, "Press Any Key")) { _screen.Press("Escape"); Pause(500); throw new UnexpectedScreenException("A key box opened instead of clearing the keys."); }
         }
 
         /// <summary>Presses APPLY (bottom bar) and checks it went away. False when there was nothing to apply.</summary>
@@ -493,7 +604,7 @@ namespace Epic_Games_Account_Switcher_GameSync
             if (apply == null) return false;
             ClickText(apply);
             Pause(1500);
-            if (FindApply(Look()) != null) throw new UnexpectedScreenException("APPLY did not take.");
+            if (FindApply(Look()) != null) { PauseFull(1500); if (FindApply(Look()) != null) throw new UnexpectedScreenException("APPLY did not take."); }
             return true;
         }
     }

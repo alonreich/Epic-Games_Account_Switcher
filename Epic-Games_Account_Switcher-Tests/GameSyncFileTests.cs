@@ -51,7 +51,7 @@ namespace Epic_Games_Account_Switcher_Tests
         });
 
         /// <summary>A settings file like the game writes, with the given push-to-talk key, music volume and HUD scale.</summary>
-        private static byte[] BuildFile(string pushToTalk, float music, float hud, bool autoPickup, bool withMusic = true)
+        private static byte[] BuildFile(string pushToTalk, float music, float hud, bool autoPickup, bool withMusic = true, string pushToTalk2 = "None")
         {
             var stream = Bytes(w =>
             {
@@ -62,7 +62,7 @@ namespace Epic_Games_Account_Switcher_Tests
                 Prop(w, "HitFeedbackMode", Enum("EHitFeedbackMode"), Bytes(v => Str(v, "EHitFeedbackMode::HitAndIcon")));
                 if (withMusic)
                     Prop(w, "BusNameVolumesMap", new T("MapProperty", Name, Float), Bytes(v => { v.Write(0); v.Write(1); Str(v, "CB_Slider_Music"); v.Write(music); }));
-                var binds = new[] { Binding("PushToTalk", pushToTalk, "None", 1f), Binding("MoveForward", "W", "Up", 1f), Binding("MoveForward", "S", "Down", -1f) };
+                var binds = new[] { Binding("PushToTalk", pushToTalk, pushToTalk2, 1f), Binding("MoveForward", "W", "Up", 1f), Binding("MoveForward", "S", "Down", -1f) };
                 var array = Bytes(v => { v.Write(binds.Length); foreach (var b in binds) v.Write(b); });
                 var bindings = Bytes(v => { Prop(v, "UserActionBindings", new T("ArrayProperty", Struct("FortActionKeyMapping")), array); End(v); });
                 Prop(w, "UserBindingsPerSubGame", new T("MapProperty", Enum("ESubGame"), Struct("FortUserActionBindings")),
@@ -148,6 +148,42 @@ namespace Epic_Games_Account_Switcher_Tests
 
                 var todo = SettingsCompare.BuildTodo(diffs.Values, null, new Dictionary<string, string> { ["kbd|ESubGame::Athena|PushToTalk"] = "T" }, readings[1]);
                 Assert.AreEqual("LeftAlt", todo.Single(t => t.Key == "kbd|ESubGame::Athena|PushToTalk").From);
+            }
+            finally { try { Directory.Delete(dir, true); } catch { } }
+        }
+
+        /// <summary>The two key boxes stay apart: a key only in the second box reads "- / X", so either box counts (2026-12-07).</summary>
+        [TestMethod]
+        public void File_KeyOnlyInSecondBoxKeepsItsPlace()
+        {
+            var flat = Flat(BuildFile("None", 0.7f, 0.6f, true, pushToTalk2: "T"));
+            Assert.AreEqual("- / T", flat["kbd|ESubGame::Athena|PushToTalk"].Value);
+            CollectionAssert.AreEqual(new string[] { null, "T" }, KeySlots.Parse("- / T"));
+            Assert.AreEqual("Not bound", Flat(BuildFile("None", 0.7f, 0.6f, true))["kbd|ESubGame::Athena|PushToTalk"].Value);
+        }
+
+        /// <summary>The app keeps its own copy of each account's file, and shows it when Fortnite's file is gone (a new season empties that folder).</summary>
+        [TestMethod]
+        public void Snapshots_KeepTheLastScanWhenTheGameFileIsGone()
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "egas_snap_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                var game = Path.Combine(dir, "ClientSettings.Sav");
+                var copies = Path.Combine(dir, "snapshots");
+                File.WriteAllBytes(game, BuildFile("T", 0.7f, 0.6f, true));
+                var first = SettingsSnapshots.Read("abc123", "Player-A1", game, copies);
+                Assert.IsFalse(first.IsKeptCopy);
+                Assert.IsTrue(File.Exists(Path.Combine(copies, "abc123.sav")), "a copy is kept");
+
+                File.Delete(game);
+                var kept = SettingsSnapshots.Read("abc123", "Player-A1", game, copies);
+                Assert.IsNotNull(kept, "the kept copy stands in");
+                Assert.IsTrue(kept.IsKeptCopy);
+                Assert.AreEqual("T", kept.Settings["kbd|ESubGame::Athena|PushToTalk"].Value);
+
+                Assert.IsNull(SettingsSnapshots.Read("..\\evil", "X", game, copies), "an unsafe id is never a path");
             }
             finally { try { Directory.Delete(dir, true); } catch { } }
         }

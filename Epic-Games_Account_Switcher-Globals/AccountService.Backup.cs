@@ -48,6 +48,10 @@ namespace Epic_Games_Account_Switcher_Globals
         private const string BackupSkinFolder = "Skin_Icons";
         private const string BackupCustomSkinFolder = "Skin_Icons/Custom";
 
+        /// <summary>The game settings add-on's sets file, and its name inside a backup.</summary>
+        internal static string SettingsSetsPath => Path.Combine(Globals.UserDataFolder, "GameSync", "settings-sets.json");
+        internal const string SettingsSetsEntry = "gamesync-settings-sets.json";
+
         public static void BackupAccounts(string zip, Action<string> log = null, CancellationToken cancellationToken = default)
         {
             BackupAccounts(zip, null, BackupProtectionMode.CurrentUser, log, cancellationToken);
@@ -83,6 +87,8 @@ namespace Epic_Games_Account_Switcher_Globals
                         {
                             var settingsPath = Path.Combine(Globals.UserDataFolder, "appsettings.json");
                             if (AddFileToArchive(archive, settingsPath, "appsettings.json")) fileCount++;
+                            // The game settings add-on's "My settings" sets (user decision 2026-12-07: always in backups).
+                            if (AddFileToArchive(archive, SettingsSetsPath, SettingsSetsEntry)) fileCount++;
 
                             foreach (var account in accounts)
                             {
@@ -186,6 +192,13 @@ namespace Epic_Games_Account_Switcher_Globals
                     settingsCopy = Path.Combine(Globals.UserDataFolder, "appsettings.restore_" + GetShortId() + ".json");
                     File.Move(stagedSettings, settingsCopy);
                 }
+                var stagedSets = Path.Combine(staging, SettingsSetsEntry);
+                string setsCopy = null;
+                if (File.Exists(stagedSets))
+                {
+                    setsCopy = Path.Combine(Globals.UserDataFolder, "settings-sets.restore_" + GetShortId() + ".json");
+                    File.Move(stagedSets, setsCopy);
+                }
 
                 foreach (var a in accs)
                 {
@@ -230,6 +243,11 @@ namespace Epic_Games_Account_Switcher_Globals
                         File.Copy(settingsCopy, Path.Combine(Globals.UserDataFolder, "appsettings.json"), true);
                         AppSettings.LoadSettings();
                     }
+                    if (setsCopy != null)
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(SettingsSetsPath));
+                        File.Copy(setsCopy, SettingsSetsPath, true);
+                    }
 
                     // The user chose to replace the account list with the backup, so an unreadable old list may be overwritten.
                     lock (AccountsFileLock) _accountsFileUnreadableAndUnsaved = false;
@@ -263,6 +281,7 @@ namespace Epic_Games_Account_Switcher_Globals
                 finally
                 {
                     if (settingsCopy != null && File.Exists(settingsCopy)) try { File.Delete(settingsCopy); } catch { }
+                    if (setsCopy != null && File.Exists(setsCopy)) try { File.Delete(setsCopy); } catch { }
                 }
                 if (rollbackAvailable && Directory.Exists(rb)) try { Globals.ForceDeleteDirectory(rb); } catch { }
             }
@@ -306,7 +325,8 @@ namespace Epic_Games_Account_Switcher_Globals
                 {
                     foreach (var dir in Directory.GetDirectories(Globals.UserDataFolder, "EG_restore_*"))
                         try { Globals.ForceDeleteDirectory(dir); Globals.WriteToLog("[RESTORE] Removed leftover staging folder " + Path.GetFileName(dir)); } catch { }
-                    foreach (var file in Directory.GetFiles(Globals.UserDataFolder, "appsettings.restore_*.json"))
+                    foreach (var file in Directory.GetFiles(Globals.UserDataFolder, "appsettings.restore_*.json")
+                                 .Concat(Directory.GetFiles(Globals.UserDataFolder, "settings-sets.restore_*.json")))
                         try { File.Delete(file); } catch { }
                 }
             }

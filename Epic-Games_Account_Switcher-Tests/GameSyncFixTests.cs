@@ -36,8 +36,8 @@ namespace Epic_Games_Account_Switcher_Tests
                 Todo("MouseSensitivityX", "0.0025", "0.0058"),
                 Todo("SomeChoice", "Low", "High"),
                 Todo("bShowSomething", "On", ClientSettingsFile.GameDefault),
-                Todo("kbd|ESubGame::Invalid|MoveForward", "W", "W / Up"),
-                Todo("kbd|ESubGame::Invalid|MoveForward|rev", "S", "Down"),
+                Todo("kbd|ESubGame::Athena|MoveForward", "W", "W / Up"),
+                Todo("kbd|ESubGame::Athena|MoveForward|rev", "S", "Down"),
             }, Reading(), new LearnedMap(), skipped);
 
             Assert.AreEqual(0, skipped.Count, string.Join("; ", skipped.Select(s => s.Key + ": " + s.Detail)));
@@ -56,7 +56,7 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.AreEqual(FixKind.Choice, steps.Single(s => s.Key == "SomeChoice").Kind);
             Assert.AreEqual("Off", steps.Single(s => s.Key == "bShowSomething").TargetText, "The game stores only changed values, so a stored On means the default is Off.");
 
-            var fwd = steps.Single(s => s.Key == "kbd|ESubGame::Invalid|MoveForward");
+            var fwd = steps.Single(s => s.Key == "kbd|ESubGame::Athena|MoveForward");
             Assert.AreEqual(FixKind.Key, fwd.Kind);
             CollectionAssert.AreEqual(new string[] { null, "Up" }, fwd.Keys, "Slot 1 already has W: only slot 2 changes.");
             Assert.AreEqual("KEYBOARD CONTROLS", fwd.Tab);
@@ -73,15 +73,16 @@ namespace Epic_Games_Account_Switcher_Tests
                 Todo("part|JamSettingsPartition.bX", "On", "Off"),
                 Todo("hud|layout", "Custom (abc123)", ClientSettingsFile.GameDefault),
                 Todo("SomeNumber", "0.5", ClientSettingsFile.GameDefault),
-                Todo("kbd|ESubGame::Invalid|Fire", "LeftMouseButton", "F"),
-                Todo("kbd|ESubGame::Invalid|Jump", "SpaceBar", "LeftMouseButton"),
-                Todo("kbd|ESubGame::Invalid|Crouch", "LeftControl / C", "LeftControl"),
-                Todo("kbd|ESubGame::Athena|Crouch", "C", "X"),
+                Todo("kbd|ESubGame::Athena|Fire", "LeftMouseButton", "F"),
+                Todo("kbd|ESubGame::Athena|Jump", "SpaceBar", "LeftMouseButton"),
+                Todo("kbd|ESubGame::Athena|Crouch", "LeftControl / C", "LeftControl"),
+                Todo("kbd|ESubGame::Invalid|Crouch", "C", "X"),
             }, Reading(), new LearnedMap(), skipped);
 
-            Assert.AreEqual(1, steps.Count, "Only Fire (keyboard key F into slot 1) is doable.");
-            Assert.AreEqual("kbd|ESubGame::Invalid|Fire", steps[0].Key);
-            Assert.AreEqual(7, skipped.Count);
+            Assert.AreEqual(2, steps.Count, "Fire (keyboard key F into slot 1) and Crouch (remove C: clear, then set what stays).");
+            Assert.AreEqual("kbd|ESubGame::Athena|Fire", steps[0].Key);
+            Assert.IsTrue(steps[1].ClearFirst, "removing a key clears the action first (2026-12-07)");
+            Assert.AreEqual(6, skipped.Count);
             Assert.IsTrue(skipped.All(s => s.Outcome == FixOutcome.Skipped && !string.IsNullOrWhiteSpace(s.Detail)));
         }
 
@@ -205,6 +206,9 @@ namespace Epic_Games_Account_Switcher_Tests
             public bool Pending;
             public int Applies;
             public List<string> Clicks = new List<string>();
+            public int ScreenWidth;   // > 0: clicks land on whole pixels of a window this wide
+            public bool SliderPlay;   // the bar has play (seen in the 2026-12-07 game): the value depends on the side the pointer came from
+            public Func<string, string> Misread; // what OCR makes of a shown value (null: read right)
             private const int Visible = 8;
 
             private double RowY(int i) => 0.25 + 0.083 * (i - Offset);
@@ -213,6 +217,8 @@ namespace Epic_Games_Account_Switcher_Tests
             public IReadOnlyList<ScreenText> Read()
             {
                 var t = new List<ScreenText>();
+                if (Screen == "sleep") { t.Add(new ScreenText("FORTNITE IS IN SLEEP MODE", 0.5, 0.3)); t.Add(new ScreenText("KEEP PLAYING", 0.45, 0.6)); t.Add(new ScreenText("CLOSE FORTNITE", 0.55, 0.6)); return t; }
+                if (Screen == "keyquestion") { t.Add(new ScreenText("KEY ALREADY IN USE", 0.5, 0.3)); t.Add(new ScreenText("OKAY", 0.5, 0.7)); return t; }
                 if (Screen == "refund") { t.Add(new ScreenText("REFUND", 0.5, 0.3)); t.Add(new ScreenText(Tab, 0.6, 0.095)); return t; }
                 if (Screen == "question")
                 {
@@ -236,6 +242,7 @@ namespace Epic_Games_Account_Switcher_Tests
                     var focused = Focused != null;
                     t.Add(new ScreenText(rows[i].Label, focused ? 0.17 : 0.33, y, 0.12));
                     var shown = rows[i].Shown ?? rows[i].Keys[0];
+                    if (shown != null && Misread != null) shown = Misread(shown);
                     if (shown != null) t.Add(new ScreenText(shown, focused ? 0.412 : 0.515, y, 0.03));
                     // OCR reads the focused row's arrows as text too: "<" and ">" misread as "1".
                     if (rows[i] == Focused && rows[i].Options != null) { t.Add(new ScreenText("<", 0.3169, y, 0.01)); t.Add(new ScreenText("1", 0.5099, y, 0.01)); }
@@ -250,6 +257,12 @@ namespace Epic_Games_Account_Switcher_Tests
             public void Click(double x, double y)
             {
                 Clicks.Add(Screen + " " + x.ToString("0.###", CultureInfo.InvariantCulture) + "," + y.ToString("0.###", CultureInfo.InvariantCulture));
+                if (Screen == "sleep")
+                {
+                    if (Math.Abs(x - 0.55) < 0.02 && Math.Abs(y - 0.6) < 0.02) Screen = "closed";
+                    if (Math.Abs(x - 0.45) < 0.02 && Math.Abs(y - 0.6) < 0.02) Screen = "lobby";
+                    return;
+                }
                 if (Screen == "lobby")
                 {
                     if (Popup && Math.Abs(y - 0.85) < 0.02) { Popup = false; return; }
@@ -274,9 +287,17 @@ namespace Epic_Games_Account_Switcher_Tests
                     if (Focused == null || x < 0.3 && r != Focused) { if (x < 0.4) Focused = r; return; }
                     if (r != Focused) { Focused = r; return; }
                     if (r.Slider != null && x > 0.412 + SettingsNavigator.BarLeft && x < 0.412 + SettingsNavigator.BarRight)
-                    { r.Pos = (x - (0.412 + SettingsNavigator.BarLeft)) / (SettingsNavigator.BarRight - SettingsNavigator.BarLeft); Pending = true; return; }
+                    {
+                        // A real click lands on a whole screen pixel; with play, the bar stops one pixel further when moved left.
+                        var range = SettingsNavigator.BarRight - SettingsNavigator.BarLeft;
+                        var px = ScreenWidth > 0 ? Math.Round(x * ScreenWidth) / ScreenWidth : x;
+                        var pos = (px - (0.412 + SettingsNavigator.BarLeft)) / range;
+                        if (SliderPlay && ScreenWidth > 0 && pos < r.Pos) pos += 1.0 / (range * ScreenWidth);
+                        r.Pos = pos; Pending = true; return;
+                    }
                     if (r.Options != null && Math.Abs(x - (0.412 + SettingsNavigator.ArrowRight)) < 0.01 && (Wrap || r.Index < r.Options.Length - 1)) { r.Index = (r.Index + 1) % r.Options.Length; Pending = true; return; }
                     if (r.Options != null && Math.Abs(x - (0.412 + SettingsNavigator.ArrowLeft)) < 0.01 && (Wrap || r.Index > 0)) { r.Index = (r.Index + r.Options.Length - 1) % r.Options.Length; Pending = true; return; }
+                    if (Math.Abs(x - SettingsNavigator.KeyClearX) < 0.01 && r.Keys.Any(k => k != null)) { r.Keys = new string[2]; Pending = true; return; }
                     if (Math.Abs(x - SettingsNavigator.KeySlot1X) < 0.01) PromptSlot = 0;
                     if (Math.Abs(x - SettingsNavigator.KeySlot2X) < 0.01) PromptSlot = 1;
                     return;
@@ -285,7 +306,14 @@ namespace Epic_Games_Account_Switcher_Tests
 
             public bool Press(string key)
             {
-                if (PromptSlot >= 0) { if (key != "Escape") { Focused.Keys[PromptSlot] = key; Pending = true; } PromptSlot = -1; return true; }
+                if (PromptSlot >= 0)
+                {
+                    // A key another action of the tab has: the game asks a question (the navigator must never get here).
+                    if (key != "Escape" && Current.Any(r => r != Focused && r.Keys.Contains(key))) { PromptSlot = -1; Screen = "keyquestion"; return true; }
+                    if (key != "Escape") { Focused.Keys[PromptSlot] = key; Pending = true; }
+                    PromptSlot = -1;
+                    return true;
+                }
                 if (key == "Escape" && Screen == "settings") { if (Focused != null) Focused = null; else if (Pending) Screen = "question"; else Screen = "lobby"; }
                 if (key == "Escape" && Screen == "menu") Screen = "lobby";
                 return true;
@@ -296,7 +324,9 @@ namespace Epic_Games_Account_Switcher_Tests
                 Offset = Math.Max(0, Math.Min(Math.Max(0, Current.Count - Visible), Offset - notches));
             }
 
-            public void Wait(int ms) { }
+            public List<int> Waits = new List<int>();
+            public void Wait(int ms) => Waits.Add(ms);
+            public double PixelWidth => ScreenWidth > 0 ? 1.0 / ScreenWidth : 1.0 / 2560;
 
             public bool AvatarDead;          // the game ignores the avatar click
             public (double X, double Y)? FindIcon(string name) => Screen == "menu" && name == "gear" ? (SettingsNavigator.GearX, SettingsNavigator.GearY) : ((double, double)?)null;
@@ -450,6 +480,80 @@ namespace Epic_Games_Account_Switcher_Tests
         }
 
         [TestMethod]
+        public void Navigator_FindsApplyAsOcrReadsIt()
+        {
+            foreach (var read in new[] { "APPLY", "A APPLY", "IAPPLY", "[A] APPLY", "AI APPLY" })
+                Assert.IsNotNull(SettingsNavigator.FindApply(new[] { new ScreenText(read, 0.624, 0.945) }), read);
+            foreach (var read in new[] { "APPLY NOW TO WIN", "REAPPLY TO CREW", "APPLIED" })
+                Assert.IsNull(SettingsNavigator.FindApply(new[] { new ScreenText(read, 0.624, 0.945) }), read);
+            Assert.IsNull(SettingsNavigator.FindApply(new[] { new ScreenText("APPLY", 0.5, 0.5) }), "Only in the bottom bar.");
+        }
+
+        [TestMethod]
+        public void Navigator_SliderMisreadIsReadAgainNeverSettledOn()
+        {
+            // 2026-12-07: OCR read "75.6%" as "1" once, the search went the wrong way and settled 10 points off the target.
+            const int width = 1920;
+            const double barPixels = (SettingsNavigator.BarRight - SettingsNavigator.BarLeft) * width;
+            FakeGame Setup(Func<string, string> misread)
+            {
+                var g = Game();
+                g.ScreenWidth = width;
+                g.Rows["GAME"] = new List<FakeGame.Row> { new FakeGame.Row { Label = "Targeting Sensitivity", Pos = 0.551, Slider = p => Math.Round(Math.Floor(p * barPixels + 1e-6) * 100 / barPixels, 1) } };
+                g.Misread = misread;
+                return g;
+            }
+
+            // One misread: read again, then go on and reach the target.
+            var once = true;
+            var g1 = Setup(s =>
+            {
+                if (!once || !s.StartsWith("7")) return s;
+                once = false;
+                return "1";
+            });
+            var nav = new SettingsNavigator(g1);
+            nav.WaitForLobby(TimeSpan.FromSeconds(5));
+            nav.OpenSettings();
+            nav.SelectTab("GAME");
+            Assert.IsTrue(nav.SetSlider(FocusRow(nav, "Targeting Sensitivity", "GAME"), 60.0, 0.05, out var reached));
+            Assert.AreEqual(60.0, reached, 0.5);
+            Assert.IsFalse(once, "The misread was met.");
+
+            // Always misread there: stop instead of settling somewhere else.
+            var g2 = Setup(s => s.StartsWith("7") ? "1" : s);
+            nav = new SettingsNavigator(g2);
+            nav.WaitForLobby(TimeSpan.FromSeconds(5));
+            nav.OpenSettings();
+            nav.SelectTab("GAME");
+            var row = FocusRow(nav, "Targeting Sensitivity", "GAME");
+            Assert.ThrowsException<UnexpectedScreenException>(() => nav.SetSlider(row, 60.0, 0.05, out _));
+        }
+
+        [TestMethod]
+        public void Navigator_SliderWithPlayAtFullHdStillSettles()
+        {
+            // Like Targeting Sensitivity at 1920 wide (2026-12-07): one pixel is ~0.25%, and a pixel shows a different value
+            // depending on the side the pointer came from. Every value from 54 to 61 must still settle within a pixel.
+            const int width = 1920;
+            const double barPixels = (SettingsNavigator.BarRight - SettingsNavigator.BarLeft) * width;
+            for (var target = 54.0; target <= 61.0; target += 0.5)
+            {
+                var g = Game();
+                g.ScreenWidth = width;
+                g.SliderPlay = true;
+                g.Rows["GAME"] = new List<FakeGame.Row> { new FakeGame.Row { Label = "Targeting Sensitivity", Pos = 0.6, Slider = p => Math.Round(Math.Floor(p * barPixels + 1e-6) * 100 / barPixels, 1) } };
+                var nav = new SettingsNavigator(g);
+                nav.WaitForLobby(TimeSpan.FromSeconds(5));
+                nav.OpenSettings();
+                nav.SelectTab("GAME");
+                Assert.IsTrue(nav.SetSlider(FocusRow(nav, "Targeting Sensitivity", "GAME"), target, 0.05, out var reached), "Target " + target);
+                Assert.AreEqual(target, reached, 0.5, "Within two pixels of " + target);
+                Assert.AreEqual(reached, g.Rows["GAME"][0].Slider(g.Rows["GAME"][0].Pos), 1e-9, "The screen is left on the value reported.");
+            }
+        }
+
+        [TestMethod]
         public void Log_OnlyASaveAskedForAfterApplyCounts()
         {
             var since = new DateTime(2026, 12, 4, 15, 36, 10, DateTimeKind.Utc);
@@ -475,6 +579,91 @@ namespace Epic_Games_Account_Switcher_Tests
             var row = FocusRow(nav, "Move Forward", "KEYBOARD CONTROLS");
             Assert.IsTrue(nav.SetKey(row, 1, "Up"));
             CollectionAssert.AreEqual(new[] { "W", "Up" }, g.Rows["KEYBOARD CONTROLS"][0].Keys);
+        }
+
+        [TestMethod]
+        public void Navigator_ClearsKeysThenSetsAKeyAnotherActionGaveUp()
+        {
+            var g = Game();
+            g.Rows["KEYBOARD CONTROLS"].Add(new FakeGame.Row { Label = "Crouch", Keys = new[] { "LeftControl", "C" } });
+            g.Rows["KEYBOARD CONTROLS"].Add(new FakeGame.Row { Label = "Jump", Keys = new[] { "SpaceBar", null } });
+            var nav = new SettingsNavigator(g);
+            nav.WaitForLobby(TimeSpan.FromSeconds(5));
+            nav.OpenSettings();
+            nav.SelectTab("KEYBOARD CONTROLS");
+            // Pressing a key another action has makes the game ask a question: never answered, the navigator stops.
+            Assert.ThrowsException<UnexpectedScreenException>(() => nav.SetKey(FocusRow(nav, "Jump", "KEYBOARD CONTROLS"), 1, "C"));
+
+            g = Game();
+            g.Rows["KEYBOARD CONTROLS"].Add(new FakeGame.Row { Label = "Crouch", Keys = new[] { "LeftControl", "C" } });
+            g.Rows["KEYBOARD CONTROLS"].Add(new FakeGame.Row { Label = "Jump", Keys = new[] { "SpaceBar", null } });
+            nav = new SettingsNavigator(g);
+            nav.WaitForLobby(TimeSpan.FromSeconds(5));
+            nav.OpenSettings();
+            nav.SelectTab("KEYBOARD CONTROLS");
+            // The fixer's order: clear the action giving the key up, put back what it keeps, then the other action takes it.
+            nav.ClearKeys(FocusRow(nav, "Crouch", "KEYBOARD CONTROLS"));
+            Assert.IsTrue(nav.SetKey(FocusRow(nav, "Crouch", "KEYBOARD CONTROLS"), 0, "LeftControl"));
+            Assert.IsTrue(nav.SetKey(FocusRow(nav, "Jump", "KEYBOARD CONTROLS"), 1, "C"));
+            CollectionAssert.AreEqual(new[] { "LeftControl", null }, g.Rows["KEYBOARD CONTROLS"][1].Keys);
+            CollectionAssert.AreEqual(new[] { "SpaceBar", "C" }, g.Rows["KEYBOARD CONTROLS"][2].Keys);
+            Assert.IsTrue(nav.Apply());
+        }
+
+        [TestMethod]
+        public void Navigator_LeavesSleepModeWithKeepPlayingNeverClose()
+        {
+            var g = Game();
+            g.Screen = "sleep";
+            var nav = new SettingsNavigator(g);
+            nav.WaitForLobby(TimeSpan.FromSeconds(5));
+            nav.OpenSettings();
+            Assert.AreEqual("settings", g.Screen, "KEEP PLAYING, then on to the settings");
+            Assert.IsFalse(g.Clicks.Any(c => c.StartsWith("sleep 0.55")), "CLOSE FORTNITE is never clicked");
+        }
+
+        [TestMethod]
+        public void Navigator_SpeedOnlyChangesTheWaits()
+        {
+            int[] Run(double speed)
+            {
+                var g = Game();
+                var nav = new SettingsNavigator(g) { Speed = speed };
+                nav.WaitForLobby(TimeSpan.FromSeconds(5));
+                nav.OpenSettings();
+                nav.SelectTab("MOUSE AND KEYBOARD");
+                Assert.IsTrue(nav.SetByArrows(FocusRow(nav, "Invert Mouse View", "MOUSE AND KEYBOARD"), s => s == "On"));
+                Assert.IsTrue(nav.Apply());
+                Assert.AreEqual("On", g.Rows["MOUSE AND KEYBOARD"][0].Shown);
+                return g.Waits.ToArray();
+            }
+            var normal = Run(1.0);
+            var safer = Run(1.6);
+            var faster = Run(0.6);
+            Assert.AreEqual(normal.Length, faster.Length, "Faster does every step and every look Normal does.");
+            Assert.AreEqual(normal.Length, safer.Length);
+            Assert.IsTrue(faster.Sum() < normal.Sum() && normal.Sum() < safer.Sum());
+            Assert.IsTrue(faster.All(w => w >= 100), "never a wait of nothing");
+        }
+
+        [TestMethod]
+        public void Navigator_SliderSettlesAtAnyWindowWidth()
+        {
+            // The window size differs from PC to PC (the user's went from 2560 to 1920 wide): steps are whole pixels of this window.
+            foreach (var width in new[] { 1280, 1920, 2560, 3840 })
+            {
+                var barPixels = (SettingsNavigator.BarRight - SettingsNavigator.BarLeft) * width;
+                var g = Game();
+                g.ScreenWidth = width;
+                g.SliderPlay = true;
+                g.Rows["GAME"] = new List<FakeGame.Row> { new FakeGame.Row { Label = "Targeting Sensitivity", Pos = 0.6, Slider = p => Math.Round(Math.Floor(p * barPixels + 1e-6) * 100 / barPixels, 1) } };
+                var nav = new SettingsNavigator(g);
+                nav.WaitForLobby(TimeSpan.FromSeconds(5));
+                nav.OpenSettings();
+                nav.SelectTab("GAME");
+                Assert.IsTrue(nav.SetSlider(FocusRow(nav, "Targeting Sensitivity", "GAME"), 55.0, 0.05, out var reached), "width " + width);
+                Assert.AreEqual(55.0, reached, 2 * 100 / barPixels + 0.05, "within two pixels at " + width);
+            }
         }
 
         [TestMethod]

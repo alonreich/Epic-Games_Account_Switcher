@@ -13,6 +13,33 @@ AGENT / DEVELOPER RULES (mandatory, see project_structure.txt section 6)
 -->
 
 ## [Unreleased]
+### Added
+- Game add-on "My settings" (user decisions 2026-12-07): new step 2 MY SETTINGS in `GameSyncWindow` (`GameSyncViewModel.Sets.cs`) with named settings sets kept in `<user data>\GameSync\settings-sets.json` (`Core\SettingsSets.cs`: `SettingsSet`, `SettingsSetStore`, `SetLogic`, `SettingCatalog`, `KeySlots`). A set starts as a copy of one account, is edited in the app without the game (all settings grouped by the game's tabs, search, toggles / numbers as the game shows them / choices / two key boxes per action with clear buttons, per-setting "leave alone"; layouts, controller buttons, keys bound to a mouse button, other modes and the PC's Video values shown greyed, view only). Each account row has a Set picker and an "out of step" count; a new scan never changes a set (new settings are added as "leave alone"). A key picked for one action is taken off the others of the same mode, with KEEP BOTH to share it. FIX TO MY SETTINGS lists per account what differs from its set, then START fixes account after account (`SetWork`).
+  - Public: New "My settings" step: set up the Fortnite settings you want once in the app, then fix every account to them.
+- Game add-on speed Safer / Normal / Faster (`FixSpeed`, `SettingsNavigator.Speed`, saved in the sets file): only the waits change (×1.6 / ×1 / ×0.6, at least 100 ms); every step still reads the screen first, a reading that may come from a screen not ready yet is read again after a full wait (`PauseFull`: value that did not change, key box, row focus, APPLY, end of a scrolled list), and every change is still checked in the settings file.
+  - Public: Choose how fast fixing in the game goes: safer, normal or faster.
+- The add-on keeps its own copy of each account's settings file (`Core\SettingsSetsSupport.cs` `SettingsSnapshots`, `<user data>\GameSync\snapshots`) and shows it when Fortnite's own file is gone (a new season empties that folder); FIX IN GAME still checks only the game's file. The Video tab's main values are read from GameUserSettings.ini for information (`VideoSettings`).
+  - Public: The add-on remembers each account's last scanned settings even when Fortnite clears its own copy.
+- Keys can be removed and moved: `InGameFix.PlanKey` plans a removal as "clear the row (its X button, `SettingsNavigator.ClearKeys`), then set what stays" (`FixStep.ClearFirst`); an action giving a key up to another in the same run is cleared first (`ResolveKeyClashes`), and all clears of a tab are done before any key is set (`FortniteFixer.DoBatch`; such a tab goes as one batch). UNDO of an added key clears and restores the old keys. Keyboard values keep both boxes apart (`ClientSettingsFile.AddBindings`: "- / X" = only the second box).
+  - Public: Fixing can now remove a key from an action and move keys between actions.
+- Settings sets are part of every backup (`AccountService.BackupAccounts` entry `gamesync-settings-sets.json`; `RestoreAccounts` moves it out of the staging folder and puts it back in `GameSync\` after the swap; leftovers cleaned by `RecoverInterruptedRestore`).
+  - Public: Backups now include your game settings sets.
+### Fixed
+- FIX IN GAME changes the Battle Royale key bindings (`InGameFix.KeyMode` = `ESubGame::Athena`): checked live on Release-44.00, a key set on the Keyboard Controls screen is saved there, not in the "all modes" list the fixer used to target (which therefore never matched and was put back). Keys of a key another action keeps are shared, not skipped (the game's own defaults share keys between contexts).
+  - Public: Fixing keyboard keys in the game works on the new Fortnite season.
+- Keyboard Controls rows with short names (Jump, Reload) are found again: `SettingsNavigator.Rows` filters labels by their left edge (focused rows start at ~0.10 of the width on Release-44.00); scrolling to the top and through long tabs goes far enough for 400+ rows (about a row per 3 wheel notches) and looks again before deciding the list ended.
+  - Public: Fixing finds every keyboard action again, also far down the list.
+- The game's idle "sleep mode" screen no longer stops a fix: `SettingsNavigator` presses KEEP PLAYING (CLOSE FORTNITE is never clicked).
+  - Public: Fixing goes on when Fortnite has gone idle in the meantime.
+- Slider and key steps use whole pixels of the real game window (`IGameScreen.PixelWidth`, `LiveGameScreen`), so the screen size no longer matters.
+  - Public: Fixing sliders works at any screen resolution.
+- Game add-on slider setting on the new Fortnite season (Release-44.00, menus re-measured 2026-12-07 at 1920x1080): `SettingsNavigator.SetSlider` now tries the closest pixels again until one shows the closest value seen (the bar has play: the same pixel shows a neighbouring value depending on the side the pointer came from), steps one and two whole pixels of the game window (was 0.0004, under a pixel at 1920), re-reads a value that breaks the bar's order (OCR read "75.6%" as "1") and stops instead of settling when it still makes no sense or the closest value was not seen where the search ended. Every slider click is logged (`fix: slider x -> value`).
+  - Public: Fixing sliders such as Targeting Sensitivity in the game works again on the new Fortnite season.
+- `SettingsNavigator.FindApply` accepts one or two stray letters before APPLY (OCR reads the key icon as "IAPPLY"); before, FIX IN GAME stopped with "APPLY button not found".
+  - Public: Fixing in the game no longer stops at the Apply button on the new season.
+### Internal
+- New `GameSyncSetsTests` (key boxes, sets store, to-do from a set, catalog kinds, speed, video values, key-clash plans); `GameSyncFixTests` navigator tests for clearing keys, a key in use (the game's question stops it), speed, sliders at 1280–3840 wide and sleep mode; `GameSyncFileTests` for "- / X" values and kept copies; `AccountServiceSafetyTests.BackupRoundTripsGameSettingsSets`; the add-on window smoke test opens MY SETTINGS. `GameKeys` / `GameInput` accept "NumPadOne" names. Strings.resx regenerated.
+- `GameSyncFixTests`: the simulated game can land clicks on whole pixels (`ScreenWidth`), give the slider play (`SliderPlay`) and misread values (`Misread`); new tests `Navigator_SliderWithPlayAtFullHdStillSettles`, `Navigator_SliderMisreadIsReadAgainNeverSettledOn`, `Navigator_FindsApplyAsOcrReadsIt`. docs\GAME_SYNC.md screen map and lessons updated for 2026-12-07.
 
 ## [3.1.3] - 2026-12-06
 ### Fixed

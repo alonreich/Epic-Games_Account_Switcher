@@ -123,7 +123,7 @@ Distribution: one signed single-file installer EXE published on GitHub Releases;
 - `EG\accounts.json.unreadable_<time>`: safety copy made when accounts.json can't be parsed (never auto-deleted).
 - `EG_rb\` (restore rollback), `EG_restore_<id>\` (staging): exist only during a restore; after an interruption `AccountService.RecoverInterruptedRestore` puts `EG_rb` back at the next start. `EG_interrupted_<time>\`: a half-restored folder kept aside then (never auto-deleted).
 - Account ids are folder names under `EG` and must pass `AccountService.IsSafeAccountId` before any path use.
-- `GameSync\`: the add-on's files (learned map `ingame-map.json`: never delete it; ignored settings, last fix, run in progress, stop screenshots, unreadable copies): docs\GAME_SYNC_FLOW.md section 2.
+- `GameSync\`: the add-on's files (learned map `ingame-map.json`: never delete it; settings sets `settings-sets.json` (in every backup); kept copies `snapshots\`; ignored settings, last fix, run in progress, stop screenshots, unreadable copies): docs\GAME_SYNC_FLOW.md section 2.
 - `%TEMP%\EpicSwitcherWebView2_<guid>\`: temporary sign-in browser profile; erased on close + startup sweep (older than 10 min).
 - `%PROGRAMDATA%\Epic-Games_Account_Switcher\Epic-Games_Account_Switcher.log`: app log (folder overridable with `--log-dir`).
 - `%ProgramFiles%\Epic-Games_Account_Switcher\`: install folder. HKLM `...\Uninstall\Epic-Games_Account_Switcher`: Windows uninstall entry.

@@ -27,6 +27,16 @@ namespace Epic_Games_Account_Switcher_GameSync
         [ObservableProperty] private string _runState;
         /// <summary>wait, work, done, fail (colour of <see cref="RunState"/>).</summary>
         [ObservableProperty] private string _runKind;
+        /// <summary>The settings set this account is fixed to ("" = none).</summary>
+        [ObservableProperty] private string _setId = "";
+        /// <summary>"3 out of step" / "matches its set"; null without a set.</summary>
+        [ObservableProperty] private string _setState;
+        [ObservableProperty] private int _outOfStep;
+        public bool HasSetState => SetState != null;
+        public string SetPickerName => L.T("Settings set for {0}", Name);
+        internal Action<AccountRowVm> SetChanged { get; set; }
+        partial void OnSetIdChanged(string value) => SetChanged?.Invoke(this);
+        partial void OnSetStateChanged(string value) => OnPropertyChanged(nameof(HasSetState));
     }
 
     public sealed class ValueLineVm
@@ -287,13 +297,15 @@ namespace Epic_Games_Account_Switcher_GameSync
             }
         }
 
-        // 1 REFRESH → 2 REVIEW → 3 FIX: one step is "now", earlier ones are done.
-        public int CurrentStep => IsRunning ? (_runKind == RunKind.Refresh ? 1 : 3) : ShowFixReport ? 3 : HasDiffs ? 2 : 1;
+        // 1 REFRESH → 2 MY SETTINGS → 3 REVIEW → 4 FIX: one step is "now", earlier ones are done.
+        public int CurrentStep => IsRunning ? (_runKind == RunKind.Refresh ? 1 : 4) : ShowFixReport ? 4 : ShowMySettings ? 2 : HasDiffs ? 3 : 1;
         public bool IsStep1 => CurrentStep == 1;
         public bool IsStep2 => CurrentStep == 2;
         public bool IsStep3 => CurrentStep == 3;
+        public bool IsStep4 => CurrentStep == 4;
         public bool Step1Done => CurrentStep > 1;
         public bool Step2Done => CurrentStep > 2;
+        public bool Step3Done => CurrentStep > 3;
 
         public bool CanUndo => !IsRunning && _lastFix != null && _lastFix.Count > 0;
         public string UndoToolTip => _lastFix == null ? "" :
@@ -327,6 +339,7 @@ namespace Epic_Games_Account_Switcher_GameSync
         {
             OnPropertyChanged(nameof(IsIdle));
             OnPropertyChanged(nameof(CanUndo));
+            RaiseViews();
             RaiseSteps();
             if (value || !CloseWhenIdle) return;
             IsConfirmingClose = false;
@@ -346,7 +359,7 @@ namespace Epic_Games_Account_Switcher_GameSync
 
         private void RaiseSteps()
         {
-            foreach (var p in new[] { nameof(CurrentStep), nameof(IsStep1), nameof(IsStep2), nameof(IsStep3), nameof(Step1Done), nameof(Step2Done) })
+            foreach (var p in new[] { nameof(CurrentStep), nameof(IsStep1), nameof(IsStep2), nameof(IsStep3), nameof(IsStep4), nameof(Step1Done), nameof(Step2Done), nameof(Step3Done) })
                 OnPropertyChanged(p);
         }
 
@@ -390,6 +403,8 @@ namespace Epic_Games_Account_Switcher_GameSync
         public async Task StartAsync()
         {
             await ReadFilesAsync();
+            // With a settings set made, the add-on opens on it: set up once, then fix every profile to it.
+            if (HasSets) ShowMySettings = true;
             Status(L.T("Showing the settings Fortnite last saved on this PC. Press REFRESH FROM FORTNITE to update every account first."), false);
             await CheckInterruptedRunAsync();
             _timer.Start();
@@ -719,7 +734,7 @@ namespace Epic_Games_Account_Switcher_GameSync
             if (IsRunning || work == null || work.Count == 0) return;
             var changes = work.Sum(w => w.Preview.Count);
             var results = await RunAsync(kind, work.Select(w => w.Account.Id).ToList(), TimeSpan.FromMinutes(Math.Max(2, work.Count * 3 + changes / 4)),
-                (report, ct) => new FortniteFixer(_devMode).RunAsync(work, report, ct), changes: changes);
+                (report, ct) => new FortniteFixer(_devMode, _sets.SpeedValue).RunAsync(work, report, ct), changes: changes);
 
             if (results != null)
             {
@@ -958,7 +973,8 @@ namespace Epic_Games_Account_Switcher_GameSync
 
         private static AccountReading SafeRead(string id, string name)
         {
-            try { return ClientSettingsFile.ReadAccount(id, name); }
+            // The app's kept copy stands in when Fortnite's own file is gone (a new season empties that folder).
+            try { return SettingsSnapshots.Read(id, name); }
             catch (Exception ex) { Globals.WriteToLog("[GAMESYNC] Could not read the settings file of " + Globals.SafeLogId(id), ex); return null; }
         }
 
@@ -979,11 +995,15 @@ namespace Epic_Games_Account_Switcher_GameSync
                     IsMissing = r == null,
                     IsStale = stale,
                     Detail = r == null ? L.T("No settings yet. Refresh to load them.")
-                        : L.T("Settings from {0} ({1})", r.UpdatedUtc.ToLocalTime().ToString("g"), Freshness.Age(r.UpdatedUtc, now)),
-                    IsCurrent = string.Equals(acc.Id, _currentAccountId, StringComparison.OrdinalIgnoreCase)
+                        : L.T("Settings from {0} ({1})", r.UpdatedUtc.ToLocalTime().ToString("g"), Freshness.Age(r.UpdatedUtc, now))
+                          + (r.IsKeptCopy ? " · " + L.T("the app's copy") : ""),
+                    IsCurrent = string.Equals(acc.Id, _currentAccountId, StringComparison.OrdinalIgnoreCase),
+                    SetId = _sets.SetFor(acc.Id)?.Id ?? "",
+                    SetChanged = AssignSet
                 });
             }
             ApplyChips();
+            LoadSetsUi();
             var staleNames = Accounts.Where(a => a.IsChecked && a.IsStale).Select(a => a.Name).ToList();
             StaleNote = staleNames.Count == 0 ? null
                 : L.T("{0}: read more than {1} days ago. Press REFRESH FROM FORTNITE first for an up-to-date compare.", string.Join(", ", staleNames), (int)Freshness.StaleAfter.TotalDays);
@@ -1045,6 +1065,7 @@ namespace Epic_Games_Account_Switcher_GameSync
                 Groups.Add(group);
             }
             OnPropertyChanged(nameof(HasDiffs));
+            OnPropertyChanged(nameof(ShowDiffCount));
             OnPropertyChanged(nameof(CanCompare));
             OnPropertyChanged(nameof(ShowNeedTwo));
             OnPropertyChanged(nameof(ShowNoDiffs));
@@ -1073,7 +1094,9 @@ namespace Epic_Games_Account_Switcher_GameSync
         {
             var rows = Accounts.ToList();
             Accounts.Clear();
-            foreach (var r in rows) { r.IsCurrent = string.Equals(r.AccountId, _currentAccountId, StringComparison.OrdinalIgnoreCase); Accounts.Add(r); }
+            _loadingSets = true;
+            try { foreach (var r in rows) { r.IsCurrent = string.Equals(r.AccountId, _currentAccountId, StringComparison.OrdinalIgnoreCase); Accounts.Add(r); } }
+            finally { _loadingSets = false; }
         }
 
         /// <summary>The value each ticked, visible row aims at (picked, like the chosen account, or most common).</summary>
