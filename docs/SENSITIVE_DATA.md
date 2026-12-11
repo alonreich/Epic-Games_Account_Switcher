@@ -8,7 +8,7 @@ not even git-ignored. Local tools, AI agents, zip/backup copies and the sanitize
 ```
 <parent folder>\
   Epic-Games_Account_Switcher\                      ← this repository (public)
-  Projects_Sensitive_Data\Epic-Games_Account_Switcher\   ← the vault (never in git)
+  Projects_Sensitive_Data\Epic-Games_Account_Switcher\   ← the vault (never in this repository)
     AGENT_NOTES.md                                  private notes every AI agent reads before any work (AGENTS.md / CLAUDE.md / GEMINI.md)
     repository-owner.txt                            GitHub owner of the release repository (one line)
     private-terms.txt                               optional: more private values the guard must block (one per line)
@@ -21,6 +21,10 @@ belong in the vault's `AGENT_NOTES.md` too; the repository only points there.
 
 Override the location with the environment variable **`EGAS_SENSITIVE_DIR`** (full path of the vault). Every consumer
 below uses the same rule: `EGAS_SENSITIVE_DIR`, else `<repo>\..\Projects_Sensitive_Data\Epic-Games_Account_Switcher`.
+
+Never write a real value into this project, not even in a comment, a test, an example, a doc or a commit message: real account
+names, nicknames, e-mails, account ids, the Windows user name, the PC name, the GitHub owner, keys, certificates, passwords.
+Use invented values (`Player-A1`, `user@example.com`).
 
 ## Who reads the vault
 | Consumer | Reads | Without it |
