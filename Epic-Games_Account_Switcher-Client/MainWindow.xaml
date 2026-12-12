@@ -635,8 +635,8 @@
 
                     <StackPanel Visibility="{Binding IsGameSyncAvailable, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <TextBlock Text="{local:T 'GAME SETTINGS'}" Style="{StaticResource SettingsHeading}"/>
-                        <Button Content="{local:T 'COMPARE FORTNITE SETTINGS…'}" Click="OpenGameSync_Click" Style="{StaticResource SecondaryButton}" Padding="16,6" FontSize="11" HorizontalAlignment="Left" Margin="0,0,0,14"
-                                ToolTip="{local:T 'Reads the Fortnite settings of every account (controls, sensitivity, HUD, audio) and shows what differs.'}" AutomationProperties.Name="{local:T 'Compare Fortnite settings'}"/>
+                        <Button Content="{local:T 'SYNC FORTNITE SETTINGS…'}" Click="OpenGameSync_Click" Style="{StaticResource SecondaryButton}" Padding="16,6" FontSize="11" HorizontalAlignment="Left" Margin="0,0,0,14"
+                                ToolTip="{local:T 'Compares the Fortnite settings of every account (controls, sensitivity, HUD, audio) and makes them the same.'}" AutomationProperties.Name="{local:T 'Sync Fortnite settings'}"/>
                     </StackPanel>
 
                     <TextBlock Text="{local:T 'DATA'}" Style="{StaticResource SettingsHeading}"/>

@@ -54,7 +54,7 @@ namespace Epic_Games_Account_Switcher_GameSync
                 return;
             }
 
-            Globals.WriteToLog("[GAMESYNC] Started (reads the game's settings files; sends input to the game only for FIX IN GAME).");
+            Globals.WriteToLog("[GAMESYNC] Started (reads the game's settings files; sends input to the game only for FIX).");
             DispatcherUnhandledException += (s, ev) => { Globals.WriteToLog("[GAMESYNC] Unhandled UI error", ev.Exception); ev.Handled = true; };
             Epic_Games_Account_Switcher_Client.ThemeManager.Initialize(Array.Exists(e.Args, a => string.Equals(a, "--force-high-contrast", StringComparison.OrdinalIgnoreCase)));
             var window = new GameSyncWindow();

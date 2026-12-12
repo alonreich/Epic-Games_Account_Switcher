@@ -27,29 +27,29 @@ namespace Epic_Games_Account_Switcher_Tests
         }
 
         [TestMethod]
-        public void GameSync_StepBarShowsSettingsAndReviewAsAlternatives()
+        public void GameSync_TabsSwitchBetweenCompareAndMySettings()
         {
             var xaml = GameSyncXaml;
-            StringAssert.Contains(xaml, "{local:T '2  MY SETTINGS'}");
-            StringAssert.Contains(xaml, "{local:T '2  REVIEW'}");
-            StringAssert.Contains(xaml, "{local:T '3  FIX'}");
-            StringAssert.Contains(xaml, "{local:T 'or'}");
-            Assert.IsFalse(xaml.Contains("4  FIX"));
-            var vm = GameSyncVm;
-            StringAssert.Contains(vm, "public bool Step2Done => CurrentStep == 3 && ShowMySettings;");
-            StringAssert.Contains(vm, "public bool Step3Done => CurrentStep == 3 && !ShowMySettings;");
+            StringAssert.Contains(xaml, "<Button Content=\"{local:T 'COMPARE'}\" Command=\"{Binding ShowReviewViewCommand}\"");
+            StringAssert.Contains(xaml, "<Button Content=\"{local:T 'MY SETTINGS'}\" Command=\"{Binding ShowSettingsViewCommand}\"");
+            StringAssert.Contains(xaml, "<DataTrigger Binding=\"{Binding ShowReview}\" Value=\"True\">");
+            StringAssert.Contains(xaml, "<DataTrigger Binding=\"{Binding ShowMySettings}\" Value=\"True\">");
+            foreach (var gone in new[] { "2  MY SETTINGS", "2  REVIEW", "3  FIX", "StepPill", "PillButton" })
+                Assert.IsFalse(xaml.Contains(gone), gone + " must not come back.");
+            Assert.IsFalse(Regex.IsMatch(GameSyncVm, @"if \(HasSets\) ShowMySettings = true;"), "The window opens on Compare.");
         }
 
         [TestMethod]
         public void GameSync_SkipActionsNameTheirScope()
         {
             var xaml = GameSyncXaml;
-            foreach (var gone in new[] { "'leave alone'", "'DISMISS'", "'Include this setting'", "Content=\"ⓘ\"" })
+            foreach (var gone in new[] { "'leave alone'", "'DISMISS'", "'Include this setting'", "Content=\"ⓘ\"", "'Never change'", "'IGNORE'", "'SHOW AGAIN'" })
                 Assert.IsFalse(xaml.Contains(gone), gone + " must not come back.");
-            StringAssert.Contains(xaml, "{local:T 'Never change'}");
+            StringAssert.Contains(xaml, "{local:T 'Lock'}");
+            StringAssert.Contains(xaml, "{local:T 'HIDE'}");
+            StringAssert.Contains(xaml, "{local:T 'SHOW'}");
             StringAssert.Contains(xaml, "{local:T 'KEEP AS IS'}");
-            StringAssert.Contains(xaml, "Content=\"{Binding DetailsButtonText}\"");
-            StringAssert.Contains(GameSyncVm, "L.T(\"CHOOSE VALUE\")");
+            StringAssert.Contains(GameSyncVm, "L.T(\"Hidden\")");
         }
 
         [TestMethod]
@@ -57,13 +57,12 @@ namespace Epic_Games_Account_Switcher_Tests
         {
             var xaml = GameSyncXaml;
             var ignore = Regex.Match(xaml, @"<Button Command=""\{Binding ToggleIgnoreCommand\}""[^>]*>").Value;
-            var details = Regex.Match(xaml, @"<Button Content=""\{Binding DetailsButtonText\}""[^>]*>").Value;
-            foreach (var button in new[] { ignore, details })
-            {
-                Assert.IsFalse(string.IsNullOrEmpty(button));
-                Assert.IsFalse(button.Contains("Padding="), "Row buttons use the FlatButton padding: " + button);
-                Assert.IsFalse(button.Contains("FontSize="), "Row buttons use the FlatButton font size: " + button);
-            }
+            Assert.IsFalse(string.IsNullOrEmpty(ignore));
+            Assert.IsFalse(ignore.Contains("Padding="), "Row buttons use the FlatButton padding: " + ignore);
+            Assert.IsFalse(ignore.Contains("FontSize="), "Row buttons use the FlatButton font size: " + ignore);
+            var toggle = Regex.Match(xaml, @"<Button Grid.Column=""1"" Command=""\{Binding ToggleDetailsCommand\}""[^>]*>", RegexOptions.Singleline).Value;
+            StringAssert.Contains(toggle, "AutomationProperties.Name=\"{Binding InfoName}\"", "The whole row opens its details and has an accessible name.");
+            Assert.IsFalse(xaml.Contains("{Binding DetailsButtonText}"), "No separate details button on each row.");
             var flat = Regex.Match(Repo.Read(Path.Combine(Repo.GameSync, "App.xaml")), @"<Style x:Key=""FlatButton"".*?</Style>", RegexOptions.Singleline).Value;
             StringAssert.Contains(flat, "<Setter Property=\"Padding\" Value=\"14,6\" />");
         }

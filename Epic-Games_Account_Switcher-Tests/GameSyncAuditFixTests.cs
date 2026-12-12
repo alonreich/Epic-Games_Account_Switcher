@@ -111,7 +111,7 @@ namespace Epic_Games_Account_Switcher_Tests
             StringAssert.Contains(xaml, "ItemsSource=\"{Binding RowAccounts}\"");
             StringAssert.Contains(xaml, "ItemsSource=\"{Binding TableRows}\"");
             StringAssert.Contains(xaml, "<DataTrigger Binding=\"{Binding CanFix}\" Value=\"False\"><Setter Property=\"Visibility\" Value=\"Hidden\"/></DataTrigger>");
-            Assert.AreEqual(2, xaml.Split(new[] { "{local:T 'file name'}" }, StringSplitOptions.None).Length - 1, "file-name tag in Review and My settings");
+            Assert.AreEqual(2, xaml.Split(new[] { "{local:T 'raw name'}" }, StringSplitOptions.None).Length - 1, "raw-name tag in Compare and My settings");
             StringAssert.Contains(SetsVm, "L.T(\"file value\")");
         }
 

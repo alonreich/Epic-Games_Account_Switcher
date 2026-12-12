@@ -139,6 +139,17 @@ namespace Epic_Games_Account_Switcher_GameSync
 
         public static bool IsStale(DateTime updatedUtc, DateTime nowUtc) => nowUtc - updatedUtc > StaleAfter;
 
+        public static readonly TimeSpan RecentFor = TimeSpan.FromHours(24);
+
+        public static bool IsRecent(DateTime? updatedUtc, DateTime nowUtc) => updatedUtc.HasValue && nowUtc - updatedUtc.Value <= RecentFor;
+
+        public static List<string> RefreshTargets(IEnumerable<(string Id, DateTime? UpdatedUtc)> ticked, DateTime nowUtc)
+        {
+            var all = ticked.ToList();
+            var old = all.Where(a => !IsRecent(a.UpdatedUtc, nowUtc)).Select(a => a.Id).ToList();
+            return old.Count > 0 ? old : all.Select(a => a.Id).ToList();
+        }
+
         public static string Age(DateTime updatedUtc, DateTime nowUtc)
         {
             var local = updatedUtc.ToLocalTime().Date;

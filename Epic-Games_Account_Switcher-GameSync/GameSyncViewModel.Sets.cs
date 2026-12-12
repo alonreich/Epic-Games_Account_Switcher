@@ -75,7 +75,7 @@ namespace Epic_Games_Account_Switcher_GameSync
         public List<string> ChoiceOptions { get; }
         public KeySlotVm Slot1 { get; }
         public KeySlotVm Slot2 { get; }
-        public string LeaveAloneName => L.T("Never change {0}", Label);
+        public string LeaveAloneName => L.T("Lock {0}", Label);
         public string EditName => L.T("Value of {0}", Label);
 
         public string Value { get; private set; }
@@ -242,6 +242,7 @@ namespace Epic_Games_Account_Switcher_GameSync
             OnPropertyChanged(nameof(ShowReviewIdle));
             OnPropertyChanged(nameof(ShowSettingsIdle));
             OnPropertyChanged(nameof(ShowDiffCount));
+            OnPropertyChanged(nameof(CanFixNow)); OnPropertyChanged(nameof(FixToolTip));
         }
 
         [RelayCommand] private void ShowSettingsView() => ShowMySettings = true;
@@ -275,7 +276,9 @@ namespace Epic_Games_Account_Switcher_GameSync
             OnPropertyChanged(nameof(HasNoSets));
             OnPropertyChanged(nameof(HasEditedSet));
             OnPropertyChanged(nameof(CanFixToSets));
+            OnPropertyChanged(nameof(CanFixNow)); OnPropertyChanged(nameof(FixToolTip));
             OnPropertyChanged(nameof(EditedSetInfo));
+            if (!_rebuilding && TargetChoices.Count > 0) RefreshTargetChoices();
             if (ShowMySettings) BuildSetRows();
             else SetGroups.Clear();
         }
@@ -287,6 +290,7 @@ namespace Epic_Games_Account_Switcher_GameSync
             _sets.Save();
             UpdateOutOfStep();
             OnPropertyChanged(nameof(CanFixToSets));
+            OnPropertyChanged(nameof(CanFixNow)); OnPropertyChanged(nameof(FixToolTip));
             OnPropertyChanged(nameof(EditedSetInfo));
             RefreshDiffersTexts();
         }
@@ -401,7 +405,7 @@ namespace Epic_Games_Account_Switcher_GameSync
                 set.SetLeaveAlone(key, true);
                 added++;
             }
-            if (added > 0) { _sets.Save(); SetNote = L.T("{0} settings were new since this set was made. They were added as \"Never change\".", added); }
+            if (added > 0) { _sets.Save(); SetNote = L.T("{0} settings were new since this set was made. They were added as \"Lock\".", added); }
 
             var meta = new Dictionary<string, SettingValue>(StringComparer.Ordinal);
             foreach (var r in _readings) foreach (var kv in r.Settings) if (!meta.ContainsKey(kv.Key)) meta[kv.Key] = kv.Value;
@@ -546,7 +550,7 @@ namespace Epic_Games_Account_Switcher_GameSync
         }
 
 
-        private List<FortniteFixer.AccountWork> SetWork(Func<string, string, bool> only = null)
+        private List<FortniteFixer.AccountWork> SetWork(Func<string, string, bool> only = null, SettingsSet forced = null)
         {
             var chosen = new HashSet<string>(Accounts.Where(a => a.IsChecked).Select(a => a.AccountId), StringComparer.OrdinalIgnoreCase);
             var accounts = SafeAccounts();
@@ -554,7 +558,7 @@ namespace Epic_Games_Account_Switcher_GameSync
             var learned = _learned;
             foreach (var r in _readings.Where(r => chosen.Contains(r.AccountId)))
             {
-                var live = _sets.SetFor(r.AccountId);
+                var live = forced ?? _sets.SetFor(r.AccountId);
                 var acc = accounts.FirstOrDefault(a => string.Equals(a.Id, r.AccountId, StringComparison.OrdinalIgnoreCase));
                 if (live == null || acc == null) continue;
                 var set = new SettingsSet { Id = live.Id, Name = live.Name, Values = new Dictionary<string, string>(live.Values, StringComparer.Ordinal), LeaveAlone = live.LeaveAlone.ToList() };

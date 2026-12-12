@@ -100,15 +100,16 @@ namespace Epic_Games_Account_Switcher_Tests
                 Assert.IsNotNull(Wait(() => Find(window, "Need the settings of at least 2 accounts", true), 15, "empty-state hint"));
                 Assert.IsNotNull(Wait(() => Find(window, "Showing the settings Fortnite last saved", true), 15, "status after reading the files"));
                 Assert.IsNotNull(Find(window, "Refresh from Fortnite"), "REFRESH FROM FORTNITE button");
-                Assert.IsNotNull(Find(window, "Fix in game"), "FIX IN GAME button");
+                Assert.IsNotNull(Find(window, "Fix"), "FIX button");
                 Assert.IsNotNull(Find(window, "Guide me"), "GUIDE ME button");
-                Assert.IsNotNull(Find(window, "Fix speed"), "speed picker");
+                Assert.IsNotNull(Find(window, "Compare"), "COMPARE tab");
+                Assert.IsNull(Find(window, "Fix speed"), "Speed is shown only in the plan, next to START.");
 
                 var mySettings = Find(window, "My settings");
-                Assert.IsNotNull(mySettings, "MY SETTINGS step");
+                Assert.IsNotNull(mySettings, "MY SETTINGS tab");
                 ((InvokePattern)mySettings.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
                 Assert.IsNotNull(Wait(() => Find(window, "No settings set yet", true), 15, "no-set hint"));
-                Assert.IsNotNull(Find(window, "Fix to my settings"), "FIX TO MY SETTINGS button");
+                Assert.IsNotNull(Find(window, "Fix"), "FIX button");
                 Assert.IsNotNull(Find(window, "New set"), "NEW SET button");
 
                 ((WindowPattern)window.GetCurrentPattern(WindowPattern.Pattern)).Close();

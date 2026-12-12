@@ -33,7 +33,7 @@ namespace Epic_Games_Account_Switcher_GameSync
             IsHitTestVisible = false;
             SizeToContent = SizeToContent.WidthAndHeight;
             ResizeMode = ResizeMode.NoResize;
-            Title = L.T("Compare Fortnite Settings is working");
+            Title = L.T("Sync Fortnite Settings is working");
 
             var dot = new Ellipse { Width = 9, Height = 9, Margin = new Thickness(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center };
             dot.SetResourceReference(Shape.FillProperty, "SuccessBackground");

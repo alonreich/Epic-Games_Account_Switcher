@@ -31,7 +31,7 @@ namespace Epic_Games_Account_Switcher_GameSync
             {
                 if (_icon == null)
                 {
-                    _icon = new Forms.NotifyIcon { Text = L.T("Compare Fortnite Settings") };
+                    _icon = new Forms.NotifyIcon { Text = L.T("Sync Fortnite Settings") };
                     var exe = Environment.ProcessPath;
                     _icon.Icon = exe != null ? System.Drawing.Icon.ExtractAssociatedIcon(exe) : System.Drawing.SystemIcons.Information;
                 }

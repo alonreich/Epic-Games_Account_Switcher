@@ -61,17 +61,14 @@ Sign in to '{0}' in Epic Games Launcher now (it shows its sign-in page). The app
   <data name="+ SAVE ACCOUNT" xml:space="preserve">
     <value>+ SAVE ACCOUNT</value>
   </data>
-  <data name="1  REFRESH" xml:space="preserve">
-    <value>1  REFRESH</value>
-  </data>
   <data name="1 account was saved to:&#xA;{0}&#xA;&#xA;Keep the password somewhere safe. Without it this backup can't be restored." xml:space="preserve">
     <value>1 account was saved to:
 {0}
 
 Keep the password somewhere safe. Without it this backup can't be restored.</value>
   </data>
-  <data name="1 difference ignored." xml:space="preserve">
-    <value>1 difference ignored.</value>
+  <data name="1 difference hidden." xml:space="preserve">
+    <value>1 difference hidden.</value>
   </data>
   <data name="1 out of step" xml:space="preserve">
     <value>1 out of step</value>
@@ -90,15 +87,6 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   </data>
   <data name="1 ticked setting has no value picked yet and is skipped. Pick its value in the list." xml:space="preserve">
     <value>1 ticked setting has no value picked yet and is skipped. Pick its value in the list.</value>
-  </data>
-  <data name="2  MY SETTINGS" xml:space="preserve">
-    <value>2  MY SETTINGS</value>
-  </data>
-  <data name="2  REVIEW" xml:space="preserve">
-    <value>2  REVIEW</value>
-  </data>
-  <data name="3  FIX" xml:space="preserve">
-    <value>3  FIX</value>
   </data>
   <data name="A backup of your accounts was saved to:&#xA;{0}" xml:space="preserve">
     <value>A backup of your accounts was saved to:
@@ -225,6 +213,9 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   <data name="Another settings refresh is already running." xml:space="preserve">
     <value>Another settings refresh is already running.</value>
   </data>
+  <data name="Apply to" xml:space="preserve">
+    <value>Apply to</value>
+  </data>
   <data name="As the game shows it." xml:space="preserve">
     <value>As the game shows it.</value>
   </data>
@@ -272,9 +263,6 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   </data>
   <data name="CLOSE FORTNITE AND SWITCH BACK TO {0}" xml:space="preserve">
     <value>CLOSE FORTNITE AND SWITCH BACK TO {0}</value>
-  </data>
-  <data name="COMPARE FORTNITE SETTINGS…" xml:space="preserve">
-    <value>COMPARE FORTNITE SETTINGS…</value>
   </data>
   <data name="COPIED" xml:space="preserve">
     <value>COPIED</value>
@@ -330,12 +318,6 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   <data name="Change by hand: {0}" xml:space="preserve">
     <value>Change by hand: {0}</value>
   </data>
-  <data name="Change on" xml:space="preserve">
-    <value>Change on</value>
-  </data>
-  <data name="Change the settings in the game (FIX IN GAME or FIX TO MY SETTINGS), or by hand with GUIDE ME." xml:space="preserve">
-    <value>Change the settings in the game (FIX IN GAME or FIX TO MY SETTINGS), or by hand with GUIDE ME.</value>
-  </data>
   <data name="Change this account's name, email, avatar, saved password or notes." xml:space="preserve">
     <value>Change this account's name, email, avatar, saved password or notes.</value>
   </data>
@@ -371,9 +353,6 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   </data>
   <data name="Check the details and save (Enter)" xml:space="preserve">
     <value>Check the details and save (Enter)</value>
-  </data>
-  <data name="Check the list. Untick to skip a setting once, IGNORE to never list it, or pick the value to use." xml:space="preserve">
-    <value>Check the list. Untick to skip a setting once, IGNORE to never list it, or pick the value to use.</value>
   </data>
   <data name="Check which account Epic Games Launcher shows." xml:space="preserve">
     <value>Check which account Epic Games Launcher shows.</value>
@@ -420,6 +399,9 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   <data name="Click ADD ACCOUNT to save the Epic account you use. Repeat for every account you want to switch between." xml:space="preserve">
     <value>Click ADD ACCOUNT to save the Epic account you use. Repeat for every account you want to switch between.</value>
   </data>
+  <data name="Click to see each account's value and pick the value to use." xml:space="preserve">
+    <value>Click to see each account's value and pick the value to use.</value>
+  </data>
   <data name="Click, then press the key. Esc leaves the box." xml:space="preserve">
     <value>Click, then press the key. Esc leaves the box.</value>
   </data>
@@ -456,11 +438,11 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   <data name="Closing or minimizing hides the window to the notification area (next to the clock), where you can switch accounts from the icon's menu." xml:space="preserve">
     <value>Closing or minimizing hides the window to the notification area (next to the clock), where you can switch accounts from the icon's menu.</value>
   </data>
-  <data name="Compare Fortnite Settings" xml:space="preserve">
-    <value>Compare Fortnite Settings</value>
+  <data name="Compare" xml:space="preserve">
+    <value>Compare</value>
   </data>
-  <data name="Compare Fortnite Settings is working" xml:space="preserve">
-    <value>Compare Fortnite Settings is working</value>
+  <data name="Compares the Fortnite settings of every account (controls, sensitivity, HUD, audio) and makes them the same." xml:space="preserve">
+    <value>Compares the Fortnite settings of every account (controls, sensitivity, HUD, audio) and makes them the same.</value>
   </data>
   <data name="Confirm password" xml:space="preserve">
     <value>Confirm password</value>
@@ -749,6 +731,9 @@ The sign-in of a saved account that is signed in now stays saved. Click Cancel w
   <data name="Faster" xml:space="preserve">
     <value>Faster</value>
   </data>
+  <data name="Fix" xml:space="preserve">
+    <value>Fix</value>
+  </data>
   <data name="Fix Sign-In" xml:space="preserve">
     <value>Fix Sign-In</value>
   </data>
@@ -758,14 +743,8 @@ The sign-in of a saved account that is signed in now stays saved. Click Cancel w
   <data name="Fix finished" xml:space="preserve">
     <value>Fix finished</value>
   </data>
-  <data name="Fix in game" xml:space="preserve">
-    <value>Fix in game</value>
-  </data>
   <data name="Fix speed" xml:space="preserve">
     <value>Fix speed</value>
-  </data>
-  <data name="Fix to my settings" xml:space="preserve">
-    <value>Fix to my settings</value>
   </data>
   <data name="Fixing Fortnite settings" xml:space="preserve">
     <value>Fixing Fortnite settings</value>
@@ -776,14 +755,17 @@ The sign-in of a saved account that is signed in now stays saved. Click Cancel w
   <data name="Fold or unfold this group" xml:space="preserve">
     <value>Fold or unfold this group</value>
   </data>
-  <data name="For each ticked account with a set: opens Fortnite and changes what differs from its set, account after account. Shows the list first; START begins." xml:space="preserve">
-    <value>For each ticked account with a set: opens Fortnite and changes what differs from its set, account after account. Shows the list first; START begins.</value>
+  <data name="For each ticked account not read in the last day: switch to it, start Fortnite until it loads that account's settings, close it. Then switches back. Takes a minute or two per account. If every ticked account is recent, all of them are refreshed." xml:space="preserve">
+    <value>For each ticked account not read in the last day: switch to it, start Fortnite until it loads that account's settings, close it. Then switches back. Takes a minute or two per account. If every ticked account is recent, all of them are refreshed.</value>
   </data>
-  <data name="For each ticked account: opens Fortnite and changes the ticked settings in its menus, then checks them in the settings file. Takes over the mouse and keyboard while it runs. Shows the plan first." xml:space="preserve">
-    <value>For each ticked account: opens Fortnite and changes the ticked settings in its menus, then checks them in the settings file. Takes over the mouse and keyboard while it runs. Shows the plan first.</value>
+  <data name="For each ticked account with a set: opens Fortnite and changes what differs from its set. Shows the list first; START begins." xml:space="preserve">
+    <value>For each ticked account with a set: opens Fortnite and changes what differs from its set. Shows the list first; START begins.</value>
   </data>
-  <data name="For each ticked account: switch to it, start Fortnite until it loads that account's settings, close it. Then switches back. Takes a minute or two per account." xml:space="preserve">
-    <value>For each ticked account: switch to it, start Fortnite until it loads that account's settings, close it. Then switches back. Takes a minute or two per account.</value>
+  <data name="For each ticked account: opens Fortnite and changes the ticked settings in its menus. Takes over the mouse and keyboard while it runs. Shows the list first; START begins." xml:space="preserve">
+    <value>For each ticked account: opens Fortnite and changes the ticked settings in its menus. Takes over the mouse and keyboard while it runs. Shows the list first; START begins.</value>
+  </data>
+  <data name="For each ticked account: opens Fortnite and changes what differs from set {0}. Shows the list first; START begins." xml:space="preserve">
+    <value>For each ticked account: opens Fortnite and changes what differs from set {0}. Shows the list first; START begins.</value>
   </data>
   <data name="Fortnite could not load the settings" xml:space="preserve">
     <value>Fortnite could not load the settings</value>
@@ -839,6 +821,9 @@ The sign-in of a saved account that is signed in now stays saved. Click Cancel w
   <data name="Helps detect the signed-in account, but may show that account as online to friends." xml:space="preserve">
     <value>Helps detect the signed-in account, but may show that account as online to friends.</value>
   </data>
+  <data name="Hidden" xml:space="preserve">
+    <value>Hidden</value>
+  </data>
   <data name="Hide password" xml:space="preserve">
     <value>Hide password</value>
   </data>
@@ -848,14 +833,8 @@ The sign-in of a saved account that is signed in now stays saved. Click Cancel w
   <data name="Hide until tomorrow." xml:space="preserve">
     <value>Hide until tomorrow.</value>
   </data>
-  <data name="IGNORE" xml:space="preserve">
-    <value>IGNORE</value>
-  </data>
-  <data name="Ignore {0}" xml:space="preserve">
-    <value>Ignore {0}</value>
-  </data>
-  <data name="Ignored" xml:space="preserve">
-    <value>Ignored</value>
+  <data name="Hide {0}" xml:space="preserve">
+    <value>Hide {0}</value>
   </data>
   <data name="Images" xml:space="preserve">
     <value>Images</value>
@@ -936,6 +915,9 @@ This setup: {1}</value>
   <data name="Kept encrypted for your Windows account on this PC, so you can copy it when Epic Games asks you to sign in again. It can't be read on another PC." xml:space="preserve">
     <value>Kept encrypted for your Windows account on this PC, so you can copy it when Epic Games asks you to sign in again. It can't be read on another PC.</value>
   </data>
+  <data name="LIST" xml:space="preserve">
+    <value>LIST</value>
+  </data>
   <data name="Last used: {0}" xml:space="preserve">
     <value>Last used: {0}</value>
   </data>
@@ -954,14 +936,17 @@ This setup: {1}</value>
   <data name="List this setting again." xml:space="preserve">
     <value>List this setting again.</value>
   </data>
-  <data name="Lists the Fortnite settings that differ between your accounts. Video settings are shared on this PC, so they aren't compared." xml:space="preserve">
-    <value>Lists the Fortnite settings that differ between your accounts. Video settings are shared on this PC, so they aren't compared.</value>
-  </data>
-  <data name="Load each account's settings from Fortnite." xml:space="preserve">
-    <value>Load each account's settings from Fortnite.</value>
-  </data>
   <data name="Loading accounts…" xml:space="preserve">
     <value>Loading accounts…</value>
+  </data>
+  <data name="Lock" xml:space="preserve">
+    <value>Lock</value>
+  </data>
+  <data name="Lock {0}" xml:space="preserve">
+    <value>Lock {0}</value>
+  </data>
+  <data name="Locked settings are never changed on the accounts that use this set." xml:space="preserve">
+    <value>Locked settings are never changed on the accounts that use this set.</value>
   </data>
   <data name="Log File Unavailable" xml:space="preserve">
     <value>Log File Unavailable</value>
@@ -1035,17 +1020,8 @@ This setup: {1}</value>
   <data name="Need the settings of at least 2 accounts. Press REFRESH FROM FORTNITE to load them." xml:space="preserve">
     <value>Need the settings of at least 2 accounts. Press REFRESH FROM FORTNITE to load them.</value>
   </data>
-  <data name="Never change" xml:space="preserve">
-    <value>Never change</value>
-  </data>
-  <data name="Never change this setting on the accounts that use this set." xml:space="preserve">
-    <value>Never change this setting on the accounts that use this set.</value>
-  </data>
-  <data name="Never change {0}" xml:space="preserve">
-    <value>Never change {0}</value>
-  </data>
-  <data name="Never list this setting again (it moves to Ignored at the bottom)." xml:space="preserve">
-    <value>Never list this setting again (it moves to Ignored at the bottom).</value>
+  <data name="Never list this setting again (it moves to Hidden at the bottom)." xml:space="preserve">
+    <value>Never list this setting again (it moves to Hidden at the bottom).</value>
   </data>
   <data name="New name" xml:space="preserve">
     <value>New name</value>
@@ -1092,8 +1068,8 @@ This setup: {1}</value>
   <data name="No set" xml:space="preserve">
     <value>No set</value>
   </data>
-  <data name="No settings set yet. NEW SET copies every setting of one account; then change what you want here, without the game. Pick the set on each account (Set list above) and press FIX TO MY SETTINGS." xml:space="preserve">
-    <value>No settings set yet. NEW SET copies every setting of one account; then change what you want here, without the game. Pick the set on each account (Set list above) and press FIX TO MY SETTINGS.</value>
+  <data name="No settings set yet. NEW SET copies every setting of one account; then change what you want here, without the game. Pick the set on each account (Set list above) and press FIX, or pick the set in Make all accounts on COMPARE." xml:space="preserve">
+    <value>No settings set yet. NEW SET copies every setting of one account; then change what you want here, without the game. Pick the set on each account (Set list above) and press FIX, or pick the set in Make all accounts on COMPARE.</value>
   </data>
   <data name="No settings yet. Refresh to load them." xml:space="preserve">
     <value>No settings yet. Refresh to load them.</value>
@@ -1299,9 +1275,6 @@ This setup: {1}</value>
   <data name="Reading the settings files…" xml:space="preserve">
     <value>Reading the settings files…</value>
   </data>
-  <data name="Reads the Fortnite settings of every account (controls, sensitivity, HUD, audio) and shows what differs." xml:space="preserve">
-    <value>Reads the Fortnite settings of every account (controls, sensitivity, HUD, audio) and shows what differs.</value>
-  </data>
   <data name="Refresh finished" xml:space="preserve">
     <value>Refresh finished</value>
   </data>
@@ -1395,9 +1368,6 @@ This setup: {1}</value>
   <data name="Retry failed" xml:space="preserve">
     <value>Retry failed</value>
   </data>
-  <data name="Review differences" xml:space="preserve">
-    <value>Review differences</value>
-  </data>
   <data name="SAVE" xml:space="preserve">
     <value>SAVE</value>
   </data>
@@ -1416,9 +1386,6 @@ This setup: {1}</value>
   <data name="SHOW" xml:space="preserve">
     <value>SHOW</value>
   </data>
-  <data name="SHOW AGAIN" xml:space="preserve">
-    <value>SHOW AGAIN</value>
-  </data>
   <data name="SHOW DETAILS" xml:space="preserve">
     <value>SHOW DETAILS</value>
   </data>
@@ -1436,6 +1403,9 @@ This setup: {1}</value>
   </data>
   <data name="SWITCH BACK TO {0}" xml:space="preserve">
     <value>SWITCH BACK TO {0}</value>
+  </data>
+  <data name="SYNC FORTNITE SETTINGS…" xml:space="preserve">
+    <value>SYNC FORTNITE SETTINGS…</value>
   </data>
   <data name="Safer (slower)" xml:space="preserve">
     <value>Safer (slower)</value>
@@ -1463,6 +1433,9 @@ This setup: {1}</value>
   </data>
   <data name="Save the name" xml:space="preserve">
     <value>Save the name</value>
+  </data>
+  <data name="Save the settings you want as a set, here in the app (no game needed)." xml:space="preserve">
+    <value>Save the settings you want as a set, here in the app (no game needed).</value>
   </data>
   <data name="Save this signed-in account so you can switch to it later." xml:space="preserve">
     <value>Save this signed-in account so you can switch to it later.</value>
@@ -1512,8 +1485,8 @@ This setup: {1}</value>
   <data name="Set &quot;{0}&quot; made from the settings of {1}. Change what you want; it is saved as you go." xml:space="preserve">
     <value>Set "{0}" made from the settings of {1}. Change what you want; it is saved as you go.</value>
   </data>
-  <data name="Set up the settings every account should have, here in the app (no game needed)." xml:space="preserve">
-    <value>Set up the settings every account should have, here in the app (no game needed).</value>
+  <data name="Set {0}: {1}" xml:space="preserve">
+    <value>Set {0}: {1}</value>
   </data>
   <data name="Setting" xml:space="preserve">
     <value>Setting</value>
@@ -1532,6 +1505,9 @@ This setup: {1}</value>
   </data>
   <data name="Settings set for {0}" xml:space="preserve">
     <value>Settings set for {0}</value>
+  </data>
+  <data name="Settings that differ between your accounts." xml:space="preserve">
+    <value>Settings that differ between your accounts.</value>
   </data>
   <data name="Setup Failed" xml:space="preserve">
     <value>Setup Failed</value>
@@ -1556,8 +1532,8 @@ Please try again. If it keeps failing, check the setup log in your Temp folder (
   <data name="Show all accounts as a table" xml:space="preserve">
     <value>Show all accounts as a table</value>
   </data>
-  <data name="Show each account's value and pick the value to use" xml:space="preserve">
-    <value>Show each account's value and pick the value to use</value>
+  <data name="Show as a list" xml:space="preserve">
+    <value>Show as a list</value>
   </data>
   <data name="Show every account's value side by side." xml:space="preserve">
     <value>Show every account's value side by side.</value>
@@ -1568,8 +1544,8 @@ Please try again. If it keeps failing, check the setup log in your Temp folder (
   <data name="Show password" xml:space="preserve">
     <value>Show password</value>
   </data>
-  <data name="Show {0} again" xml:space="preserve">
-    <value>Show {0} again</value>
+  <data name="Show {0}" xml:space="preserve">
+    <value>Show {0}</value>
   </data>
   <data name="Showing the settings Fortnite last saved on this PC. Press REFRESH FROM FORTNITE to update every account first." xml:space="preserve">
     <value>Showing the settings Fortnite last saved on this PC. Press REFRESH FROM FORTNITE to update every account first.</value>
@@ -1643,6 +1619,9 @@ Please try again. If it keeps failing, check the setup log in your Temp folder (
   <data name="Skip this version" xml:space="preserve">
     <value>Skip this version</value>
   </data>
+  <data name="Skipped, read in the last day: {0}." xml:space="preserve">
+    <value>Skipped, read in the last day: {0}.</value>
+  </data>
   <data name="Skipping sign-in check…" xml:space="preserve">
     <value>Skipping sign-in check…</value>
   </data>
@@ -1685,9 +1664,6 @@ Try again. If it keeps happening, click VIEW LOGS for details.</value>
   </data>
   <data name="Stay open" xml:space="preserve">
     <value>Stay open</value>
-  </data>
-  <data name="Steps: 1 refresh, 2 my settings or review, 3 fix" xml:space="preserve">
-    <value>Steps: 1 refresh, 2 my settings or review, 3 fix</value>
   </data>
   <data name="Still running" xml:space="preserve">
     <value>Still running</value>
@@ -1767,11 +1743,17 @@ Try again. If it keeps happening, click VIEW LOGS for details.</value>
   <data name="Switching to {0}…" xml:space="preserve">
     <value>Switching to {0}…</value>
   </data>
+  <data name="Sync Fortnite Settings" xml:space="preserve">
+    <value>Sync Fortnite Settings</value>
+  </data>
+  <data name="Sync Fortnite Settings is working" xml:space="preserve">
+    <value>Sync Fortnite Settings is working</value>
+  </data>
   <data name="System Busy" xml:space="preserve">
     <value>System Busy</value>
   </data>
-  <data name="Table" xml:space="preserve">
-    <value>Table</value>
+  <data name="TABLE" xml:space="preserve">
+    <value>TABLE</value>
   </data>
   <data name="Target account is not saved." xml:space="preserve">
     <value>Target account is not saved.</value>
@@ -1974,8 +1956,8 @@ Click VIEW LOGS for details.</value>
   <data name="This file is not a valid Epic Switcher backup, or it is damaged." xml:space="preserve">
     <value>This file is not a valid Epic Switcher backup, or it is damaged.</value>
   </data>
-  <data name="This is a long run. Untick or IGNORE the settings you don't mind, or fix a few accounts at a time." xml:space="preserve">
-    <value>This is a long run. Untick or IGNORE the settings you don't mind, or fix a few accounts at a time.</value>
+  <data name="This is a long run. Untick or HIDE the settings you don't mind, or fix a few accounts at a time." xml:space="preserve">
+    <value>This is a long run. Untick or HIDE the settings you don't mind, or fix a few accounts at a time.</value>
   </data>
   <data name="This permanently deletes every saved account from this PC.&#xA;&#xA;A safety backup will be saved to your Downloads folder first, so you can bring them back later with RESTORE." xml:space="preserve">
     <value>This permanently deletes every saved account from this PC.
@@ -2111,9 +2093,6 @@ A safety backup will be saved to your Downloads folder first, so you can bring t
   <data name="Use the selected avatar (Enter)" xml:space="preserve">
     <value>Use the selected avatar (Enter)</value>
   </data>
-  <data name="Use this value" xml:space="preserve">
-    <value>Use this value</value>
-  </data>
   <data name="Use {0} or more." xml:space="preserve">
     <value>Use {0} or more.</value>
   </data>
@@ -2122,6 +2101,9 @@ A safety backup will be saved to your Downloads folder first, so you can bring t
   </data>
   <data name="Used by: {0}" xml:space="preserve">
     <value>Used by: {0}</value>
+  </data>
+  <data name="Value" xml:space="preserve">
+    <value>Value</value>
   </data>
   <data name="Value of {0}" xml:space="preserve">
     <value>Value of {0}</value>
@@ -2150,6 +2132,9 @@ The app will close, install the update and reopen by itself. Your saved accounts
   </data>
   <data name="Version {0} skipped. You can still update from Settings." xml:space="preserve">
     <value>Version {0} skipped. You can still update from Settings.</value>
+  </data>
+  <data name="Video settings are shared on this PC, so they aren't compared." xml:space="preserve">
+    <value>Video settings are shared on this PC, so they aren't compared.</value>
   </data>
   <data name="Video settings are the same for every account on this PC." xml:space="preserve">
     <value>Video settings are the same for every account on this PC.</value>
@@ -2290,9 +2275,6 @@ What would you like to remove?</value>
   <data name="e.g., user@domain.com" xml:space="preserve">
     <value>e.g., user@domain.com</value>
   </data>
-  <data name="file name" xml:space="preserve">
-    <value>file name</value>
-  </data>
   <data name="file value" xml:space="preserve">
     <value>file value</value>
   </data>
@@ -2304,6 +2286,9 @@ What would you like to remove?</value>
   </data>
   <data name="less than a minute left" xml:space="preserve">
     <value>less than a minute left</value>
+  </data>
+  <data name="like set {0}" xml:space="preserve">
+    <value>like set {0}</value>
   </data>
   <data name="like {0}" xml:space="preserve">
     <value>like {0}</value>
@@ -2326,14 +2311,14 @@ What would you like to remove?</value>
   <data name="opening the settings…" xml:space="preserve">
     <value>opening the settings…</value>
   </data>
-  <data name="or" xml:space="preserve">
-    <value>or</value>
-  </data>
   <data name="pick a value below" xml:space="preserve">
     <value>pick a value below</value>
   </data>
   <data name="put back" xml:space="preserve">
     <value>put back</value>
+  </data>
+  <data name="raw name" xml:space="preserve">
+    <value>raw name</value>
   </data>
   <data name="saving (Fortnite saves about 20 seconds after APPLY)…" xml:space="preserve">
     <value>saving (Fortnite saves about 20 seconds after APPLY)…</value>
@@ -2416,8 +2401,11 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   <data name="{0} days ago" xml:space="preserve">
     <value>{0} days ago</value>
   </data>
-  <data name="{0} differences ignored." xml:space="preserve">
-    <value>{0} differences ignored.</value>
+  <data name="{0} differences hidden." xml:space="preserve">
+    <value>{0} differences hidden.</value>
+  </data>
+  <data name="{0} does not change it: pick a value" xml:space="preserve">
+    <value>{0} does not change it: pick a value</value>
   </data>
   <data name="{0} failed" xml:space="preserve">
     <value>{0} failed</value>
@@ -2425,8 +2413,8 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   <data name="{0} has no value: pick one" xml:space="preserve">
     <value>{0} has no value: pick one</value>
   </data>
-  <data name="{0} ignored" xml:space="preserve">
-    <value>{0} ignored</value>
+  <data name="{0} hidden" xml:space="preserve">
+    <value>{0} hidden</value>
   </data>
   <data name="{0} is not included" xml:space="preserve">
     <value>{0} is not included</value>
@@ -2455,8 +2443,8 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   <data name="{0} settings differ" xml:space="preserve">
     <value>{0} settings differ</value>
   </data>
-  <data name="{0} settings were new since this set was made. They were added as &quot;Never change&quot;." xml:space="preserve">
-    <value>{0} settings were new since this set was made. They were added as "Never change".</value>
+  <data name="{0} settings were new since this set was made. They were added as &quot;Lock&quot;." xml:space="preserve">
+    <value>{0} settings were new since this set was made. They were added as "Lock".</value>
   </data>
   <data name="{0} skipped" xml:space="preserve">
     <value>{0} skipped</value>
@@ -2521,14 +2509,5 @@ Keep the password somewhere safe. Without it this backup can't be restored.</val
   <data name="• Upgrade keeps all your saved accounts and settings (recommended).&#xA;• Clean Install deletes the app AND all saved accounts, then installs fresh. A safety backup is saved to your Downloads folder first." xml:space="preserve">
     <value>• Upgrade keeps all your saved accounts and settings (recommended).
 • Clean Install deletes the app AND all saved accounts, then installs fresh. A safety backup is saved to your Downloads folder first.</value>
-  </data>
-  <data name="✓  MY SETTINGS" xml:space="preserve">
-    <value>✓  MY SETTINGS</value>
-  </data>
-  <data name="✓  REFRESH" xml:space="preserve">
-    <value>✓  REFRESH</value>
-  </data>
-  <data name="✓  REVIEW" xml:space="preserve">
-    <value>✓  REVIEW</value>
   </data>
 </root>
