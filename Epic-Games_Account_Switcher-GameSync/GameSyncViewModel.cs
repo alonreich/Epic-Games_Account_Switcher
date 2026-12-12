@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -18,24 +18,21 @@ namespace Epic_Games_Account_Switcher_GameSync
         public string Name { get; set; }
         public string Detail { get; set; }
         public bool IsMissing { get; set; }
-        /// <summary>Read more than <see cref="Freshness.StaleAfter"/> ago: refresh before trusting the compare.</summary>
         public bool IsStale { get; set; }
         public bool IsCurrent { get; set; }
         public string CheckName => L.T("Include {0}", Name);
         [ObservableProperty] private bool _isChecked = true;
-        /// <summary>Status during and after a run: Waiting / Working… / Done / Failed.</summary>
         [ObservableProperty] private string _runState;
-        /// <summary>wait, work, done, fail (colour of <see cref="RunState"/>).</summary>
         [ObservableProperty] private string _runKind;
-        /// <summary>The settings set this account is fixed to ("" = none).</summary>
         [ObservableProperty] private string _setId = "";
-        /// <summary>"3 out of step" / "matches its set"; null without a set.</summary>
         [ObservableProperty] private string _setState;
         [ObservableProperty] private int _outOfStep;
         public bool HasSetState => SetState != null;
         public string SetPickerName => L.T("Settings set for {0}", Name);
         internal Action<AccountRowVm> SetChanged { get; set; }
+        internal Action CheckChanged { get; set; }
         partial void OnSetIdChanged(string value) => SetChanged?.Invoke(this);
+        partial void OnIsCheckedChanged(bool value) => CheckChanged?.Invoke();
         partial void OnSetStateChanged(string value) => OnPropertyChanged(nameof(HasSetState));
     }
 
@@ -45,38 +42,63 @@ namespace Epic_Games_Account_Switcher_GameSync
         public bool IsMissing { get; set; }
     }
 
-    /// <summary>One value in a row's "Use this value" list. Value "" = automatic (most common, or like the chosen account).</summary>
     public sealed partial class ChoiceVm : ObservableObject
     {
         public string Value { get; set; }
-        /// <summary>Changes in place (the automatic entry follows "Make all accounts"), so the list keeps its selection.</summary>
         [ObservableProperty] private string _text;
-        public override string ToString() => Text ?? ""; // screen readers name list items by this
+        public override string ToString() => Text ?? "";
     }
 
-    /// <summary>"Make all accounts…": the most common value (default) or like one account.</summary>
     public sealed class TargetChoiceVm
     {
         public string AccountId { get; set; }
         public string AccountName { get; set; }
         public string Text { get; set; }
-        public override string ToString() => Text ?? ""; // screen readers name list items by this
+        public override string ToString() => Text ?? "";
     }
 
-    /// <summary>One row of the report: one setting, with the change it needs written out on the row itself.</summary>
+    public sealed partial class RowAccountVm : ObservableObject
+    {
+        private readonly Action _changed;
+        public RowAccountVm(string accountId, string name, bool enabled, bool isOn, Action changed)
+        {
+            AccountId = accountId;
+            Name = name;
+            IsEnabled = enabled;
+            _isOn = isOn;
+            _changed = changed;
+        }
+        public string AccountId { get; }
+        public string Name { get; }
+        public bool IsEnabled { get; }
+        public string ToggleName => L.T("Change {0} on this setting", Name);
+        [ObservableProperty] private bool _isOn;
+        partial void OnIsOnChanged(bool value) => _changed?.Invoke();
+    }
+
+    public sealed class ValueCellVm
+    {
+        public string Text { get; set; }
+        public string Kind { get; set; }
+        public string Tip { get; set; }
+    }
+
     public sealed partial class DiffRowVm : ObservableObject
     {
         private readonly Action _changed;
         private readonly Action<DiffRowVm> _ignoreToggled;
-        private readonly LearnedMap _learned;
+        private readonly ShownFormat _format;
+        private readonly SettingInfo _info;
         private string _referenceId, _referenceName;
 
-        public DiffRowVm(SettingDiff diff, Action changed, LearnedMap learned, bool ignored, Action<DiffRowVm> ignoreToggled)
+        public DiffRowVm(SettingDiff diff, Action changed, LearnedMap learned, bool ignored, Action<DiffRowVm> ignoreToggled, ISet<string> excludedIds = null)
         {
             Diff = diff;
             _changed = changed;
-            _learned = learned;
             _ignoreToggled = ignoreToggled;
+            _format = InGameFix.FormatFor(diff.Key, learned);
+            var sample = diff.Values.FirstOrDefault(v => v.IsRead)?.Value;
+            _info = SettingCatalog.Describe(diff.Key, diff.Label, diff.Section, sample, sample, learned);
             IsIgnored = ignored;
             var game = InGameFix.GameRow(diff.Key, learned);
             Setting = game?.Row ?? diff.Label;
@@ -84,57 +106,66 @@ namespace Epic_Games_Account_Switcher_GameSync
             IsGameName = game != null;
             Lines = diff.Values.Select(v => new ValueLineVm
             {
-                Text = v.IsRead ? v.AccountName + ": " + Long(v.Value) : v.AccountName + ": " + L.T("Not read"),
+                Text = (v.IsRead ? v.AccountName + ": " + Long(v.Value) : v.AccountName + ": " + L.T("Not read")) + (v.IsIncluded ? "" : " (" + L.T("not included") + ")"),
                 IsMissing = !v.IsRead
             }).ToList();
             Choices = new[] { new ChoiceVm { Value = "" } }
                 .Concat(diff.DistinctValues.Select(v => new ChoiceVm { Value = v, Text = Long(v) })).ToList();
+            RowAccounts = diff.Values.Select(v => new RowAccountVm(v.AccountId, v.AccountName, v.IsIncluded,
+                v.IsIncluded && (excludedIds == null || !excludedIds.Contains(v.AccountId)), OnRowAccountChanged)).ToList();
             Refresh(null, null);
         }
 
         public SettingDiff Diff { get; }
-        /// <summary>The game's tab name when the row is known, otherwise the report's menu group.</summary>
         public string Menu => MenuText;
         public string MenuText { get; }
         public string Section => Diff.Section;
         public bool HasSection => !string.IsNullOrWhiteSpace(Diff.Section);
-        /// <summary>The game's own row label when known (built in or learned while fixing), otherwise from the file.</summary>
         public string Setting { get; }
         public bool IsGameName { get; }
+        public bool IsFileName => !IsGameName;
         public string SettingTip => IsGameName ? Diff.Label : L.T("Name from the settings file; the game may call it a little differently.");
         public bool HasMissing => Diff.Values.Any(v => !v.IsRead);
         public string MissingMark => HasMissing ? "⚠ " : "";
         public List<ValueLineVm> Lines { get; }
-        public string InfoName => L.T("Details for {0}", Setting);
+        public List<RowAccountVm> RowAccounts { get; }
+        public List<ValueCellVm> Cells { get; private set; } = new List<ValueCellVm>();
+        public bool CanFix => _info.Kind != SettingKind.ViewOnly;
+        public bool CannotFix => !CanFix;
+        public string FixReason => CanFix ? "" : L.T("Change by hand: {0}", _info.ViewOnlyReason);
+        public string InfoName => IsExpanded ? L.T("Hide the values of {0}", Setting) : L.T("Choose the value of {0}", Setting);
+        public string DetailsButtonText => IsExpanded ? L.T("HIDE VALUES") : L.T("CHOOSE VALUE");
         public string SelectName => L.T("Include {0}", Setting);
         public string IgnoreName => IsIgnored ? L.T("Show {0} again", Setting) : L.T("Ignore {0}", Setting);
         public bool IsIgnored { get; }
 
-        /// <summary>The value this setting should end up with; null = the user must pick one.</summary>
+        public HashSet<string> ExcludedIds => new HashSet<string>(RowAccounts.Where(a => a.IsEnabled && !a.IsOn).Select(a => a.AccountId), StringComparer.OrdinalIgnoreCase);
+
         public string Target { get; private set; }
-        /// <summary>The change on one line, e.g. "Main, Alt: Off → On".</summary>
         public string ChangeText { get; private set; }
-        /// <summary>"Use this value": the automatic entry first, then every value seen.</summary>
         public List<ChoiceVm> Choices { get; }
 
         [ObservableProperty] private bool _isSelected = true;
         [ObservableProperty] private bool _isExpanded;
-        /// <summary>The value picked in "Use this value"; "" = automatic.</summary>
         [ObservableProperty] private string _picked = "";
 
         partial void OnIsSelectedChanged(bool value) => _changed?.Invoke();
+        partial void OnIsExpandedChanged(bool value) { OnPropertyChanged(nameof(DetailsButtonText)); OnPropertyChanged(nameof(InfoName)); }
         partial void OnPickedChanged(string value)
         {
-            // A list that loses its selection reports null: that means automatic, like "".
             if (value == null) { Picked = ""; return; }
             Recalculate();
             _changed?.Invoke();
         }
 
-        /// <summary>No value to aim at (no majority, or the chosen account has no value) and nothing picked: GUIDE ME and FIX IN GAME skip the row.</summary>
+        private void OnRowAccountChanged()
+        {
+            Recalculate();
+            _changed?.Invoke();
+        }
+
         public bool NeedsValue => Target == null;
 
-        /// <summary>Called when "Make all accounts…" changes (null = most common value).</summary>
         public void Refresh(string referenceId, string referenceName)
         {
             _referenceId = referenceId;
@@ -143,7 +174,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             Choices[0].Text = auto == null
                 ? (referenceId == null ? L.T("No majority: pick a value") : L.T("{0} has no value: pick one", referenceName))
                 : referenceId == null ? L.T("Most common: {0}", Short(auto)) : L.T("Like {0}: {1}", referenceName, Short(auto));
-            // The details open by themselves when a value is needed, so the picker is in view.
             if (auto == null && string.IsNullOrWhiteSpace(Picked)) IsExpanded = true;
             Recalculate();
         }
@@ -151,15 +181,50 @@ namespace Epic_Games_Account_Switcher_GameSync
         private void Recalculate()
         {
             Target = SettingsCompare.TargetOf(Diff, Picked, _referenceId);
-            ChangeText = SettingsCompare.ChangeLine(Diff, Target, Short) + (Target == null ? "  —  " + L.T("pick a value below") : "");
+            var excluded = ExcludedIds;
+            var view = new SettingDiff
+            {
+                Key = Diff.Key, Menu = Diff.Menu, Section = Diff.Section, Label = Diff.Label, Majority = Diff.Majority,
+                Values = Diff.Values.Select(v => new AccountValue { AccountId = v.AccountId, AccountName = v.AccountName, Value = v.Value, IsIncluded = v.IsIncluded && !excluded.Contains(v.AccountId) }).ToList()
+            };
+            if (!CanFix) ChangeText = SettingsCompare.ChangeLine(view, null, Short) + "  —  " + FixReason;
+            else if (Target != null && SettingsCompare.ToChange(view, Target).Count == 0) ChangeText = L.T("Nothing to change on the included accounts.");
+            else ChangeText = SettingsCompare.ChangeLine(view, Target, Short) + (Target == null ? "  —  " + L.T("pick a value below") : "");
+            Cells = view.Values.Select(v => Cell(v)).ToList();
             OnPropertyChanged(nameof(Target));
             OnPropertyChanged(nameof(ChangeText));
             OnPropertyChanged(nameof(NeedsValue));
+            OnPropertyChanged(nameof(Cells));
         }
 
-        /// <summary>How the game shows a value when known (e.g. "1.0%"), else the file's value.</summary>
-        private string Short(string v) => InGameFix.ShownInGame(Diff.Key, v, _learned) ?? v;
-        private string Long(string v) { var g = InGameFix.ShownInGame(Diff.Key, v, _learned); return g == null ? v : v + " (" + L.T("{0} in game", g) + ")"; }
+        private ValueCellVm Cell(AccountValue v)
+        {
+            var now = v.IsRead ? Short(v.Value) : L.T("not read");
+            if (!v.IsIncluded) return new ValueCellVm { Text = now, Kind = "off", Tip = L.T("{0} is not included", v.AccountName) };
+            if (Target == null || !CanFix) return new ValueCellVm { Text = now, Kind = v.IsRead ? "none" : "missing", Tip = v.AccountName };
+            if (v.IsRead && SettingsCompare.Normalize(v.Value) == SettingsCompare.Normalize(Target))
+                return new ValueCellVm { Text = "✓ " + now, Kind = "same", Tip = L.T("{0} already has this value", v.AccountName) };
+            return new ValueCellVm { Text = now + " → " + Short(Target), Kind = "change", Tip = L.T("{0} changes to {1}", v.AccountName, Short(Target)) };
+        }
+
+        public string Short(string v)
+        {
+            if (v == null) return null;
+            if (v.StartsWith("Data (", StringComparison.Ordinal))
+            {
+                var i = Diff.DistinctValues.FindIndex(x => x == v);
+                return L.T("stored data {0}", i < 0 ? "?" : ((char)('A' + Math.Min(i, 25))).ToString());
+            }
+            return InGameFix.Shown(_format, v) ?? v;
+        }
+
+        private string Long(string v)
+        {
+            var g = InGameFix.Shown(_format, v);
+            if (g != null) return g;
+            if (_info.Kind == SettingKind.Number && InGameFix.TryNumber(v, out _)) return v + " (" + L.T("file value") + ")";
+            return Short(v);
+        }
 
         private static string Title(string tab) => string.IsNullOrEmpty(tab) ? tab : System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(tab.ToLowerInvariant());
 
@@ -167,7 +232,6 @@ namespace Epic_Games_Account_Switcher_GameSync
         [RelayCommand] private void ToggleIgnore() => _ignoreToggled?.Invoke(this);
     }
 
-    /// <summary>The report rows of one game tab (or the "Ignored" group), folded open or shut.</summary>
     public sealed partial class DiffGroupVm : ObservableObject
     {
         public string Name { get; set; }
@@ -187,7 +251,6 @@ namespace Epic_Games_Account_Switcher_GameSync
         public string Mark => Done ? "✓" : "○";
     }
 
-    /// <summary>One line of the results: an icon and colour per outcome (ok, same, back, skip, fail).</summary>
     public sealed class ResultRowVm
     {
         public string Icon { get; set; }
@@ -195,11 +258,6 @@ namespace Epic_Games_Account_Switcher_GameSync
         public string Text { get; set; }
     }
 
-    /// <summary>
-    /// Reads every saved account's Fortnite settings from the game's own per-account files, compares them and lists only
-    /// what differs. REFRESH FROM FORTNITE first brings those files up to date, fully automatic (switch, start the game,
-    /// wait for its sign-in, close it, next account). FIX IN GAME changes the approved settings in the game.
-    /// </summary>
     public sealed partial class GameSyncViewModel : ObservableObject
     {
         public enum RunKind { None, Refresh, Fix, Undo, Recover }
@@ -218,7 +276,6 @@ namespace Epic_Games_Account_Switcher_GameSync
         private string _currentAccountId;
         private CancellationTokenSource _cts;
 
-        // The run going on now.
         private RunKind _runKind;
         private DateTime _runStartedUtc, _safetyDeadlineUtc;
         private TimeSpan _estimate;
@@ -226,7 +283,6 @@ namespace Epic_Games_Account_Switcher_GameSync
         private List<string> _runAccountIds = new List<string>();
         private readonly Dictionary<string, (string Text, string Kind)> _chips = new Dictionary<string, (string, string)>(StringComparer.OrdinalIgnoreCase);
 
-        // FIX IN GAME / UNDO waiting for START, and what RETRY FAILED rebuilds.
         private List<FortniteFixer.AccountWork> _pendingWork;
         private RunKind _pendingKind;
         private Func<Func<string, string, bool>, List<FortniteFixer.AccountWork>> _lastBuilder;
@@ -270,7 +326,6 @@ namespace Epic_Games_Account_Switcher_GameSync
         [ObservableProperty] private string _recoveryButton;
         [ObservableProperty] private string _staleNote;
 
-        // Progress of the run going on now (window, overlay).
         [ObservableProperty] private string _runTitle;
         [ObservableProperty] private string _progressPhase;
         [ObservableProperty] private double _progressPercent;
@@ -285,6 +340,12 @@ namespace Epic_Games_Account_Switcher_GameSync
         public bool CanCompare => _readings.Count >= 2;
         public bool ShowNeedTwo => !CanCompare;
         public bool ShowNoDiffs => CanCompare && !HasDiffs;
+        public string NoDifferencesText => IgnoredCount switch
+        {
+            0 => L.T("All compared settings match."),
+            1 => L.T("1 difference ignored."),
+            _ => L.T("{0} differences ignored.", IgnoredCount)
+        };
         public bool HasStaleNote => !string.IsNullOrEmpty(StaleNote);
         public int IgnoredCount => Diffs.Count(d => d.IsIgnored);
         public string DiffCountText
@@ -297,36 +358,37 @@ namespace Epic_Games_Account_Switcher_GameSync
             }
         }
 
-        // 1 REFRESH → 2 MY SETTINGS → 3 REVIEW → 4 FIX: one step is "now", earlier ones are done.
-        public int CurrentStep => IsRunning ? (_runKind == RunKind.Refresh ? 1 : 4) : ShowFixReport ? 4 : ShowMySettings ? 2 : HasDiffs ? 3 : 1;
+        [ObservableProperty] private bool _showTable;
+        public bool ShowTableView => CanCompare && ShowTable;
+        public bool ShowListView => CanCompare && !ShowTable;
+        public List<string> TableHeaders => _readings.Select(r => r.AccountName).ToList();
+        public List<DiffRowVm> TableRows => Visible.OrderBy(r => r.Menu, StringComparer.CurrentCulture).ThenBy(r => r.Setting, StringComparer.CurrentCulture).ToList();
+        partial void OnShowTableChanged(bool value) { OnPropertyChanged(nameof(ShowTableView)); OnPropertyChanged(nameof(ShowListView)); }
+
+        public int CurrentStep => IsRunning ? (_runKind == RunKind.Refresh ? 1 : 3) : ShowFixReport ? 3 : ShowMySettings || HasDiffs ? 2 : 1;
         public bool IsStep1 => CurrentStep == 1;
-        public bool IsStep2 => CurrentStep == 2;
-        public bool IsStep3 => CurrentStep == 3;
-        public bool IsStep4 => CurrentStep == 4;
+        public bool IsStep2 => CurrentStep == 2 && ShowMySettings;
+        public bool IsStep3 => CurrentStep == 2 && !ShowMySettings;
+        public bool IsStep4 => CurrentStep == 3;
         public bool Step1Done => CurrentStep > 1;
-        public bool Step2Done => CurrentStep > 2;
-        public bool Step3Done => CurrentStep > 3;
+        public bool Step2Done => CurrentStep == 3 && ShowMySettings;
+        public bool Step3Done => CurrentStep == 3 && !ShowMySettings;
 
         public bool CanUndo => !IsRunning && _lastFix != null && _lastFix.Count > 0;
         public string UndoToolTip => _lastFix == null ? "" :
             L.T("Put back the {0} settings the fix of {1} changed. Fortnite opens on each account again, like a fix.", _lastFix.Count, _lastFix.FinishedUtc.ToLocalTime().ToString("g"));
 
-        /// <summary>Ticked rows with nothing to aim at: GUIDE ME and FIX IN GAME skip them.</summary>
         private int UnpickedCount => Visible.Count(d => d.IsSelected && d.NeedsValue);
         private string UnpickedNote => UnpickedCount == 0 ? ""
             : UnpickedCount == 1 ? L.T("1 ticked setting has no value picked yet and is skipped. Pick its value in the list.")
             : L.T("{0} ticked settings have no value picked yet and are skipped. Pick their values in the list.", UnpickedCount);
 
-        /// <summary>Global key that stops a refresh or a fix, also while Fortnite is in front (registered only while running).</summary>
         public static string StopKeyText => L.T("Ctrl + Alt + End");
         public string StopToolTip => L.T("Stop after the current step ({0}).", StopKeyText);
 
-        /// <summary>Set when the window was asked to close during a run: it closes once the run has stopped safely.</summary>
         public bool CloseWhenIdle { get; private set; }
         [ObservableProperty] private bool _isConfirmingClose;
-        /// <summary>Raised (on the UI thread) when the window may close now.</summary>
         public event Action CloseRequested;
-        /// <summary>Raised when a run ends by itself (finished, failed or stopped by the safety timer): title, message, problem.</summary>
         public event Action<string, string, bool> RunFinished;
 
         public bool? AllSelected
@@ -363,10 +425,6 @@ namespace Epic_Games_Account_Switcher_GameSync
                 OnPropertyChanged(p);
         }
 
-        /// <summary>
-        /// Window close during a run must never just exit: that kills the run before it closes Fortnite and switches back.
-        /// True = the window may close now; otherwise the user is asked (inline) first.
-        /// </summary>
         public bool CanCloseNow()
         {
             if (!IsRunning) return true;
@@ -387,7 +445,6 @@ namespace Epic_Games_Account_Switcher_GameSync
         [RelayCommand]
         private void KeepRunning() => IsConfirmingClose = false;
 
-        /// <summary>The stop key was pressed (it is registered only while a run is going on).</summary>
         public void StopFromHotkey()
         {
             if (!IsRunning || _cts == null || _cts.IsCancellationRequested) return;
@@ -403,7 +460,6 @@ namespace Epic_Games_Account_Switcher_GameSync
         public async Task StartAsync()
         {
             await ReadFilesAsync();
-            // With a settings set made, the add-on opens on it: set up once, then fix every profile to it.
             if (HasSets) ShowMySettings = true;
             Status(L.T("Showing the settings Fortnite last saved on this PC. Press REFRESH FROM FORTNITE to update every account first."), false);
             await CheckInterruptedRunAsync();
@@ -416,12 +472,7 @@ namespace Epic_Games_Account_Switcher_GameSync
             _cts?.Cancel();
         }
 
-        // ---------- runs: keep-awake, safety timer, progress, crash record ----------
 
-        /// <summary>
-        /// Runs one refresh / fix / undo / recovery: keeps the PC awake under the safety timer, records the starting account
-        /// (for recovery after a crash), reports progress, and tells the user when it ends by itself.
-        /// </summary>
         private async Task<T> RunAsync<T>(RunKind kind, IReadOnlyList<string> accountIds, TimeSpan estimate, Func<Action<RunProgress>, CancellationToken, Task<T>> body, bool recordRun = true, int changes = 0) where T : class
         {
             IsGuiding = false;
@@ -498,7 +549,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             }
         }
 
-        /// <summary>Remembers the starting account until the run ends, so a cut-off run can be put right at the next start.</summary>
         private async Task RecordRunAsync(RunKind kind)
         {
             var original = await Task.Run(() => FortniteRefresher.SafeCurrentAccountId());
@@ -536,7 +586,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             ProgressDetail = (int)ProgressPercent + "% · " + TimeLeftText;
         }
 
-        /// <summary>Every 10 s during a run: time left, and the safety timer (stop safely, then let the PC sleep).</summary>
         private void RunTick()
         {
             if (!IsRunning) return;
@@ -551,7 +600,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             }
             if (now > _safetyDeadlineUtc + SafetyTimer.CleanupGrace && !_sleepAllowedEarly)
             {
-                // Never keep the PC awake indefinitely, even if stopping itself hangs.
                 _sleepAllowedEarly = true;
                 KeepAwake.End();
             }
@@ -566,7 +614,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             }
         }
 
-        // ---------- refresh ----------
 
         [RelayCommand]
         private async Task Refresh()
@@ -593,34 +640,32 @@ namespace Epic_Games_Account_Switcher_GameSync
             await ReadFilesAsync();
         }
 
-        // ---------- fix in game, undo, retry ----------
 
-        /// <summary>The approved changes per account (ticked accounts that differ from the chosen values), optionally only some (account id, key).</summary>
         private List<FortniteFixer.AccountWork> FixWork(Func<string, string, bool> only = null)
         {
             var diffs = _diffs.ToList();
             var sel = Selected();
             var pick = Picks();
+            var exclusions = RowExclusions();
             var chosen = new HashSet<string>(Accounts.Where(a => a.IsChecked).Select(a => a.AccountId), StringComparer.OrdinalIgnoreCase);
             var accounts = SafeAccounts();
             var work = new List<FortniteFixer.AccountWork>();
             foreach (var r in _readings.Where(r => chosen.Contains(r.AccountId)))
             {
                 var id = r.AccountId;
-                var preview = SettingsCompare.BuildTodo(diffs, sel, pick, r, false).Where(t => only == null || only(id, t.Key)).ToList();
+                var preview = SettingsCompare.BuildTodo(diffs, sel, pick, r, false).Where(t => !IsExcluded(exclusions, id, t.Key) && (only == null || only(id, t.Key))).ToList();
                 var acc = accounts.FirstOrDefault(a => string.Equals(a.Id, id, StringComparison.OrdinalIgnoreCase));
                 if (preview.Count == 0 || acc == null) continue;
                 work.Add(new FortniteFixer.AccountWork
                 {
                     Account = acc,
                     Preview = preview,
-                    Todo = fresh => SettingsCompare.BuildTodo(diffs, sel, pick, WithDefaults(fresh, diffs) ?? r, false).Where(t => only == null || only(id, t.Key)).ToList()
+                    Todo = fresh => SettingsCompare.BuildTodo(diffs, sel, pick, WithDefaults(fresh, diffs) ?? r, false).Where(t => !IsExcluded(exclusions, id, t.Key) && (only == null || only(id, t.Key))).ToList()
                 });
             }
             return work;
         }
 
-        /// <summary>UNDO LAST FIX: every recorded change that still has the fixed value goes back to the value before.</summary>
         private List<FortniteFixer.AccountWork> UndoWork(Func<string, string, bool> only = null)
         {
             var work = new List<FortniteFixer.AccountWork>();
@@ -644,7 +689,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             return work;
         }
 
-        /// <summary>A setting missing from a file is at the game default (as in the report).</summary>
         private static AccountReading WithDefaults(AccountReading fresh, List<SettingDiff> diffs)
         {
             if (fresh == null) return null;
@@ -689,7 +733,6 @@ namespace Epic_Games_Account_Switcher_GameSync
 
         private static bool IsRetryable(FixResult r) => r.Outcome == FixOutcome.Failed || r.Outcome == FixOutcome.NotFound || r.Outcome == FixOutcome.Undone;
 
-        /// <summary>The plan, as a short list, before anything starts: per account how many changes and which.</summary>
         private void ShowPlan(RunKind kind, List<FortniteFixer.AccountWork> work)
         {
             if (work.Count == 0) { Status((L.T("Nothing to change on the ticked accounts.") + " " + UnpickedNote).Trim(), UnpickedCount > 0); return; }
@@ -701,9 +744,9 @@ namespace Epic_Games_Account_Switcher_GameSync
             FixPlanLines.Clear();
             foreach (var w in work)
             {
-                var names = w.Preview.Select(t => NameOf(t.Key, t.Label)).ToList();
-                var shown = string.Join(", ", names.Take(3)) + (names.Count > 3 ? ", " + L.T("+{0} more", names.Count - 3) : "");
-                FixPlanLines.Add("•  " + (w.Preview.Count == 1 ? L.T("{0}: 1 change", w.Account.Name) : L.T("{0}: {1} changes", w.Account.Name, w.Preview.Count)) + "  —  " + shown);
+                FixPlanLines.Add(w.Preview.Count == 1 ? L.T("{0}: 1 change", w.Account.Name) : L.T("{0}: {1} changes", w.Account.Name, w.Preview.Count));
+                foreach (var t in w.Preview)
+                    FixPlanLines.Add("      •  " + L.T("{0}: {1} → {2}", NameOf(t.Key, t.Label), t.From == null ? L.T("not read") : ShownValue(t.Key, t.From), ShownValue(t.Key, t.To)));
             }
             FixPlanNotes.Clear();
             FixPlanNotes.Add(L.T("Fortnite opens on each account in turn. The app uses the mouse and keyboard: please don't touch them."));
@@ -746,7 +789,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             await ReadFilesAsync();
         }
 
-        /// <summary>A fix replaces the undo record; an undo removes what it put back.</summary>
         private void RememberForUndo(RunKind kind, List<FixResult> results)
         {
             if (kind == RunKind.Fix)
@@ -769,7 +811,6 @@ namespace Epic_Games_Account_Switcher_GameSync
         private void ShowResults(List<FixResult> results)
         {
             FixReport.Clear();
-            // What needs attention first: failed, put back, skipped, then what went fine.
             int Rank(FixResult r) => r.Outcome == FixOutcome.Failed || r.Outcome == FixOutcome.NotFound ? 0 : r.Outcome == FixOutcome.Undone ? 1 : r.Outcome == FixOutcome.Skipped ? 2 : 3;
             foreach (var r in results.OrderBy(Rank).ThenBy(r => r.AccountName).ThenBy(r => r.Label))
             {
@@ -834,7 +875,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             Status(L.T("Stopping after the current step…"), false);
         }
 
-        // ---------- recovery after a cut-off run ----------
 
         private async Task CheckInterruptedRunAsync()
         {
@@ -896,7 +936,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             RunState.Clear();
         }
 
-        // ---------- report ----------
 
         [RelayCommand]
         private async Task ReadFiles() => await ReadFilesAsync();
@@ -932,8 +971,16 @@ namespace Epic_Games_Account_Switcher_GameSync
 
         private void Status(string text, bool problem) { StatusText = text; StatusIsProblem = problem; }
 
-        /// <summary>The game's own name for a setting when known, else the name from the settings file.</summary>
         private string NameOf(string key, string label) => InGameFix.GameRow(key, _learned)?.Row ?? label;
+
+        private string ShownValue(string key, string fileValue)
+        {
+            var row = Diffs.FirstOrDefault(d => d.Diff.Key == key);
+            if (row != null) return row.Short(fileValue);
+            if (fileValue == ClientSettingsFile.GameDefault) return L.T("game default");
+            if (key != null && key.StartsWith("kbd|", StringComparison.Ordinal)) return KeySlots.Parse(fileValue) is string[] slots ? string.Join(" / ", slots.Select(k => k == null ? "–" : KeyNames.Display(k))) : fileValue;
+            return InGameFix.ShownInGame(key, fileValue, _learned) ?? fileValue;
+        }
 
         private async Task TickAsync()
         {
@@ -945,7 +992,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             if (changed) RefreshCurrentMarks();
             if (!IsGuiding) return;
 
-            // While guiding, the signed-in account's file shows each change as soon as Fortnite saves it.
             var current = _readings.FirstOrDefault(r => string.Equals(r.AccountId, _currentAccountId, StringComparison.OrdinalIgnoreCase));
             if (current != null)
             {
@@ -973,7 +1019,6 @@ namespace Epic_Games_Account_Switcher_GameSync
 
         private static AccountReading SafeRead(string id, string name)
         {
-            // The app's kept copy stands in when Fortnite's own file is gone (a new season empties that folder).
             try { return SettingsSnapshots.Read(id, name); }
             catch (Exception ex) { Globals.WriteToLog("[GAMESYNC] Could not read the settings file of " + Globals.SafeLogId(id), ex); return null; }
         }
@@ -999,7 +1044,8 @@ namespace Epic_Games_Account_Switcher_GameSync
                           + (r.IsKeptCopy ? " · " + L.T("the app's copy") : ""),
                     IsCurrent = string.Equals(acc.Id, _currentAccountId, StringComparison.OrdinalIgnoreCase),
                     SetId = _sets.SetFor(acc.Id)?.Id ?? "",
-                    SetChanged = AssignSet
+                    SetChanged = AssignSet,
+                    CheckChanged = OnAccountCheckChanged
                 });
             }
             ApplyChips();
@@ -1009,14 +1055,11 @@ namespace Epic_Games_Account_Switcher_GameSync
                 : L.T("{0}: read more than {1} days ago. Press REFRESH FROM FORTNITE first for an up-to-date compare.", string.Join(", ", staleNames), (int)Freshness.StaleAfter.TotalDays);
             OnPropertyChanged(nameof(HasStaleNote));
 
-            // "Make all accounts…": most common value, or like one account (kept across rebuilds).
             var targetId = Target?.AccountId;
-            // The rows below are built for the target anyway: the picker resetting while its list changes refreshes nothing.
             _rebuilding = true;
             var wanted = new[] { (Id: (string)null, Name: (string)null) }.Concat(_readings.Select(r => (Id: r.AccountId, Name: r.AccountName))).ToList();
             if (!wanted.Select(w => w.Id + "|" + w.Name).SequenceEqual(TargetChoices.Select(t => t.AccountId + "|" + t.AccountName)))
             {
-                // Rebuilt only when the accounts change: clearing the list resets the picker.
                 TargetChoices.Clear();
                 foreach (var w in wanted)
                     TargetChoices.Add(new TargetChoiceVm { AccountId = w.Id, AccountName = w.Name, Text = w.Id == null ? L.T("the most common value") : L.T("like {0}", w.Name) });
@@ -1024,23 +1067,43 @@ namespace Epic_Games_Account_Switcher_GameSync
             var target = TargetChoices.FirstOrDefault(t => string.Equals(t.AccountId, targetId, StringComparison.OrdinalIgnoreCase)) ?? TargetChoices[0];
             Target = target;
             _rebuilding = false;
+            RebuildDiffs();
+        }
 
+        private void OnAccountCheckChanged()
+        {
+            if (_rebuilding) return;
+            RebuildDiffs();
+            OnPropertyChanged(nameof(OutOfStepTotal));
+            if (IsGuiding) RebuildTodo();
+        }
+
+        private void RebuildDiffs()
+        {
+            var target = Target ?? TargetChoices.FirstOrDefault();
             var picked = Diffs.Where(d => !string.IsNullOrWhiteSpace(d.Picked)).ToDictionary(d => d.Diff.Key, d => d.Picked);
             var unselected = new HashSet<string>(Diffs.Where(d => !d.IsSelected).Select(d => d.Diff.Key));
-            _diffs = SettingsCompare.Compare(_readings)
+            var excluded = Diffs.ToDictionary(d => d.Diff.Key, d => d.ExcludedIds);
+            var included = new HashSet<string>(Accounts.Where(a => a.IsChecked).Select(a => a.AccountId), StringComparer.OrdinalIgnoreCase);
+            _diffs = SettingsCompare.Compare(_readings, included)
                 .OrderBy(d => d.Menu, StringComparer.Ordinal).ThenBy(d => d.Section, StringComparer.Ordinal).ThenBy(d => d.Label, StringComparer.Ordinal).ToList();
             Diffs.Clear();
             foreach (var d in _diffs)
             {
-                var row = new DiffRowVm(d, OnSelectionChanged, _learned, _ignored.Contains(d.Key), ToggleIgnore) { IsSelected = !unselected.Contains(d.Key) };
-                if (target.AccountId != null) row.Refresh(target.AccountId, target.AccountName);
+                excluded.TryGetValue(d.Key, out var ex);
+                var row = new DiffRowVm(d, OnSelectionChanged, _learned, _ignored.Contains(d.Key), ToggleIgnore, ex) { IsSelected = !unselected.Contains(d.Key) };
+                if (target?.AccountId != null) row.Refresh(target.AccountId, target.AccountName);
                 if (picked.TryGetValue(d.Key, out var p) && d.DistinctValues.Contains(p)) row.Picked = p;
                 Diffs.Add(row);
             }
             RebuildGroups();
         }
 
-        /// <summary>Rows grouped by the game's tab (in the game's tab order), ignored rows last in their own folded group.</summary>
+        private Dictionary<string, HashSet<string>> RowExclusions() => Visible.ToDictionary(d => d.Diff.Key, d => d.ExcludedIds);
+
+        private static bool IsExcluded(Dictionary<string, HashSet<string>> exclusions, string accountId, string key) =>
+            exclusions.TryGetValue(key, out var ex) && ex.Contains(accountId);
+
         private void RebuildGroups()
         {
             var open = Groups.ToDictionary(g => g.Name, g => g.IsExpanded);
@@ -1067,15 +1130,19 @@ namespace Epic_Games_Account_Switcher_GameSync
             OnPropertyChanged(nameof(HasDiffs));
             OnPropertyChanged(nameof(ShowDiffCount));
             OnPropertyChanged(nameof(CanCompare));
+            OnPropertyChanged(nameof(ShowTableView));
+            OnPropertyChanged(nameof(ShowListView));
+            OnPropertyChanged(nameof(TableHeaders));
+            OnPropertyChanged(nameof(TableRows));
             OnPropertyChanged(nameof(ShowNeedTwo));
             OnPropertyChanged(nameof(ShowNoDiffs));
+            OnPropertyChanged(nameof(NoDifferencesText));
             OnPropertyChanged(nameof(DiffCountText));
             OnPropertyChanged(nameof(IgnoredCount));
             OnPropertyChanged(nameof(AllSelected));
             RaiseSteps();
         }
 
-        /// <summary>IGNORE / SHOW AGAIN on a row: remembered in ignored-settings.json.</summary>
         private void ToggleIgnore(DiffRowVm row)
         {
             _ignored.Set(row.Diff.Key, !row.IsIgnored);
@@ -1099,14 +1166,14 @@ namespace Epic_Games_Account_Switcher_GameSync
             finally { _loadingSets = false; }
         }
 
-        /// <summary>The value each ticked, visible row aims at (picked, like the chosen account, or most common).</summary>
         private Dictionary<string, string> Picks() => Visible.Where(d => d.Target != null).ToDictionary(d => d.Diff.Key, d => d.Target);
         private HashSet<string> Selected() => new HashSet<string>(Visible.Where(d => d.IsSelected).Select(d => d.Diff.Key));
 
         private void RebuildTodo()
         {
             var current = _readings.FirstOrDefault(r => string.Equals(r.AccountId, _currentAccountId, StringComparison.OrdinalIgnoreCase));
-            _todo = SettingsCompare.BuildTodo(_diffs, Selected(), Picks(), current, false);
+            var exclusions = RowExclusions();
+            _todo = SettingsCompare.BuildTodo(_diffs, Selected(), Picks(), current, false).Where(t => current == null || !IsExcluded(exclusions, current.AccountId, t.Key)).ToList();
             Todo.Clear();
             var name = current?.AccountName ?? SafeAccounts().FirstOrDefault(a => a.Id == _currentAccountId)?.Name;
             if (name == null)
@@ -1116,7 +1183,7 @@ namespace Epic_Games_Account_Switcher_GameSync
                 return;
             }
             foreach (var t in _todo)
-                Todo.Add(new TodoRowVm { Text = L.T("{0}: {1} → {2}", NameOf(t.Key, t.Label), t.From ?? L.T("not read"), t.To) });
+                Todo.Add(new TodoRowVm { Text = L.T("{0}: {1} → {2}", NameOf(t.Key, t.Label), t.From == null ? L.T("not read") : ShownValue(t.Key, t.From), ShownValue(t.Key, t.To)) });
             GuideTitle = _todo.Count == 0
                 ? L.T("{0}: nothing to change.", name)
                 : L.T("{0}: change these {1} settings in Fortnite. This list updates as Fortnite saves them.", name, _todo.Count);

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -9,12 +9,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Epic_Games_Account_Switcher_Tests
 {
-    /// <summary>
-    /// End-to-end: starts the real app (dev mode, empty temporary data folder, nothing launched, no update check), checks
-    /// the main window and Settings through UI Automation, then asks it to exit the way setup does. Catches startup
-    /// crashes, broken XAML/resources and missing buttons that unit tests cannot see.
-    /// Inconclusive (skipped) when no desktop is available (CI) or a dev instance is already running.
-    /// </summary>
     [TestClass]
     public class AppSmokeTests
     {
@@ -37,7 +31,6 @@ namespace Epic_Games_Account_Switcher_Tests
             var data = Path.Combine(root, "data");
             var logs = Path.Combine(root, "logs");
             Directory.CreateDirectory(data);
-            // Nothing outside the temp folder may change: no launcher start, no update check, no frame mode, no banners.
             File.WriteAllText(Path.Combine(data, "appsettings.json"),
                 "{\"AutoCheckForUpdates\":false,\"OpenEpicLauncherOnStartup\":false,\"ExperimentalLauncherFrame\":false," +
                 "\"PromptOnUnsavedLogin\":false,\"MinimizeToTray\":false,\"TrayHintShown\":true,\"CloseOnceLaunched\":false}");
@@ -60,17 +53,13 @@ namespace Epic_Games_Account_Switcher_Tests
                     return app.MainWindowHandle == IntPtr.Zero ? null : AutomationElement.FromHandle(app.MainWindowHandle);
                 }, TimeSpan.FromSeconds(45), "main window");
 
-                // The empty state offers exactly one way to add an account.
                 Assert.IsNotNull(WaitFor(() => FindByName(window, "Add account"), TimeSpan.FromSeconds(15), "ADD ACCOUNT button"));
                 foreach (var gone in new[] { "Sign in to add an account", "Exit frame mode", "Add the account signed in to Epic Games Launcher" })
                     Assert.IsNull(FindByName(window, gone), "'" + gone + "' must not be shown any more.");
 
-                // Settings opens from the title-bar gear and holds Data and Start with Windows.
                 var gear = FindByName(window, "Settings");
                 Assert.IsNotNull(gear, "Settings gear not found.");
                 var pid = app.Id;
-                // Right after a fresh build the first start is slow and a click on the gear can come before the app
-                // handles input (the release run failed that way once). Click again if Settings did not open.
                 AutomationElement opened = null;
                 for (var attempt = 0; attempt < 3 && opened == null; attempt++)
                 {
@@ -86,7 +75,6 @@ namespace Epic_Games_Account_Switcher_Tests
                 foreach (var name in new[] { "Start with Windows", "Create backup", "Restore backup", "View logs", "Exit the app" })
                     Assert.IsNotNull(WaitFor(() => FindInProcess(pid, name), TimeSpan.FromSeconds(10), "'" + name + "' in Settings"), "'" + name + "' missing from Settings.");
 
-                // Exit the way setup does (graceful shutdown request).
                 using (var ev = EventWaitHandle.OpenExisting(ShutdownEvent)) ev.Set();
                 Assert.IsTrue(app.WaitForExit(30000), "The app did not exit after the shutdown request.");
 
@@ -97,7 +85,6 @@ namespace Epic_Games_Account_Switcher_Tests
             }
             finally
             {
-                // Only the process this test started.
                 try { if (app != null && !app.HasExited) { app.Kill(true); app.WaitForExit(10000); } } catch { }
                 app?.Dispose();
                 try { Directory.Delete(root, true); } catch { }
@@ -108,7 +95,6 @@ namespace Epic_Games_Account_Switcher_Tests
         {
             var bin = Path.Combine(Repo.Client, "bin");
             if (!Directory.Exists(bin)) return null;
-            // The exe built with the same configuration as these tests, else the newest one.
             var config = AppContext.BaseDirectory.IndexOf(Path.DirectorySeparatorChar + "Release" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) >= 0 ? "Release" : "Debug";
             var all = Directory.EnumerateFiles(bin, "Epic-Games_Account_Switcher.exe", SearchOption.AllDirectories)
                 .Where(f => !f.Contains(Path.DirectorySeparatorChar + "publish" + Path.DirectorySeparatorChar))
@@ -119,7 +105,6 @@ namespace Epic_Games_Account_Switcher_Tests
         private static AutomationElement FindByName(AutomationElement scope, string name) =>
             scope.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, name));
 
-        /// <summary>Searches every window of the process (the Settings popup is a separate window).</summary>
         private static AutomationElement FindInProcess(int pid, string name)
         {
             var windows = AutomationElement.RootElement.FindAll(TreeScope.Children, new PropertyCondition(AutomationElement.ProcessIdProperty, pid));

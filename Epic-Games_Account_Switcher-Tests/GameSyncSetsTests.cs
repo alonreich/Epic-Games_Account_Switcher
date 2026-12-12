@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -7,10 +7,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Epic_Games_Account_Switcher_Tests
 {
-    /// <summary>
-    /// "My settings" (2026-12-07): named sets edited in the app without the game, key boxes, what each account must change,
-    /// and the key-clash order of FIX IN GAME. Invented names and ids only.
-    /// </summary>
     [TestClass]
     public class GameSyncSetsTests
     {
@@ -25,7 +21,6 @@ namespace Epic_Games_Account_Switcher_Tests
             return r;
         }
 
-        // ---------- key boxes ----------
 
         [TestMethod]
         public void KeySlots_ParseAndFormatBothBoxes()
@@ -74,7 +69,6 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.IsTrue(GameKeys.IsKnown("NumPadTwo"));
         }
 
-        // ---------- sets ----------
 
         [TestMethod]
         public void Store_CreatesRenamesAssignsAndSaves()
@@ -183,14 +177,12 @@ namespace Epic_Games_Account_Switcher_Tests
             finally { try { File.Delete(path); } catch { } }
         }
 
-        // ---------- the fix plan: keys ----------
 
         private static TodoItem Item(string key, string from, string to) => new TodoItem { Key = key, Label = key.Split('|').Last(), From = from, To = to };
 
         [TestMethod]
         public void Plan_KeyTakenFromAnotherActionIsClearedThereFirst()
         {
-            // The set moved C from Crouch to Jump: Crouch gives it up, so Crouch is cleared before Jump gets it.
             var acc = Reading("a1", (Jump, "SpaceBar"), (Crouch, "LeftControl / C"));
             var skipped = new List<FixResult>();
             var steps = InGameFix.Plan(new[] { Item(Jump, "SpaceBar", "SpaceBar / C"), Item(Crouch, "LeftControl / C", "LeftControl") }, acc, null, skipped);
@@ -206,7 +198,6 @@ namespace Epic_Games_Account_Switcher_Tests
         [TestMethod]
         public void Plan_AKeyAnotherActionKeepsIsShared()
         {
-            // The game's own defaults share keys between contexts (Reload and a build rotate both on R).
             var acc = Reading("a1", (Jump, "SpaceBar"), (Build, "Q"));
             var skipped = new List<FixResult>();
             var steps = InGameFix.Plan(new[] { Item(Jump, "SpaceBar", "SpaceBar / Q") }, acc, null, skipped);

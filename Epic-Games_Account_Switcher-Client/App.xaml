@@ -16,7 +16,6 @@
         <SolidColorBrush x:Key="BtnForeground" Color="White" />
         <SolidColorBrush x:Key="BtnBorder" Color="#414868" />
         <SolidColorBrush x:Key="BtnBorderHover" Color="#7AA2F7" />
-        <!-- Outline of unchecked boxes and text fields: at least 3:1 against every surface it sits on (WCAG 1.4.11). -->
         <SolidColorBrush x:Key="InputBorder" Color="#737AA2" />
         <SolidColorBrush x:Key="ChromeHoverForeground" Color="White" />
         <SolidColorBrush x:Key="MinBackground" Color="Transparent" />
@@ -41,7 +40,7 @@
         <SolidColorBrush x:Key="PrimaryTextForeground" Color="White" />
         <SolidColorBrush x:Key="OnAccentForeground" Color="Black" />
         <SolidColorBrush x:Key="FocusRingBrush" Color="White" />
-        <SolidColorBrush x:Key="ScrollThumbBrush" Color="#565F89" />
+        <SolidColorBrush x:Key="ScrollThumbBrush" Color="#737AA2" />
         <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#7AA2F7" />
         <Color x:Key="ShadowColor">#000000</Color>
         <Color x:Key="AccentGlowColor">#7AA2F7</Color>
@@ -163,7 +162,6 @@
             </Setter>
         </Style>
 
-        <!-- Destructive primary action (delete, overwrite, replace). Never the default button. -->
         <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource OkButton}">
             <Setter Property="Background" Value="{DynamicResource WarningForeground}"/>
         </Style>
@@ -203,7 +201,6 @@
             </Setter>
         </Style>
 
-        <!-- Cancel / close without changes: calm and neutral (SecondaryButton tokens), never the warning colour. -->
         <Style x:Key="CancelButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
             <Setter Property="Padding" Value="35,8"/>
         </Style>
@@ -250,7 +247,6 @@
             </Setter>
         </Style>
 
-        <!-- Shared inline validation message shown under a field. -->
         <ControlTemplate x:Key="InlineErrorTemplate">
             <StackPanel>
                 <AdornedElementPlaceholder/>
@@ -258,7 +254,6 @@
             </StackPanel>
         </ControlTemplate>
 
-        <!-- Dark-theme defaults for standard controls (implicit styles). -->
         <Style TargetType="PasswordBox">
             <Setter Property="Background" Value="{DynamicResource BtnBackgroundActive}"/>
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextForeground}"/>
@@ -338,6 +333,92 @@
             <Setter Property="Padding" Value="8,6"/>
         </Style>
 
+        <Style TargetType="ComboBox">
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextForeground}"/>
+            <Setter Property="Background" Value="{DynamicResource BtnBackgroundActive}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource InputBorder}"/>
+            <Setter Property="Padding" Value="10,6,28,6"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton Focusable="False" ClickMode="Press"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="b" CornerRadius="4"
+                                                BorderThickness="{Binding BorderThickness, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                                                Background="{Binding Background, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                                                BorderBrush="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType=ComboBox}}">
+                                            <TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource SubTextForeground}"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="b" Property="Background" Value="{DynamicResource BtnBackgroundHover}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter IsHitTestVisible="False" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                              Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"/>
+                            <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False" PopupAnimation="None"
+                                   IsOpen="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                <Border Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource InputBorder}" BorderThickness="1" CornerRadius="4" Margin="0,2,0,0"
+                                        MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource FocusRingBrush}"/>
+                    <Setter Property="BorderThickness" Value="2"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextForeground}"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="b" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="3" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource CardHoverBackground}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource FocusRingBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style TargetType="ContextMenu">
             <Setter Property="OverridesDefaultStyle" Value="True"/>
             <Setter Property="Background" Value="{DynamicResource BtnBackgroundActive}"/>
@@ -371,7 +452,6 @@
                                 </Grid.ColumnDefinitions>
                                 <ContentPresenter ContentSource="Icon" VerticalAlignment="Center" HorizontalAlignment="Left"/>
                                 <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
-                                <!-- Keyboard shortcut (e.g. F2, Del), shown only when a menu item sets InputGestureText. -->
                                 <TextBlock Grid.Column="2" Text="{TemplateBinding InputGestureText}" Foreground="{DynamicResource SubTextForeground}" FontSize="11" VerticalAlignment="Center" Margin="16,0,0,0"/>
                             </Grid>
                         </Border>

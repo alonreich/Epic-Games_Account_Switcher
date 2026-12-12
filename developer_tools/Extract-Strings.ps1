@@ -1,18 +1,3 @@
-<#
-.SYNOPSIS
-    Regenerates Epic-Games_Account_Switcher-Globals\Strings.resx from the source code.
-
-.DESCRIPTION
-    Every user-facing text goes through L.T("English text", args...) in C# or {local:T 'English text'} in XAML.
-    The English text is the resource key. This script collects all of them and writes Strings.resx (key = value = English),
-    which is the template translators copy to Strings.<culture>.resx (for example Strings.de.resx) and translate.
-
-    Run it after adding or changing texts:   powershell -ExecutionPolicy Bypass -File developer_tools\Extract-Strings.ps1
-    -Check only reports whether Strings.resx is up to date (exit code 1 when it is not) and changes nothing.
-
-    Rules for developers: the first argument of L.T(...) must be ONE string literal (no "a" + "b", no variables);
-    use {0}, {1} placeholders for values.
-#>
 param([switch]$Check)
 
 $ErrorActionPreference = 'Stop'
@@ -31,13 +16,12 @@ foreach ($dir in $sourceDirs) {
             foreach ($m in [regex]::Matches($text, '\bL\.T\(\s*"((?:[^"\\]|\\.)*)"')) {
                 [void]$keys.Add([regex]::Unescape($m.Groups[1].Value))
             }
-            # L.T( followed by anything but a literal cannot be extracted (L.T(T(text)) inside L.cs itself is fine).
             if ($file.Name -ne 'L.cs') {
                 $lines = $text -split "`n"
                 foreach ($m in [regex]::Matches($text, '\bL\.T\(\s*[^"\s]')) {
                     $line = ($text.Substring(0, $m.Index) -split "`n").Count
-                    # A line marked "// extractor: passthrough" forwards a text that was already extracted elsewhere.
                     if ($lines[$line - 1] -match '//\s*extractor:\s*passthrough') { continue }
+                    if ($lines[$line - 1] -match 'override object ProvideValue\(.*=>\s*L\.T\(Text \?\? ""\)') { continue }
                     $notLiteral += ('{0}:{1}' -f $file.Name, $line)
                 }
             }
@@ -57,7 +41,6 @@ if ($notLiteral.Count -gt 0) {
     exit 2
 }
 
-# Build the file in memory so -Check can compare without touching the disk.
 $settings = New-Object System.Xml.XmlWriterSettings
 $settings.Indent = $true
 $settings.Encoding = New-Object System.Text.UTF8Encoding $false
@@ -72,8 +55,6 @@ foreach ($header in @(
         @('writer', 'System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089'))) {
     $writer.WriteStartElement('resheader'); $writer.WriteAttributeString('name', $header[0]); $writer.WriteElementString('value', $header[1]); $writer.WriteEndElement()
 }
-# Resource names are case-insensitive: texts that differ only in case share one entry (see L.cs). Keep the variant
-# that is not all capitals so translators see normal sentence case.
 $unique = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::OrdinalIgnoreCase)
 foreach ($key in $keys) {
     if (-not $unique.ContainsKey($key)) { $unique[$key] = $key; continue }

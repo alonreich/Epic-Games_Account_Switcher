@@ -3,7 +3,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              ShutdownMode="OnMainWindowClose">
     <Application.Resources>
-        <!-- Same brush token names and colours as the switcher's App.xaml (theme tokens only, rule 10). -->
         <SolidColorBrush x:Key="HeaderbarBackground" Color="#14151E" />
         <SolidColorBrush x:Key="MainBackground" Color="#1F2335" />
         <SolidColorBrush x:Key="CardBackground" Color="#292E42" />
@@ -23,7 +22,6 @@
         <SolidColorBrush x:Key="FocusRingBrush" Color="White" />
         <SolidColorBrush x:Key="ArrowBrush" Color="#FFD84D" />
         <SolidColorBrush x:Key="ArrowLabelBackground" Color="#E614151E" />
-        <!-- Status panel on top of the game, and "needs a look" (stale readings, values to pick). -->
         <SolidColorBrush x:Key="OverlayBackground" Color="#EB14151E" />
         <SolidColorBrush x:Key="AttentionForeground" Color="#E0AF68" />
 
@@ -73,13 +71,18 @@
             <Setter Property="BorderBrush" Value="{DynamicResource SuccessBackground}" />
         </Style>
 
+        <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
+            <Setter Property="Background" Value="{DynamicResource WarningForeground}" />
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentForeground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource WarningForeground}" />
+        </Style>
+
         <Style TargetType="CheckBox">
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextForeground}" />
             <Setter Property="BorderBrush" Value="{DynamicResource InputBorder}" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
 
-        <!-- Dark drop-down lists ("Make all accounts", "Use this value"). -->
         <Style TargetType="ComboBox">
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextForeground}" />
             <Setter Property="Background" Value="{DynamicResource BtnBackground}" />

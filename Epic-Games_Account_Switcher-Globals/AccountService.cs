@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -16,7 +16,6 @@ using Newtonsoft.Json.Linq;
 
 namespace Epic_Games_Account_Switcher_Globals
 {
-    /// <summary>Account list, profile images and shared paths/helpers.</summary>
     public partial class AccountService
     {
         private static string _lastSwitchFailureMessage;
@@ -52,7 +51,6 @@ namespace Epic_Games_Account_Switcher_Globals
             if (string.IsNullOrWhiteSpace(path)) return GetDefaultProfileImagePath();
             try
             {
-                // Older versions kept per-account copies of shipped avatars; point those back at the shipped file.
                 var builtIn = SkinLibrary.FindBuiltInFor(path);
                 if (builtIn != null && File.Exists(builtIn)) return builtIn;
 
@@ -131,15 +129,10 @@ namespace Epic_Games_Account_Switcher_Globals
             }
         }
 
-        // Set while accounts.json exists but can't be read and no safety copy of it could be made: saving would destroy it.
         private static bool _accountsFileUnreadableAndUnsaved;
         private static string _preservedAccountsStamp;
         private static string _pendingAccountsLoadProblem;
 
-        /// <summary>
-        /// Returns (once) the path of the safety copy made of an unreadable account list, "" when no copy could be made,
-        /// or null when the list was read normally. The UI tells the user so an empty list is never mistaken for "no accounts".
-        /// </summary>
         public static string TakeAccountsLoadProblem()
         {
             lock (AccountsFileLock)
@@ -150,7 +143,6 @@ namespace Epic_Games_Account_Switcher_Globals
             }
         }
 
-        /// <summary>Copies an unreadable accounts.json aside (once per file version) so the next save can't destroy it.</summary>
         private static void PreserveUnreadableAccountsFile()
         {
             try
@@ -201,12 +193,6 @@ namespace Epic_Games_Account_Switcher_Globals
             }
         }
 
-        /// <summary>
-        /// Several writers keep their own copy of the list (the window, a switch, the add-on's process). A list that was
-        /// read with GetAccounts is merged with the file: per account, only the values this writer changed since it read
-        /// (or last saved) them are written, the rest keep the file's newer values; accounts added to the file meanwhile
-        /// are kept. A list built from scratch (restore, import) replaces the file as before.
-        /// </summary>
         private static JArray MergeWithSavedList(List<Account> accounts, List<JObject> mine)
         {
             var result = new JArray();
@@ -240,7 +226,6 @@ namespace Epic_Games_Account_Switcher_Globals
             return result;
         }
 
-        /// <summary>The accounts in accounts.json by id, in file order; empty when the file is missing or unreadable.</summary>
         private static List<KeyValuePair<string, JObject>> ReadSavedAccountObjectsInOrder()
         {
             var list = new List<KeyValuePair<string, JObject>>();
@@ -273,10 +258,6 @@ namespace Epic_Games_Account_Switcher_Globals
             if (a.LauncherWindowSettingsByPath == null) a.LauncherWindowSettingsByPath = new Dictionary<string, string>();
         }
 
-        /// <summary>
-        /// Removes browser cache from saved profiles (versions before 3.2 saved it; it was ~90% of their size).
-        /// Runs in the background at startup, one profile at a time so a switch never waits long.
-        /// </summary>
         public static void PruneSavedProfileCaches()
         {
             try
@@ -364,7 +345,6 @@ namespace Epic_Games_Account_Switcher_Globals
             if (t == null) return;
             accs.Remove(t);
             SaveAccounts(accs);
-            // Only an id that is one plain folder name inside EG may lead to a delete (QA #1: a crafted id once deleted any folder).
             if (!TryGetProfileFolder(t.Id, out var f))
             {
                 Globals.WriteToLog("[ACC] Deleted an account with an unsafe id; no folder was removed.");
@@ -380,17 +360,11 @@ namespace Epic_Games_Account_Switcher_Globals
             "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
         };
 
-        /// <summary>
-        /// An account id names its profile folder under EG, so it must be one plain folder name: letters, digits and '-'
-        /// (Epic ids are 32 hex characters). No path separators, drive letters, dots, Windows device names, and no '_'
-        /// (startup cleanup treats "_n…", "_r…" folders as leftovers).
-        /// </summary>
         public static bool IsSafeAccountId(string id)
         {
             return !string.IsNullOrEmpty(id) && SafeAccountIdPattern.IsMatch(id) && !ReservedDeviceNames.Contains(id);
         }
 
-        /// <summary>The account's profile folder, only when the id is safe and the folder is directly inside EG.</summary>
         private static bool TryGetProfileFolder(string id, out string folder)
         {
             folder = null;
@@ -402,7 +376,6 @@ namespace Epic_Games_Account_Switcher_Globals
             return true;
         }
 
-        /// <summary>Like <see cref="TryGetProfileFolder"/>, but throws for an unsafe id.</summary>
         private static string GetProfileFolder(string id)
         {
             if (!TryGetProfileFolder(id, out var folder)) throw new InvalidDataException("The saved account has an unsafe id and can't be used.");

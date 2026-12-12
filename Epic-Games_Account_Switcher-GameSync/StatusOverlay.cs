@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,12 +10,6 @@ using Epic_Games_Account_Switcher_Globals;
 
 namespace Epic_Games_Account_Switcher_GameSync
 {
-    /// <summary>
-    /// A small "the add-on is working" panel at the top center of the game's screen (user decision 2026-12-05), shown
-    /// during any refresh or fix: what it is doing now, a percentage and the stop key. It is click-through, never takes
-    /// focus, sends nothing to the game, and is hidden from screen capture so the add-on's own screen reading (and screen
-    /// recordings) never see it.
-    /// </summary>
     public sealed class StatusOverlay : Window
     {
         private readonly TextBlock _title = new TextBlock { FontSize = 14, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -24,7 +18,6 @@ namespace Epic_Games_Account_Switcher_GameSync
         private readonly TextBlock _hint = new TextBlock { FontSize = 11, Margin = new Thickness(0, 6, 0, 0) };
         private readonly ProgressBar _bar = new ProgressBar { Height = 4, Minimum = 0, Maximum = 100, BorderThickness = new Thickness(0), Margin = new Thickness(0, 8, 0, 0) };
 
-        /// <summary>False when Windows could not hide the panel from screen capture: it must then stay hidden while the add-on reads the screen.</summary>
         public bool HiddenFromCapture { get; private set; }
 
         public StatusOverlay(bool hideFromCapture = true)
@@ -44,7 +37,6 @@ namespace Epic_Games_Account_Switcher_GameSync
 
             var dot = new Ellipse { Width = 9, Height = 9, Margin = new Thickness(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center };
             dot.SetResourceReference(Shape.FillProperty, "SuccessBackground");
-            // A slow, calm pulse: noticeable without flashing.
             dot.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.3, TimeSpan.FromSeconds(1.2)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
 
             _title.SetResourceReference(TextBlock.ForegroundProperty, "PrimaryTextForeground");
@@ -107,7 +99,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             Place();
         }
 
-        /// <summary>Top center of the game window when Fortnite is open, else of the main screen (physical pixels).</summary>
         public void Place()
         {
             if (!IsVisible) return;
@@ -128,18 +119,12 @@ namespace Epic_Games_Account_Switcher_GameSync
             SetWindowPos(hwnd, HWND_TOPMOST, x, y, 0, 0, SWP_NOACTIVATE | SWP_NOSIZE | SWP_SHOWWINDOW);
         }
 
-        /// <summary>
-        /// Developer check (--overlay-demo &lt;seconds&gt; [visible]): shows the panel counting up at the top center of the main
-        /// screen and compares screen captures of that spot taken before and while it shows. Exit code 0 = as expected (not seen
-        /// by screen capture; with "visible": seen, for screenshots of its look), 3 = not as expected.
-        /// </summary>
         public static void Demo(int seconds, bool visibleToCapture, Action<int> exit)
         {
             var overlay = new StatusOverlay(!visibleToCapture);
             new WindowInteropHelper(overlay).EnsureHandle();
             var screen = System.Windows.Forms.Screen.PrimaryScreen.Bounds;
             var dpi = VisualTreeHelper.GetDpi(overlay);
-            // GameCapture.Capture needs at least 320 x 200.
             int w = Math.Max(320, (int)(470 * dpi.DpiScaleX)), h = Math.Max(200, (int)(130 * dpi.DpiScaleY));
             var spot = new GameCapture.GameWindow { Left = screen.Left + (screen.Width - w) / 2, Top = screen.Top, Width = w, Height = h };
             var before = GameCapture.Capture(spot)?.Fingerprint();

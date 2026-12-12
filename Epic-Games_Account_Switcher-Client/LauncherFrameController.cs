@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -9,15 +9,6 @@ using Epic_Games_Account_Switcher_Globals;
 
 namespace Epic_Games_Account_Switcher_Client
 {
-    /// <summary>
-    /// "Wrap around Epic Games Launcher" (frame mode): the switcher becomes a frame AROUND the launcher window, directly
-    /// below it in the z-order, with compact account cards on both sides. The launcher is never re-parented.
-    /// The two windows behave as one: they move, resize, minimize, restore and hide together. The rules for that live in
-    /// <see cref="LauncherFrameLifecycle"/> (unit-tested); this class only reads the window state and applies the decision.
-    /// Processes are never killed: closing the frame hides both windows, and the switcher exits only when the user really
-    /// closed the launcher (not during an account switch or Epic's own restart).
-    /// Window events drive it instantly; a 250 ms timer is the fallback.
-    /// </summary>
     internal sealed class LauncherFrameController : IDisposable
     {
         public const double SideBand = 210;
@@ -25,17 +16,20 @@ namespace Epic_Games_Account_Switcher_Client
         public const double BottomBand = 62;
         private const double MinLauncherWidth = 400;
         private const double MinLauncherHeight = 300;
-        // Short debounce: long enough to ignore the launcher's own brief hide/show flicker, short enough to feel instant.
         private static readonly TimeSpan EnterDelay = TimeSpan.FromMilliseconds(250);
         private static readonly TimeSpan FadeOutDuration = TimeSpan.FromMilliseconds(160);
-        /// <summary>How long the switcher stays invisible at startup waiting for the launcher before it shows on its own.</summary>
         private static readonly TimeSpan StartupGate = TimeSpan.FromSeconds(25);
 
         private readonly MainWindow _window;
+        private readonly Func<Process[]> _launcherProcesses;
         private readonly DispatcherTimer _timer;
         private readonly DispatcherTimer _deadline;
         private readonly WinEventProc _winEventProc;
         private IntPtr _showHook;
+        private IntPtr _foregroundHook;
+        private uint _attachedPid;
+        private IntPtr _closeRequestedFor;
+        private DateTime _closeRequestedUntil;
         private IntPtr _launcherHook;
         private uint _launcherHookPid;
         private HwndSource _source;
@@ -59,13 +53,13 @@ namespace Epic_Games_Account_Switcher_Client
         public bool IsActive => _active;
         public bool IsEnabled => _enabled;
 
-        public LauncherFrameController(MainWindow window)
+        public LauncherFrameController(MainWindow window, Func<Process[]> launcherProcesses = null)
         {
             _window = window;
+            _launcherProcesses = launcherProcesses ?? (() => Process.GetProcessesByName("EpicGamesLauncher"));
             _winEventProc = OnWinEvent;
             _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(250) };
             _timer.Tick += (s, e) => Tick();
-            // One-shot check exactly when a pending debounce ends, instead of waiting for the fallback timer.
             _deadline = new DispatcherTimer(DispatcherPriority.Normal);
             _deadline.Tick += (s, e) => { _deadline.Stop(); Tick(); };
         }
@@ -85,6 +79,8 @@ namespace Epic_Games_Account_Switcher_Client
                 AttachWindowHook();
                 if (_showHook == IntPtr.Zero)
                     _showHook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, IntPtr.Zero, _winEventProc, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+                if (_foregroundHook == IntPtr.Zero)
+                    _foregroundHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, IntPtr.Zero, _winEventProc, 0, 0, WINEVENT_OUTOFCONTEXT);
                 if (!_timer.IsEnabled) _timer.Start();
                 QueueTick();
             }
@@ -94,15 +90,12 @@ namespace Epic_Games_Account_Switcher_Client
                 _deadline.Stop();
                 RemoveHooks();
                 _launcherSeen = false;
+                _lastLauncherHwnd = _closeRequestedFor = IntPtr.Zero;
                 EndStartupGate();
                 Exit(true);
             }
         }
 
-        /// <summary>
-        /// Startup with frame mode on: the switcher stays invisible until the launcher window is there, so both appear
-        /// together. If the launcher doesn't show up in time, the normal dashboard appears instead.
-        /// </summary>
         public void BeginStartupGate()
         {
             _gateUntil = DateTime.UtcNow + StartupGate;
@@ -120,10 +113,9 @@ namespace Epic_Games_Account_Switcher_Client
 
         public void OnActivated()
         {
-            if (_active && _launcherHwnd != IntPtr.Zero && IsWindow(_launcherHwnd)) PlaceBelow(_launcherHwnd);
+            if (_active) QueueTick();
         }
 
-        /// <summary>The switcher was restored by the user (taskbar, tray, second launch): bring the launcher back with it.</summary>
         public void OnSwitcherRestored()
         {
             if (!_enabled || !_launcherSeen) return;
@@ -136,7 +128,6 @@ namespace Epic_Games_Account_Switcher_Client
                 }
                 else if (Globals.IsProcessRunning("EpicGamesLauncher"))
                 {
-                    // Hidden in Epic's own tray: asking Epic to open shows its existing window (no second instance).
                     AccountService.BringLauncherToFront();
                 }
             }
@@ -144,25 +135,32 @@ namespace Epic_Games_Account_Switcher_Client
             QueueTick();
         }
 
-        /// <summary>The switcher was minimized by the user: minimize the launcher with it.</summary>
         public void OnSwitcherMinimized()
         {
             if (!_active) return;
             var hwnd = _launcherHwnd;
-            // Only a SHOWN launcher window: minimizing a hidden one (closed to Epic's tray) would bring it back to the taskbar.
             if (hwnd != IntPtr.Zero && IsWindow(hwnd) && IsWindowVisible(hwnd) && !IsIconic(hwnd)) ShowWindowAsync(hwnd, SW_MINIMIZE);
         }
 
-        /// <summary>The frame's close button: both windows go out of sight; nothing is closed (downloads keep running).</summary>
-        public void HideBoth()
+        public bool RequestPairClose()
         {
+            if (!_active) return false;
             var hwnd = _launcherHwnd;
-            if (hwnd != IntPtr.Zero && IsWindow(hwnd) && IsWindowVisible(hwnd) && !IsIconic(hwnd)) ShowWindowAsync(hwnd, SW_MINIMIZE);
-            _window.HideWithLauncher();
+            GetWindowThreadProcessId(hwnd, out uint pid);
+            if (pid == 0 || pid != _attachedPid || !IsWindowVisible(hwnd)) return false;
+            if (PostMessage(hwnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero))
+            {
+                _closeRequestedFor = hwnd;
+                _closeRequestedUntil = DateTime.UtcNow.AddSeconds(2);
+            }
+            else
+                _window.ViewModel.ShowToast(L.T("Epic Games Launcher could not be closed. Try closing its window."));
+            return true;
         }
 
         public void Dispose()
         {
+            _enabled = false;
             _timer.Stop();
             _deadline.Stop();
             RemoveHooks();
@@ -173,6 +171,7 @@ namespace Epic_Games_Account_Switcher_Client
         private void RemoveHooks()
         {
             if (_showHook != IntPtr.Zero) { UnhookWinEvent(_showHook); _showHook = IntPtr.Zero; }
+            if (_foregroundHook != IntPtr.Zero) { UnhookWinEvent(_foregroundHook); _foregroundHook = IntPtr.Zero; }
             RemoveLauncherHook();
         }
 
@@ -182,7 +181,6 @@ namespace Epic_Games_Account_Switcher_Client
             _launcherHookPid = 0;
         }
 
-        /// <summary>Listens to the launcher's own window events (move, resize, minimize, hide, close) only.</summary>
         private void EnsureLauncherHook(IntPtr launcher)
         {
             GetWindowThreadProcessId(launcher, out uint pid);
@@ -201,7 +199,6 @@ namespace Epic_Games_Account_Switcher_Client
             _source?.AddHook(WndProc);
         }
 
-        /// <summary>Coalesces bursts of window events into one check on the UI thread.</summary>
         private void QueueTick()
         {
             if (_tickQueued) return;
@@ -213,6 +210,11 @@ namespace Epic_Games_Account_Switcher_Client
         {
             try
             {
+                if (hook == _foregroundHook)
+                {
+                    if (hwnd == _launcherHwnd || hwnd == _source?.Handle) OnActivated();
+                    return;
+                }
                 if (idObject != OBJID_WINDOW || idChild != 0 || hwnd == IntPtr.Zero) return;
                 if (hook == _launcherHook)
                 {
@@ -227,13 +229,11 @@ namespace Epic_Games_Account_Switcher_Client
                         QueueTick();
                     return;
                 }
-                // Global "a window appeared": only top-level windows can be the launcher.
                 if (GetAncestor(hwnd, GA_ROOT) == hwnd) QueueTick();
             }
             catch (Exception ex) { Globals.WriteToLog("[FRAME] Window event handling failed", ex); }
         }
 
-        /// <summary>Instant follow while the user drags or resizes the launcher itself (no process enumeration).</summary>
         private void FollowLauncher()
         {
             if (!IsWindow(_launcherHwnd) || IsZoomed(_launcherHwnd)) { QueueTick(); return; }
@@ -260,14 +260,16 @@ namespace Epic_Games_Account_Switcher_Client
                     _seenSince = DateTime.MinValue;
                 }
 
+                var closeRequested = _closeRequestedFor != IntPtr.Zero && _closeRequestedFor == _lastLauncherHwnd && now <= _closeRequestedUntil;
                 var decision = LauncherFrameLifecycle.Decide(new LauncherFrameLifecycle.Inputs
                 {
                     LauncherProcessRunning = processRunning,
                     LauncherWindowVisible = hwnd != IntPtr.Zero,
                     LauncherMinimized = hwnd != IntPtr.Zero && IsIconic(hwnd),
                     LauncherMaximized = hwnd != IntPtr.Zero && IsZoomed(hwnd),
-                    RestartExpected = _window.IsLauncherRestartExpected,
+                    RestartExpected = _window.IsLauncherRestartExpected(closeRequested),
                     LauncherSeen = _launcherSeen,
+                    CloseRequested = closeRequested,
                     ProcessGoneFor = _processGoneSince == DateTime.MinValue ? TimeSpan.Zero : now - _processGoneSince,
                     WindowGoneFor = _windowGoneSince == DateTime.MinValue ? TimeSpan.Zero : now - _windowGoneSince
                 });
@@ -286,15 +288,13 @@ namespace Epic_Games_Account_Switcher_Client
                         FitMaximizedLauncher(hwnd);
                         break;
                     case LauncherFrameLifecycle.Decision.Minimize:
-                        _launcherSeen = true;
                         EnsureLauncherHook(hwnd);
                         if (_window.IsVisible && _window.WindowState != WindowState.Minimized) _window.MinimizeWithLauncher();
                         break;
                     case LauncherFrameLifecycle.Decision.Hide:
-                        if (_window.IsVisible && _window.WindowState != WindowState.Minimized) _window.HideWithLauncher();
+                        if (_window.IsVisible) _window.Hide();
                         break;
                     case LauncherFrameLifecycle.Decision.HoldForRestart:
-                        // A switch closes and reopens the launcher: keep the frame (the busy overlay covers the gap).
                         break;
                     case LauncherFrameLifecycle.Decision.ShowNormal:
                         if (_active) Exit(true);
@@ -303,7 +303,7 @@ namespace Epic_Games_Account_Switcher_Client
                     case LauncherFrameLifecycle.Decision.ExitApp:
                         _exiting = true;
                         Globals.WriteToLog("[FRAME] Epic Games Launcher was closed; closing the switcher with it.");
-                        _window.ExitBecauseLauncherClosed();
+                        _window.ExitApplication();
                         break;
                 }
             }
@@ -328,7 +328,6 @@ namespace Epic_Games_Account_Switcher_Client
             return true;
         }
 
-        /// <summary>A maximized launcher is restored and sized to fill the screen inside the frame (the frame then fills the work area).</summary>
         private void FitMaximizedLauncher(IntPtr launcher)
         {
             var monitor = MonitorFromWindow(launcher, MONITOR_DEFAULTTONEAREST);
@@ -368,17 +367,14 @@ namespace Epic_Games_Account_Switcher_Client
                 Globals.WriteToLog("[FRAME] Wrapping around the Epic Games Launcher window.");
             }
 
+            if (_launcherHwnd != launcher) _closeRequestedFor = IntPtr.Zero;
             _launcherHwnd = launcher;
+            GetWindowThreadProcessId(launcher, out _attachedPid);
             EnsureLauncherHook(launcher);
             var target = new[] { r.Left - side, r.Top - top, launcherWidth + 2 * side, launcherHeight + top + bottom };
             int[] current = null;
             if (!entering && GetWindowRect(me, out RECT now)) current = new[] { now.Left, now.Top, now.Right - now.Left, now.Bottom - now.Top };
-            // Only when something changed: re-applying the same placement on every tick made the launcher area flicker.
-            if (entering || LauncherFrameLifecycle.NeedsPlacement(current, target, GetWindow(launcher, GW_HWNDNEXT) == me))
-            {
-                // One call moves, sizes and stacks the frame directly below the launcher: no intermediate jumps.
-                SetWindowPos(me, launcher, target[0], target[1], target[2], target[3], SWP_NOACTIVATE | SWP_NOOWNERZORDER);
-            }
+            LauncherWindowPlacement.PlaceFrame(me, launcher, GetForegroundWindow(), entering, current, target);
             if (entering) _window.PlayFrameEnter();
             return true;
         }
@@ -386,7 +382,8 @@ namespace Epic_Games_Account_Switcher_Client
         private void Exit(bool animate)
         {
             if (!_active || _transitioning) return;
-            _launcherHwnd = IntPtr.Zero;
+            _launcherHwnd = _lastLauncherHwnd = _closeRequestedFor = IntPtr.Zero;
+            _launcherSeen = false;
             RemoveLauncherHook();
             _userMoving = false;
 
@@ -423,7 +420,6 @@ namespace Epic_Games_Account_Switcher_Client
             Globals.WriteToLog("[FRAME] Restored the normal layout.");
         }
 
-        /// <summary>Moving or resizing the frame moves/resizes the launcher inside it, so both act as one window.</summary>
         private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
             if (!_active || _transitioning) return IntPtr.Zero;
@@ -453,7 +449,6 @@ namespace Epic_Games_Account_Switcher_Client
         {
             if (!TryGetScale(out double sx, out double sy)) return;
             int side = (int)Math.Round(SideBand * sx), top = (int)Math.Round(TopBand * sy), bottom = (int)Math.Round(BottomBand * sy);
-            // SetWindowPos uses the full window rect, which includes invisible resize borders around the visible bounds.
             if (!GetWindowRect(_launcherHwnd, out RECT outer) || !GetVisibleBounds(_launcherHwnd, out RECT visible)) return;
             int left = frame.Left + side - (visible.Left - outer.Left);
             int topPx = frame.Top + top - (visible.Top - outer.Top);
@@ -464,25 +459,17 @@ namespace Epic_Games_Account_Switcher_Client
             SetWindowPos(_launcherHwnd, IntPtr.Zero, left, topPx, width, height, flags);
         }
 
-        private void PlaceBelow(IntPtr launcher)
-        {
-            var me = new WindowInteropHelper(_window).Handle;
-            if (me == IntPtr.Zero) return;
-            SetWindowPos(me, launcher, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
-        }
-
         private static bool GetVisibleBounds(IntPtr hwnd, out RECT r)
         {
             if (DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, out r, Marshal.SizeOf(typeof(RECT))) == 0) return true;
             return GetWindowRect(hwnd, out r);
         }
 
-        /// <summary>The launcher's main window (largest visible top-level window of its processes), and whether any launcher process runs.</summary>
-        private static IntPtr FindLauncherWindow(out RECT best, out bool processRunning)
+        private IntPtr FindLauncherWindow(out RECT best, out bool processRunning)
         {
             best = default(RECT);
             var pids = new HashSet<uint>();
-            foreach (var p in Process.GetProcessesByName("EpicGamesLauncher"))
+            foreach (var p in _launcherProcesses())
             {
                 using (p) { try { pids.Add((uint)p.Id); } catch { } }
             }
@@ -502,8 +489,9 @@ namespace Epic_Games_Account_Switcher_Client
                 if ((ex & WS_EX_TOOLWINDOW) != 0) return true;
                 RECT r;
                 if (!GetVisibleBounds(hwnd, out r)) return true;
-                // A minimized window reports a tiny off-screen rectangle; its restore size decides instead.
-                long area = IsIconic(hwnd) ? long.MaxValue / 2 : (long)(r.Right - r.Left) * (r.Bottom - r.Top);
+                bool minimized = IsIconic(hwnd);
+                if (!minimized && (r.Right - r.Left < MinLauncherWidth || r.Bottom - r.Top < MinLauncherHeight)) return true;
+                long area = minimized ? long.MaxValue / 2 : (long)(r.Right - r.Left) * (r.Bottom - r.Top);
                 if (area > bestArea) { bestArea = area; found = hwnd; bestRect = r; }
                 return true;
             }, IntPtr.Zero);
@@ -527,16 +515,20 @@ namespace Epic_Games_Account_Switcher_Client
         private const uint MONITOR_DEFAULTTONEAREST = 2;
         private const int GWL_EXSTYLE = -20;
         private const int WS_EX_TOOLWINDOW = 0x00000080;
-        private const uint GW_OWNER = 4, GW_HWNDNEXT = 2;
+        private const uint GW_OWNER = 4;
         private const uint GA_ROOT = 2;
         private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
         private const int OBJID_WINDOW = 0;
         private const uint WINEVENT_OUTOFCONTEXT = 0x0000, WINEVENT_SKIPOWNPROCESS = 0x0002;
+        private const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
+        private const int WM_CLOSE = 0x0010;
         private const uint EVENT_SYSTEM_MINIMIZESTART = 0x0016, EVENT_SYSTEM_MINIMIZEEND = 0x0017;
         private const uint EVENT_OBJECT_DESTROY = 0x8001, EVENT_OBJECT_SHOW = 0x8002, EVENT_OBJECT_HIDE = 0x8003, EVENT_OBJECT_LOCATIONCHANGE = 0x800B;
         private const int WM_SIZING = 0x0214, WM_MOVING = 0x0216, WM_ENTERSIZEMOVE = 0x0231, WM_EXITSIZEMOVE = 0x0232;
 
         [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+        [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool PostMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam);
         [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
         [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr hWnd);
         [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);

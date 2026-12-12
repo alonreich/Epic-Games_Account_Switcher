@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -11,16 +11,13 @@ using Epic_Games_Account_Switcher_Globals;
 
 namespace Epic_Games_Account_Switcher_GameSync
 {
-    /// <summary>A struct or object read from the file: its properties in file order.</summary>
     public sealed class PropertyBag : List<KeyValuePair<string, object>>
     {
         public object Get(string name) => this.FirstOrDefault(p => p.Key == name).Value;
     }
 
-    /// <summary>A map property: key/value pairs in file order.</summary>
     public sealed class PropertyMap : List<KeyValuePair<object, object>> { }
 
-    /// <summary>A value this reader does not decode (kept so the rest of the file still reads).</summary>
     public sealed class Unparsed
     {
         public Unparsed(string type, byte[] bytes) { Type = type; Bytes = bytes ?? Array.Empty<byte>(); }
@@ -28,7 +25,6 @@ namespace Epic_Games_Account_Switcher_GameSync
         public byte[] Bytes { get; }
     }
 
-    /// <summary>One setting of one account, ready for the report.</summary>
     public sealed class FlatSetting
     {
         public string Key { get; set; }
@@ -38,27 +34,18 @@ namespace Epic_Games_Account_Switcher_GameSync
         public string Value { get; set; }
     }
 
-    /// <summary>
-    /// Reads Fortnite's per-account settings: %LOCALAPPDATA%\FortniteGame\Saved\Cloud\&lt;Epic account id&gt;\ClientSettings.Sav.
-    /// Fortnite keeps this local copy in step with Epic's cloud copy when the account signs in to the game.
-    /// Layout: "ECFD" + 3 x uint32 (version, flag, uncompressed size) + zlib stream. The stream is Unreal tagged properties
-    /// (UE 5.4+ tags: name, type tree, size, flags, value) ending with "None". Not encrypted. Read only: never written.
-    /// Pure logic (no game, no UI), unit-tested.
-    /// </summary>
     public static class ClientSettingsFile
     {
         public const string GameDefault = "Game default";
-        private const uint Magic = 0x44464345; // "ECFD"
+        private const uint Magic = 0x44464345;
 
         public static string CloudFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FortniteGame", "Saved", "Cloud");
-        /// <summary>The account's settings file. The id must be a plain folder name (QA #1): never a path out of the Cloud folder.</summary>
         public static string PathFor(string accountId)
         {
             if (!AccountService.IsSafeAccountId(accountId)) throw new InvalidDataException("The account has an unsafe id.");
             return Path.Combine(CloudFolder, accountId, "ClientSettings.Sav");
         }
 
-        // ---------- decode ----------
 
         public static PropertyBag Decode(byte[] file)
         {
@@ -75,7 +62,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             return DecodeStream(data);
         }
 
-        /// <summary>Decodes an uncompressed property stream (its header is skipped up to the first property tag).</summary>
         public static PropertyBag DecodeStream(byte[] data)
         {
             var start = FirstTag(data, 0);
@@ -126,7 +112,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             return t;
         }
 
-        /// <summary>True when a property tag ("Name" + "...Property") or the "None" end marker starts at <paramref name="o"/>.</summary>
         private static bool IsTag(byte[] d, int o)
         {
             if (o < 0 || o + 8 > d.Length) return false;
@@ -275,15 +260,12 @@ namespace Epic_Games_Account_Switcher_GameSync
             }
         }
 
-        // ---------- flatten into report rows ----------
 
-        /// <summary>Bookkeeping the game writes for itself (seen-flags, versions, migrations, first values): never a setting.</summary>
         private static readonly Regex Noise = new Regex(
             @"^(b?Initial|Upgraded)|LastSeen|Seen[A-Z]|SeenCount|Tutorial|FriendsRanks|SocialLeaderboard|DefaultVersion|ExperimentVersion|Migrat|LastKnownBestRegion|" +
             @"bHasAvailableAudioInputDevices|ProfileIdentifierString|LastPartyType|AboutShop|UserHUDDefaultMappings|^MouseSensitivity$|^PartitionVersion$|^ResolvingPartitionName$",
             RegexOptions.CultureInvariant);
 
-        /// <summary>True for the game's own bookkeeping (never shown in the report).</summary>
         public static bool IsBookkeeping(string propertyName) => Noise.IsMatch(propertyName ?? "");
 
         private static readonly Dictionary<string, (string Menu, string Section, string Label)> Known = new Dictionary<string, (string, string, string)>
@@ -392,7 +374,6 @@ namespace Epic_Games_Account_Switcher_GameSync
                 var label = Humanize(action) + (reverse ? " (reverse)" : "") + (seen[baseKey] == 1 ? "" : " #" + seen[baseKey]);
                 var slots = new[] { KeyName(b.Get("KeyBind1")), KeyName(b.Get("KeyBind2")) };
                 var keys = slots.Where(k => !string.IsNullOrEmpty(k)).ToList();
-                // Keyboard: the two key boxes stay apart ("- / X" = only the second box), so either box counts.
                 var value = menu == "Controller" ? (keys.Count == 0 ? "Not bound" : string.Join(" / ", keys)) : KeySlots.Format(slots);
                 Add(output, key, menu, menu == "Controller" ? sub : section, label, value);
             }
@@ -437,7 +418,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             return string.Join(" › ", parts);
         }
 
-        /// <summary>Map keys are usually text; struct keys (like {TagName: HUD.Minimap}) use their single value.</summary>
         private static string MapKey(object key)
         {
             if (key is PropertyBag bag && bag.Count == 1) return Convert.ToString(bag[0].Value, CultureInfo.InvariantCulture);
@@ -463,7 +443,6 @@ namespace Epic_Games_Account_Switcher_GameSync
 
         private static string StripEnum(string s) { var i = s.LastIndexOf("::", StringComparison.Ordinal); return i < 0 ? s : s.Substring(i + 2); }
 
-        /// <summary>"bGameplayContinuousFireEnabled" -> "Gameplay Continuous Fire Enabled".</summary>
         public static string Humanize(string name)
         {
             if (string.IsNullOrEmpty(name)) return name ?? "";
@@ -491,9 +470,7 @@ namespace Epic_Games_Account_Switcher_GameSync
             return Convert.ToHexString(h, 0, 3).ToLowerInvariant();
         }
 
-        // ---------- readings ----------
 
-        /// <summary>Reads one account's file into a reading for the report. Null when the file is missing.</summary>
         public static AccountReading ReadAccount(string accountId, string accountName, string path = null)
         {
             path = path ?? PathFor(accountId);
@@ -513,10 +490,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             return reading;
         }
 
-        /// <summary>
-        /// The game only stores settings that were changed, so a setting missing from one account's file is at its game
-        /// default. Adds those as "Game default" so the report compares like with like.
-        /// </summary>
         public static void FillDefaults(IList<AccountReading> readings)
         {
             if (readings == null) return;

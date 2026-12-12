@@ -7,7 +7,6 @@
         Background="{DynamicResource MainBackground}" WindowStyle="None" AllowsTransparency="True"
         ResizeMode="NoResize" WindowStartupLocation="CenterOwner">
     <Border BorderBrush="{DynamicResource IconFill}" BorderThickness="1" CornerRadius="12" Background="{DynamicResource MainBackground}" MouseLeftButtonDown="Dialog_DragMove">
-        <!-- Fixed form width: the dialog must not grow or shrink with the length of the text typed into it. -->
         <Grid Margin="30" Width="500">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -17,7 +16,6 @@
 
             <TextBlock Text="{Binding DialogTitle}" Foreground="{DynamicResource PrimaryTextForeground}" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,25"/>
 
-            <!-- Scrolls when the screen is too small (high scaling / small laptops), keeping the buttons visible. -->
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <StackPanel>
             <Grid HorizontalAlignment="Center" Margin="0,0,0,30">
@@ -37,9 +35,8 @@
                 </Button>
             </Grid>
 
-            <!-- No tooltips on the validated fields: a tooltip opens right where the inline error is shown and would hide it. -->
             <StackPanel VerticalAlignment="Top">
-                <TextBlock x:Name="NameLabel" Text="{local:T 'Display name *'}" Foreground="{DynamicResource SubTextForeground}" Margin="0,0,0,5" FontSize="12" FontWeight="SemiBold"/>
+                <TextBlock x:Name="NameLabel" Text="{local:T 'Display name'}" Foreground="{DynamicResource SubTextForeground}" Margin="0,0,0,5" FontSize="12" FontWeight="SemiBold"/>
                 <TextBox x:Name="AccountNameInput"
                          Style="{StaticResource WatermarkTextBoxStyle}"
                          Tag="{local:T 'e.g., Main Account / Alt 1'}"
@@ -67,7 +64,8 @@
                          AutomationProperties.IsRequiredForForm="{Binding IsEmailRequired}"
                          AutomationProperties.HelpText="{Binding (Validation.Errors)/ErrorContent, RelativeSource={RelativeSource Self}}"/>
 
-                <TextBlock x:Name="PasswordLabel" Text="{local:T 'Saved password (optional)'}" Foreground="{DynamicResource SubTextForeground}" Margin="0,0,0,5" FontSize="12" FontWeight="SemiBold"/>
+                <TextBlock x:Name="PasswordLabel" Text="{local:T 'Saved password (optional)'}" Foreground="{DynamicResource SubTextForeground}" Margin="0,0,0,5" FontSize="12" FontWeight="SemiBold"
+                           ToolTip="{local:T 'Kept encrypted for your Windows account on this PC, so you can copy it when Epic Games asks you to sign in again. It can\'t be read on another PC.'}"/>
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -83,7 +81,7 @@
                     <Button x:Name="CopyPasswordButton" Grid.Column="2" Content="{local:T 'COPY'}" Click="CopyPassword_Click" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Stretch" MinWidth="64" Padding="12,0" Margin="8,0,0,0" FontSize="11" IsEnabled="False"
                             ToolTip="{local:T 'Copy the password. It is removed from the clipboard again after 30 seconds.'}" AutomationProperties.Name="{local:T 'Copy password'}"/>
                 </Grid>
-                <TextBlock Text="{local:T 'Kept encrypted for your Windows account on this PC, so you can copy it when Epic Games asks you to sign in again. It can\'t be read on another PC.'}"
+                <TextBlock Text="{local:T 'Encrypted. Only this PC can read it.'}"
                            Foreground="{DynamicResource SubTextForeground}" FontSize="11" TextWrapping="Wrap" Margin="2,5,0,18"/>
 
                 <TextBlock x:Name="NotesLabel" Text="{local:T 'Notes (optional)'}" Foreground="{DynamicResource SubTextForeground}" Margin="0,0,0,5" FontSize="12" FontWeight="SemiBold"/>
@@ -99,7 +97,6 @@
             </StackPanel>
             </ScrollViewer>
 
-            <!-- CANCEL closes through IsCancel (also Esc); unsaved changes are confirmed in OnClosing. -->
             <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,25,0,0">
                 <Button Content="{local:T 'CANCEL'}" Width="120" Height="40" Margin="0,0,20,0" Style="{StaticResource CancelButton}" Padding="10,8" IsCancel="True" ToolTip="{local:T 'Close without saving (Esc)'}"/>
                 <Button Content="{Binding SaveButtonText}" Click="Capture_Click" MinWidth="180" Height="40" Style="{StaticResource OkButton}" Padding="20,8" IsDefault="True" ToolTip="{local:T 'Check the details and save (Enter)'}"/>

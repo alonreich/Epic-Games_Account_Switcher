@@ -67,10 +67,9 @@
 
             <StackPanel Grid.Row="0" Margin="0,0,0,20">
                 <TextBlock Text="{local:T 'CHOOSE AN AVATAR'}" Foreground="{DynamicResource PrimaryTextForeground}" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center"/>
-                <TextBlock Text="{local:T 'Click an avatar to select it, or double-click to use it right away. Use ADD PHOTO to add your own picture.'}" Foreground="{DynamicResource SubTextForeground}" FontSize="13" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="620" Margin="0,6,0,0"/>
+                <TextBlock Text="{local:T 'Double-click an avatar to use it.'}" Foreground="{DynamicResource SubTextForeground}" FontSize="13" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="620" Margin="0,6,0,0"/>
             </StackPanel>
 
-            <!-- Fixed width so the avatars wrap into rows (4 per row) and scroll, instead of one row wider than the screen. -->
             <ListBox x:Name="SkinsList" Grid.Row="1" Width="640" MaxHeight="560" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" MouseDoubleClick="SkinsList_MouseDoubleClick" SelectionChanged="SkinsList_SelectionChanged" AutomationProperties.Name="{local:T 'Avatars'}">
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem">
@@ -96,7 +95,7 @@
                                 ContextMenuOpening="SkinTile_ContextMenuOpening">
                             <Button.ContextMenu>
                                 <ContextMenu>
-                                    <MenuItem Header="{local:T 'Remove this photo'}" Click="RemovePhoto_Click"/>
+                                    <MenuItem Header="{local:T 'DELETE PHOTO…'}" Click="RemovePhoto_Click"/>
                                 </ContextMenu>
                             </Button.ContextMenu>
                             <Grid Width="120" Height="120">
@@ -105,7 +104,6 @@
                                         <ImageBrush ImageSource="{Binding Image}" Stretch="UniformToFill" />
                                     </Ellipse.Fill>
                                 </Ellipse>
-                                <!-- Marks photos the user uploaded (they can be removed; shipped avatars cannot). -->
                                 <Border Visibility="{Binding IsCustom, Converter={StaticResource BooleanToVisibilityConverter}}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,6,6"
                                         Width="26" Height="26" CornerRadius="13" Background="{DynamicResource IconFill}" BorderBrush="{DynamicResource MainBackground}" BorderThickness="2">
                                     <TextBlock Text="&#xE77B;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{DynamicResource OnAccentForeground}" HorizontalAlignment="Center" VerticalAlignment="Center"/>

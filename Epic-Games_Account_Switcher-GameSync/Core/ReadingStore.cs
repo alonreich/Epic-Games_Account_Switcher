@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -7,15 +7,10 @@ using Newtonsoft.Json;
 
 namespace Epic_Games_Account_Switcher_GameSync
 {
-    /// <summary>
-    /// Saved readings: &lt;user data&gt;\GameSync\fortnite-video.json. Only the latest value per setting and account is kept.
-    /// Written atomically (temp file + replace) so a crash never leaves half a file.
-    /// </summary>
     public sealed class ReadingStore
     {
         private readonly string _path;
         private readonly object _gate = new object();
-        // Set while the file can't be read and no safety copy of it could be made: saving would destroy it.
         private bool _unreadableAndUnsaved;
 
         public ReadingStore(string folder = null)
@@ -45,7 +40,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             }
         }
 
-        /// <summary>Copies an unreadable readings file aside before the next save; without a copy, saving is blocked.</summary>
         private void PreserveUnreadableFile() => _unreadableAndUnsaved = !UnreadableFile.Preserve(_path);
 
         public void Save(IEnumerable<AccountReading> readings)
@@ -62,7 +56,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             }
         }
 
-        /// <summary>Merges rows read on screen into an account's saved reading and saves. Returns the updated list.</summary>
         public List<AccountReading> Record(string accountId, string accountName, IEnumerable<SettingRow> rows, DateTime nowUtc)
         {
             lock (_gate)
@@ -77,7 +70,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             }
         }
 
-        /// <summary>Forgets one account's reading (e.g. to read it again from scratch).</summary>
         public List<AccountReading> Forget(string accountId)
         {
             lock (_gate)
@@ -90,10 +82,6 @@ namespace Epic_Games_Account_Switcher_GameSync
         }
     }
 
-    /// <summary>
-    /// Keeps an unreadable data file before it is replaced: copies it to &lt;file&gt;.unreadable_&lt;time&gt;, once per content.
-    /// Returns true when such a copy exists (made now or earlier); false means the file must not be overwritten.
-    /// </summary>
     public static class UnreadableFile
     {
         public static bool Preserve(string path)

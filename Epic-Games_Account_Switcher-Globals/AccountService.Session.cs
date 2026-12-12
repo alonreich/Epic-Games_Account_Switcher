@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -16,7 +16,6 @@ using Newtonsoft.Json.Linq;
 
 namespace Epic_Games_Account_Switcher_Globals
 {
-    /// <summary>Session validation, launcher INI values and current-account detection.</summary>
     public partial class AccountService
     {
         private sealed class SessionValidationResult
@@ -50,6 +49,9 @@ namespace Epic_Games_Account_Switcher_Globals
                     result.Message = "Session folder does not exist: " + folder + " [v1.0.1]";
                     return result;
                 }
+
+                var v2Folder = Path.Combine(folder, EpicLauncherV2.ProfileFolderName);
+                if (Directory.Exists(Path.Combine(v2Folder, "auth"))) return ValidateSavedV2Session(v2Folder, expectedAccountId);
 
                 var accountId = expectedAccountId ?? GetCurrentAccountId();
                 var hasLegacyJson = AuthFiles.Any(f => File.Exists(Path.Combine(folder, f)));
@@ -138,6 +140,56 @@ namespace Epic_Games_Account_Switcher_Globals
                 Globals.WriteToLog("[AUTH-CHECK] Validation error in " + folder, ex);
                 return result;
             }
+        }
+
+        private static SessionValidationResult ValidateSavedV2Session(string v2Folder, string expectedAccountId)
+        {
+            var result = new SessionValidationResult { IsValid = false };
+            var ownerInfo = EpicLauncherV2.ReadProfileOwnerInfo(v2Folder);
+            var owner = ownerInfo?.AccountId;
+            if (!string.IsNullOrWhiteSpace(expectedAccountId) && !string.IsNullOrWhiteSpace(owner) && !string.Equals(owner, expectedAccountId, StringComparison.OrdinalIgnoreCase))
+            {
+                result.Message = "Saved new-launcher sign-in belongs to another account. Expected " + Globals.SafeLogId(expectedAccountId) + ". Found " + Globals.SafeLogId(owner);
+                return result;
+            }
+            var info = EpicLauncherV2.ReadAuth(Path.Combine(v2Folder, "auth"));
+            if (ownerInfo != null && ownerInfo.TokensInCredentialManager)
+                info = EpicLauncherV2.WithCredentialStore(info, true, ownerInfo.CredentialWrittenUtc ?? ownerInfo.SavedUtc);
+            string message;
+            result.IsValid = EpicLauncherV2.IsUsable(info, AppSettings.Instance.ModernAuthBlobMaxAgeDays, DateTime.UtcNow, out message);
+            result.Message = message;
+            result.AccountId = owner ?? expectedAccountId;
+            if (info.LastWrittenUtc.HasValue) result.ExpiresUtc = info.LastWrittenUtc.Value.AddDays(Math.Max(1, AppSettings.Instance.ModernAuthBlobMaxAgeDays));
+            return result;
+        }
+
+        private static SessionValidationResult ValidateLiveSession(string expectedAccountId)
+        {
+            if (!EpicLauncherV2.IsInstalled) return ValidateSession(EpicSavedPath, expectedAccountId);
+            var info = EpicLauncherV2.ReadLiveAuth();
+            string message;
+            var result = new SessionValidationResult { AccountId = expectedAccountId };
+            result.IsValid = EpicLauncherV2.IsUsable(info, AppSettings.Instance.ModernAuthBlobMaxAgeDays, DateTime.UtcNow, out message);
+            result.Message = message;
+            if (info.LastWrittenUtc.HasValue) result.ExpiresUtc = info.LastWrittenUtc.Value.AddDays(Math.Max(1, AppSettings.Instance.ModernAuthBlobMaxAgeDays));
+            return result;
+        }
+
+        private static bool SavedV2TokensInCredentialManager(string profileFolder)
+        {
+            var o = EpicLauncherV2.ReadProfileOwnerInfo(Path.Combine(profileFolder ?? "", EpicLauncherV2.ProfileFolderName));
+            return o != null && o.TokensInCredentialManager;
+        }
+
+        private static bool ProfileHasV2Session(string profileFolder)
+        {
+            return !string.IsNullOrWhiteSpace(profileFolder) && Directory.Exists(Path.Combine(profileFolder, EpicLauncherV2.ProfileFolderName, "auth"));
+        }
+
+        public static bool NeedsNewLauncherSignIn(string accountId)
+        {
+            if (!EpicLauncherV2.IsInstalled || !TryGetProfileFolder(accountId, out var profile)) return false;
+            return !ProfileHasV2Session(profile);
         }
 
         private static ModernAuthBlobInfo SelectModernAuthBlob(string folder, string expectedAccountId)
@@ -303,11 +355,6 @@ namespace Epic_Games_Account_Switcher_Globals
             return true;
         }
 
-        /// <summary>
-        /// Writes the launcher window size/position that was live just before the switch into the restored config, so the
-        /// launcher reopens where the user left it for every account (AppSettings.KeepLauncherWindowPlacement).
-        /// Returns false when there is nothing to keep; the caller then falls back to the account's own saved placement.
-        /// </summary>
         private static bool ApplyKeptLauncherWindowSettings(Dictionary<string, string> liveBeforeSwitch)
         {
             if (liveBeforeSwitch == null || liveBeforeSwitch.Count == 0) return false;
@@ -473,6 +520,12 @@ namespace Epic_Games_Account_Switcher_Globals
 
         public static string GetCurrentAccountId()
         {
+            if (EpicLauncherV2.IsInstalled)
+            {
+                var answer = GetNewLauncherSessionOwner();
+                if (answer.Known) return answer.AccountId;
+            }
+
             var registryId = TryGetCurrentAccountIdFromRegistry();
             if (!string.IsNullOrWhiteSpace(registryId)) return registryId;
 
@@ -480,6 +533,28 @@ namespace Epic_Games_Account_Switcher_Globals
             if (!string.IsNullOrWhiteSpace(authStateId)) return authStateId;
 
             return null;
+        }
+
+        private static EpicLauncherV2.OwnerAnswer GetNewLauncherSessionOwner()
+        {
+            try
+            {
+                var hasSession = EpicLauncherV2.ReadLiveAuth().HasSession;
+                var live = LauncherLog.ReadLive();
+                if (live != null && live.IsNewLauncherLog)
+                {
+                    if (live.LoggedIn == true && !string.IsNullOrEmpty(live.AccountId)) return new EpicLauncherV2.OwnerAnswer { Known = true, AccountId = live.AccountId, Source = "running launcher" };
+                    if (live.LoggedIn == false) return new EpicLauncherV2.OwnerAnswer { Known = true, Source = "running launcher: signed out" };
+                }
+                DateTime? logWritten;
+                var lastLog = LauncherLog.ReadNewestNewLauncherLog(out logWritten);
+                return EpicLauncherV2.ResolveSessionOwner(hasSession, EpicLauncherV2.ReadSessionRecord(), lastLog, logWritten);
+            }
+            catch (Exception ex)
+            {
+                Globals.WriteToLog("[DETECT] Could not tell whose sign-in the new launcher holds", ex);
+                return new EpicLauncherV2.OwnerAnswer { Known = false };
+            }
         }
 
         private static string TryGetCurrentAccountIdFromRegistry()

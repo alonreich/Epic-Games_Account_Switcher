@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -9,10 +9,6 @@ using Sdcb.PaddleOCR.Models;
 
 namespace Epic_Games_Account_Switcher_GameSync
 {
-    /// <summary>
-    /// Local OCR with PaddleOCR (PP-OCRv5 detector + English reader from the Models folder), on the CPU. Nothing leaves the
-    /// PC. One 1080p read takes about 1.3 s; frames wider than 1920 px are scaled down first.
-    /// </summary>
     public sealed class OcrReader : IDisposable
     {
         private const int MaxWidth = 1920;
@@ -25,11 +21,9 @@ namespace Epic_Games_Account_Switcher_GameSync
             var model = new FullOcrModel(
                 DetectionModel.FromDirectory(Path.Combine(dir, "det"), ModelVersion.V5),
                 RecognizationModel.FromDirectoryV5(Path.Combine(dir, "rec")));
-            // Two CPU threads: the game keeps the rest.
             _ocr = new PaddleOcrAll(model, PaddleDevice.Mkldnn(cpuMathThreadCount: 2)) { AllowRotateDetection = false, Enable180Classification = false };
         }
 
-        /// <summary>Text on the frame, in screen pixels.</summary>
         public List<OcrBox> Read(GameFrame frame)
         {
             if (frame == null) return new List<OcrBox>();

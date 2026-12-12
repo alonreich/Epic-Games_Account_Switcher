@@ -1,28 +1,19 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace Epic_Games_Account_Switcher_GameSync
 {
-    /// <summary>
-    /// THE ONLY place that sends keys, clicks or scrolling to Fortnite (enforced by GameSyncAddOnTests). Used only to change
-    /// settings the user approved in the report (user decision, 2026-12-04).
-    /// Plain and predictable on purpose: fixed timings, no randomization, nothing that hides that it is automation.
-    /// Coordinates are in physical screen pixels (the add-on is per-monitor DPI aware).
-    /// </summary>
     public static class GameInput
     {
-        /// <summary>Pause after every action so the game's menu can react.</summary>
         public static int StepDelayMs { get; set; } = 120;
 
-        /// <summary>Brings the game window to the front. Returns false when Windows refuses.</summary>
         public static bool Focus(GameCapture.GameWindow game)
         {
             if (game == null) return false;
             if (GetForegroundWindow() == game.Handle) return true;
             if (IsIconic(game.Handle)) ShowWindow(game.Handle, SW_RESTORE);
-            // Windows only lets the active app hand over focus; a tap of Alt counts as user input for that rule.
             KeyRaw(VK_MENU, false); KeyRaw(VK_MENU, true);
             SetForegroundWindow(game.Handle);
             for (int i = 0; i < 20 && GetForegroundWindow() != game.Handle; i++) Thread.Sleep(50);
@@ -43,12 +34,10 @@ namespace Epic_Games_Account_Switcher_GameSync
         public static void MoveTo(int x, int y)
         {
             SetCursorPos(x, y);
-            // A small relative nudge so the game sees a mouse move event (it ignores a teleported cursor otherwise).
             Mouse(MOUSEEVENTF_MOVE, 0, 1, 0);
             Mouse(MOUSEEVENTF_MOVE, 0, -1, 0);
         }
 
-        /// <summary>Mouse wheel over a point. Positive = up, negative = down; one notch = 1.</summary>
         public static void Scroll(int x, int y, int notches)
         {
             MoveTo(x, y);
@@ -58,7 +47,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             Thread.Sleep(StepDelayMs);
         }
 
-        /// <summary>Presses a key by its Unreal key name ("Escape", "T", "LeftAlt", "F4", "SpaceBar"...).</summary>
         public static bool Press(string unrealKeyName)
         {
             if (!TryVirtualKey(unrealKeyName, out var vk)) return false;
@@ -69,7 +57,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             return true;
         }
 
-        /// <summary>Unreal key names the settings file uses, mapped to Windows virtual keys.</summary>
         public static bool TryVirtualKey(string name, out ushort vk)
         {
             vk = 0;
@@ -78,7 +65,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             if (name.StartsWith("F") && int.TryParse(name.Substring(1), out var f) && f >= 1 && f <= 24) { vk = (ushort)(0x70 + f - 1); return true; }
             if (name.StartsWith("NumPad") && int.TryParse(name.Substring(6), out var n) && n >= 0 && n <= 9) { vk = (ushort)(0x60 + n); return true; }
             var words = new Dictionary<string, string> { ["Zero"] = "0", ["One"] = "1", ["Two"] = "2", ["Three"] = "3", ["Four"] = "4", ["Five"] = "5", ["Six"] = "6", ["Seven"] = "7", ["Eight"] = "8", ["Nine"] = "9" };
-            // The settings file names number-pad keys "NumPadOne".
             if (name.StartsWith("NumPad") && words.TryGetValue(name.Substring(6), out var pad)) { vk = (ushort)(0x60 + pad[0] - '0'); return true; }
             if (words.TryGetValue(name, out var digit)) { vk = digit[0]; return true; }
             return Named.TryGetValue(name, out vk);
@@ -112,7 +98,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>());
         }
 
-        /// <summary>Key by scan code (games read scan codes, not virtual keys).</summary>
         private static void KeyRaw(ushort vk, bool up)
         {
             var scan = (ushort)MapVirtualKey(vk, 0);

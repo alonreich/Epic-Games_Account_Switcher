@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -25,18 +25,11 @@ namespace Epic_Games_Account_Switcher_GameSync
         public WatchState State { get; set; }
         public string AccountId { get; set; }
         public string AccountName { get; set; }
-        /// <summary>Rows on screen now (Reading / Read), with screen positions for the arrow.</summary>
         public IReadOnlyList<SettingRow> Rows { get; set; } = Array.Empty<SettingRow>();
-        /// <summary>All saved readings after a Read.</summary>
         public IReadOnlyList<AccountReading> Readings { get; set; }
         public GameCapture.GameWindow Game { get; set; }
     }
 
-    /// <summary>
-    /// Auto-detects Fortnite's Settings > Video tab and saves what it shows for the account signed in now.
-    /// Every 2 s, only while Fortnite is in front: copy the game's pixels, read the text, and when the same rows are read
-    /// twice in a row, save them. Pauses itself after 10 minutes without seeing the Video tab. Never sends input to the game.
-    /// </summary>
     public sealed class WatchService : IDisposable
     {
         public static readonly TimeSpan Interval = TimeSpan.FromSeconds(2);
@@ -110,7 +103,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             var frame = GameCapture.Capture(game);
             if (frame == null || frame.LooksBlack()) { Report(WatchState.CantSee, game); return; }
 
-            // A still menu that was already read: nothing new to read.
             var fingerprint = frame.Fingerprint();
             if (fingerprint == _lastFingerprint && (_lastState == WatchState.Read || _lastState == WatchState.NotVideoTab))
             {
@@ -146,7 +138,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             return _accounts;
         }
 
-        /// <summary>Two reads agree on every label and value (a half-drawn or animating menu doesn't).</summary>
         public static bool SameRows(IReadOnlyList<SettingRow> a, IReadOnlyList<SettingRow> b)
         {
             if (a == null || b == null || a.Count != b.Count) return false;

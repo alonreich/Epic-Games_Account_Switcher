@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -19,10 +19,9 @@ namespace Epic_Games_Account_Switcher_Client
             public string Name { get; set; }
             public string FullPath { get; set; }
             public bool IsCustom { get; set; }
-            /// <summary>Loaded into memory (small decode) so the file is never locked and can be removed.</summary>
             public BitmapImage Image { get; set; }
             public string AccessibleName => IsCustom ? L.T("Your photo {0}", Name) : L.T("Avatar {0}", Name);
-            public string ToolTipText => IsCustom ? L.T("{0} (your photo — right-click or press Delete to remove it)", Name) : Name;
+            public string ToolTipText => IsCustom ? L.T("{0} (your photo — right-click or press Delete to delete it)", Name) : Name;
             public override string ToString() => Name ?? "";
         }
         public SkinPickerWindow(string currentPath = null)
@@ -114,7 +113,6 @@ namespace Epic_Games_Account_Switcher_Client
 
         private void SkinTile_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
-            // Only uploaded photos have a menu (Remove); shipped avatars cannot be removed.
             var skin = (sender as FrameworkElement)?.DataContext as SkinItem;
             if (skin == null || !skin.IsCustom) e.Handled = true;
         }
@@ -143,10 +141,10 @@ namespace Epic_Games_Account_Switcher_Client
                 .Select(a => a.Name).ToList();
             if (users.Count > 0)
             {
-                new CustomMessageBox(L.T("Photo In Use"), L.T("This photo is used by: {0}. Choose another avatar for those accounts first, then remove it.", string.Join(", ", users))) { Owner = this }.ShowDialog();
+                new CustomMessageBox(L.T("Photo In Use"), L.T("This photo is used by: {0}. Choose another avatar for those accounts first, then delete it.", string.Join(", ", users))) { Owner = this }.ShowDialog();
                 return;
             }
-            var confirm = new CustomMessageBox(L.T("Remove Photo"), L.T("Remove the photo \"{0}\" from your avatars?", skin.Name), L.T("REMOVE"), null, L.T("KEEP"), MessageBoxVisualStyle.Danger) { Owner = this };
+            var confirm = new CustomMessageBox(L.T("Delete Photo"), L.T("Delete the photo \"{0}\" from your avatars?", skin.Name), L.T("DELETE"), null, L.T("KEEP"), MessageBoxVisualStyle.Danger) { Owner = this };
             confirm.ShowDialog();
             if (confirm.Result != CustomDialogResult.Primary) return;
             try
@@ -159,7 +157,7 @@ namespace Epic_Games_Account_Switcher_Client
             catch (Exception ex)
             {
                 Globals.WriteToLog("[SKINS] Could not remove photo " + skin.FullPath, ex);
-                new CustomMessageBox(L.T("Photo Not Removed"), L.T("The photo could not be removed. Make sure it isn't open in another program, then try again."), MessageBoxVisualStyle.Error) { Owner = this }.ShowDialog();
+                new CustomMessageBox(L.T("Photo Not Deleted"), L.T("The photo could not be deleted. Make sure it isn't open in another program, then try again."), MessageBoxVisualStyle.Error) { Owner = this }.ShowDialog();
             }
         }
         private void Dialog_DragMove(object sender, MouseButtonEventArgs e) => DialogWindowHelper.DragMove(this, e);

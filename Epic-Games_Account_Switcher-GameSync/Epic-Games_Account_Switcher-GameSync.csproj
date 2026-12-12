@@ -1,16 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!--
-    Game settings compare (#10), a separate app installed with the switcher (see docs/GAME_SYNC.md). The switcher shows
-    it in Settings when AddOns\GameSync\Epic-Games_Account_Switcher-GameSync.exe exists next to it. Self-contained like
-    the switcher, so it runs on PCs without a separate .NET install.
-  -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <!-- Windows Forms only for the "run finished" notification (NotifyIcon) and the screen bounds of the status panel.
-         WFO0003 is advice for Windows Forms apps: this WPF app keeps PerMonitorV2 in app.manifest (game pixel coordinates). -->
     <UseWindowsForms>true</UseWindowsForms>
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <LangVersion>14</LangVersion>
@@ -37,12 +30,14 @@
     <ProjectReference Include="..\Epic-Games_Account_Switcher-Globals\Epic-Games_Account_Switcher-Globals.csproj" />
   </ItemGroup>
 
-  <!-- PP-OCRv5 text detector + English reader (Apache-2.0, from Sdcb.PaddleOCR.Models.LocalV5): 13 MB instead of 116 MB. -->
+  <ItemGroup>
+    <Compile Include="..\Epic-Games_Account_Switcher-Client\ThemeManager.cs" Link="Shared\ThemeManager.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Include="Models\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- OpenCV's video/FFmpeg plugin is never used (screenshots only): keep it out of the output. -->
   <Target Name="DropUnusedOpenCvVideo" AfterTargets="Build">
     <Delete Files="$(OutDir)opencv_videoio_ffmpeg4140_64.dll" />
   </Target>

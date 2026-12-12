@@ -4,7 +4,6 @@ using System.Linq;
 
 namespace Epic_Games_Account_Switcher_GameSync
 {
-    /// <summary>The latest value seen for one setting of one account.</summary>
     public sealed class SettingValue
     {
         public string Menu { get; set; }
@@ -14,17 +13,14 @@ namespace Epic_Games_Account_Switcher_GameSync
         public DateTime ReadUtc { get; set; }
     }
 
-    /// <summary>Everything read so far for one account (only the latest value per setting is kept).</summary>
     public sealed class AccountReading
     {
         public string AccountId { get; set; }
         public string AccountName { get; set; }
         public DateTime UpdatedUtc { get; set; }
         public Dictionary<string, SettingValue> Settings { get; set; } = new Dictionary<string, SettingValue>();
-        /// <summary>Read from the app's kept copy because the game's own file is gone (see <see cref="SettingsSnapshots"/>).</summary>
         public bool IsKeptCopy { get; set; }
 
-        /// <summary>Adds or updates the rows that are on screen now; rows read earlier (other scroll positions) are kept.</summary>
         public void Merge(IEnumerable<SettingRow> rows, string menu, DateTime nowUtc)
         {
             foreach (var r in rows ?? Enumerable.Empty<SettingRow>())
@@ -37,33 +33,26 @@ namespace Epic_Games_Account_Switcher_GameSync
     {
         public string AccountId { get; set; }
         public string AccountName { get; set; }
-        /// <summary>Null when this account's reading does not have this setting yet ("Not read").</summary>
         public string Value { get; set; }
         public bool IsRead => Value != null;
+        public bool IsIncluded { get; set; } = true;
     }
 
-    /// <summary>One setting where the accounts are not all the same.</summary>
     public sealed class SettingDiff
     {
         public string Key { get; set; }
         public string Menu { get; set; }
         public string Section { get; set; }
         public string Label { get; set; }
-        /// <summary>The value most accounts have. Null when there is no single most common value ("No majority").</summary>
         public string Majority { get; set; }
         public bool HasMajority => Majority != null;
-        /// <summary>How many accounts have the majority value.</summary>
         public int MajorityCount { get; set; }
-        /// <summary>How many accounts have this setting read.</summary>
         public int ReadCount { get; set; }
         public List<AccountValue> Values { get; set; } = new List<AccountValue>();
-        /// <summary>Accounts that differ from the majority (all read accounts when there is no majority) plus accounts not read yet.</summary>
         public List<AccountValue> Outliers { get; set; } = new List<AccountValue>();
-        /// <summary>All different values seen, most common first (for picking a target when there is no majority).</summary>
         public List<string> DistinctValues { get; set; } = new List<string>();
     }
 
-    /// <summary>One thing the user should change in the game for the account signed in now.</summary>
     public sealed class TodoItem
     {
         public string Key { get; set; }
@@ -74,14 +63,11 @@ namespace Epic_Games_Account_Switcher_GameSync
         public bool Done { get; set; }
     }
 
-    /// <summary>Compares the latest readings of several accounts. Pure logic, unit-tested.</summary>
     public static class SettingsCompare
     {
-        /// <summary>Values that differ only in letter case or spacing count as the same.</summary>
         public static string Normalize(string value) => string.Join(" ", (value ?? "").Split((char[])null, StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
 
-        /// <summary>Only the settings where the accounts differ (or some account has not been read). Needs readings of 2+ accounts.</summary>
-        public static List<SettingDiff> Compare(IReadOnlyList<AccountReading> readings)
+        public static List<SettingDiff> Compare(IReadOnlyList<AccountReading> readings, ISet<string> includedIds = null)
         {
             var accounts = (readings ?? new List<AccountReading>()).Where(r => r != null && r.Settings.Count > 0).ToList();
             var diffs = new List<SettingDiff>();
@@ -95,13 +81,15 @@ namespace Epic_Games_Account_Switcher_GameSync
                 {
                     AccountId = a.AccountId,
                     AccountName = a.AccountName,
-                    Value = a.Settings.TryGetValue(key, out var v) ? v.Value : null
+                    Value = a.Settings.TryGetValue(key, out var v) ? v.Value : null,
+                    IsIncluded = includedIds == null || includedIds.Contains(a.AccountId)
                 }).ToList();
 
                 var read = values.Where(v => v.IsRead).ToList();
-                var groups = read.GroupBy(v => Normalize(v.Value)).OrderByDescending(g => g.Count()).ToList();
-                var allSame = groups.Count == 1 && read.Count == values.Count;
+                var allGroups = read.GroupBy(v => Normalize(v.Value)).OrderByDescending(g => g.Count()).ToList();
+                var allSame = allGroups.Count == 1 && read.Count == values.Count;
                 if (allSame) continue;
+                var groups = read.Where(v => v.IsIncluded).GroupBy(v => Normalize(v.Value)).OrderByDescending(g => g.Count()).ToList();
 
                 string majority = null;
                 int majorityCount = 0;
@@ -121,17 +109,13 @@ namespace Epic_Games_Account_Switcher_GameSync
                     MajorityCount = majorityCount,
                     ReadCount = read.Count,
                     Values = values,
-                    Outliers = values.Where(v => !v.IsRead || majority == null || Normalize(v.Value) != Normalize(majority)).ToList(),
-                    DistinctValues = groups.Select(g => g.First().Value).ToList()
+                    Outliers = values.Where(v => v.IsIncluded && (!v.IsRead || majority == null || Normalize(v.Value) != Normalize(majority))).ToList(),
+                    DistinctValues = groups.Concat(allGroups.Where(g => groups.All(x => x.Key != g.Key))).Select(g => g.First().Value).ToList()
                 });
             }
             return diffs.OrderBy(d => d.Section, StringComparer.Ordinal).ThenBy(d => d.Label, StringComparer.Ordinal).ToList();
         }
 
-        /// <summary>
-        /// What one account must change: for every selected setting, its value -> the target (the majority, or the value the
-        /// user picked when there is no majority). Settings without a target, or already equal, are left out.
-        /// </summary>
         public static List<TodoItem> BuildTodo(IEnumerable<SettingDiff> diffs, ISet<string> selectedKeys, IDictionary<string, string> pickedTargets, AccountReading account, bool majorityFallback = true)
         {
             var todo = new List<TodoItem>();
@@ -148,10 +132,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             return todo;
         }
 
-        /// <summary>
-        /// The value every account should end up with: the value the user picked for this row, else (in "make all like" mode)
-        /// the reference account's value, else the most common value. Null = nothing to aim at yet (the user must pick).
-        /// </summary>
         public static string TargetOf(SettingDiff d, string picked, string referenceAccountId)
         {
             if (d == null) return null;
@@ -164,30 +144,24 @@ namespace Epic_Games_Account_Switcher_GameSync
             return d.Majority;
         }
 
-        /// <summary>The accounts that would change to reach <paramref name="target"/> (all accounts when there is no target), plus accounts not read.</summary>
         public static List<AccountValue> ToChange(SettingDiff d, string target)
         {
             if (d == null) return new List<AccountValue>();
-            if (target == null) return d.Values.ToList();
-            return d.Values.Where(v => !v.IsRead || Normalize(v.Value) != Normalize(target)).ToList();
+            if (target == null) return d.Values.Where(v => v.IsIncluded).ToList();
+            return d.Values.Where(v => v.IsIncluded && (!v.IsRead || Normalize(v.Value) != Normalize(target))).ToList();
         }
 
-        /// <summary>
-        /// The change on one line, e.g. "Main, Alt: Off → On" (accounts with the same value together). With no target, each
-        /// account's value ("Main: Off · Alt: On"). <paramref name="shown"/> turns a file value into how the game shows it.
-        /// </summary>
         public static string ChangeLine(SettingDiff d, string target, Func<string, string> shown = null)
         {
             if (d == null) return "";
             string Show(AccountValue v) => v.IsRead ? (shown?.Invoke(v.Value) ?? v.Value) : Epic_Games_Account_Switcher_Globals.L.T("not read");
-            if (target == null) return string.Join(" · ", d.Values.Select(v => v.AccountName + ": " + Show(v)));
+            if (target == null) return string.Join(" · ", d.Values.Select(v => v.AccountName + ": " + Show(v) + (v.IsIncluded ? "" : " (" + Epic_Games_Account_Switcher_Globals.L.T("not included") + ")")));
             var to = shown?.Invoke(target) ?? target;
             return string.Join(" · ", ToChange(d, target)
                 .GroupBy(v => v.IsRead ? Normalize(v.Value) : "\u0001")
                 .Select(g => string.Join(", ", g.Select(v => v.AccountName)) + ": " + Show(g.First()) + " → " + to));
         }
 
-        /// <summary>Marks to-do items done when the value just read matches the target.</summary>
         public static void UpdateTodo(IEnumerable<TodoItem> todo, IEnumerable<SettingRow> rowsOnScreen)
         {
             var byKey = (rowsOnScreen ?? Enumerable.Empty<SettingRow>()).GroupBy(r => r.Key).ToDictionary(g => g.Key, g => g.First());

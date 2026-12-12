@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -13,11 +13,6 @@ using Newtonsoft.Json.Linq;
 
 namespace Epic_Games_Account_Switcher_Tests
 {
-    /// <summary>
-    /// End-to-end checks of the game settings add-on (#10): the real OCR on a rendered Video tab, the window starting the
-    /// OCR engine, and the watch-only rule (no code that could send input to the game).
-    /// The first two need the add-on built (every build of the app copies it next to the app) and are Inconclusive otherwise.
-    /// </summary>
     [TestClass]
     public class GameSyncAddOnTests
     {
@@ -33,8 +28,6 @@ namespace Epic_Games_Account_Switcher_Tests
         [TestMethod]
         public void AddOn_InputOnlyThroughGameInputAndNeverDisguised()
         {
-            // Input to the game goes through GameInput.cs only (fixing approved settings, user decision 2026-12-04), and
-            // never touches the game's memory or hides that it is automation (no random timings or positions).
             var inputApis = new[] { "SendInput", "keybd_event", "mouse_event", "SetCursorPos", "SetForegroundWindow", "PostMessage", "SendMessage", "SendKeys", "InputSimulator", "AttachThreadInput" };
             var never = new[] { "WriteProcessMemory", "ReadProcessMemory", "OpenProcess", "CreateRemoteThread", "VirtualAllocEx", "SetWindowsHookEx" };
             var folder = Path.Combine(Repo.Root, "Epic-Games_Account_Switcher-GameSync");
@@ -104,7 +97,6 @@ namespace Epic_Games_Account_Switcher_Tests
                 { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) });
                 var window = Wait(() => { app.Refresh(); if (app.HasExited) Assert.Fail("Add-on exited, code " + app.ExitCode); return app.MainWindowHandle == IntPtr.Zero ? null : AutomationElement.FromHandle(app.MainWindowHandle); }, 30, "add-on window");
 
-                // No saved accounts in this temp data folder: the files are read (nothing found) and the hint shows.
                 Assert.IsNotNull(Wait(() => Find(window, "Need the settings of at least 2 accounts", true), 15, "empty-state hint"));
                 Assert.IsNotNull(Wait(() => Find(window, "Showing the settings Fortnite last saved", true), 15, "status after reading the files"));
                 Assert.IsNotNull(Find(window, "Refresh from Fortnite"), "REFRESH FROM FORTNITE button");
@@ -112,7 +104,6 @@ namespace Epic_Games_Account_Switcher_Tests
                 Assert.IsNotNull(Find(window, "Guide me"), "GUIDE ME button");
                 Assert.IsNotNull(Find(window, "Fix speed"), "speed picker");
 
-                // My settings (2026-12-07): the step opens its own view; with no set yet it says how to make one.
                 var mySettings = Find(window, "My settings");
                 Assert.IsNotNull(mySettings, "MY SETTINGS step");
                 ((InvokePattern)mySettings.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
@@ -142,7 +133,6 @@ namespace Epic_Games_Account_Switcher_Tests
             ("SHADOWS", "Off", "GRAPHICS QUALITY"),
         };
 
-        /// <summary>Draws a Fortnite-like settings screen (dark, upper-case labels, values between arrows) and saves it as PNG.</summary>
         private static void RenderScreen(string path, bool videoTab)
         {
             var visual = new DrawingVisual();

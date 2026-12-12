@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -8,15 +8,13 @@ using Epic_Games_Account_Switcher_Globals;
 
 namespace Epic_Games_Account_Switcher_GameSync
 {
-    /// <summary>An entry of a set picker. Id "" = no set.</summary>
     public sealed class SetChoiceVm
     {
         public string Id { get; set; }
         public string Text { get; set; }
-        public override string ToString() => Text ?? ""; // screen readers name list items by this
+        public override string ToString() => Text ?? "";
     }
 
-    /// <summary>FIX IN GAME speed: Safer / Normal / Faster.</summary>
     public sealed class SpeedChoiceVm
     {
         public FixSpeed Speed { get; set; }
@@ -24,7 +22,6 @@ namespace Epic_Games_Account_Switcher_GameSync
         public override string ToString() => Text ?? "";
     }
 
-    /// <summary>One of the two key boxes of a keyboard action in a set.</summary>
     public sealed partial class KeySlotVm : ObservableObject
     {
         private readonly SetRowVm _row;
@@ -36,13 +33,11 @@ namespace Epic_Games_Account_Switcher_GameSync
         public string BoxName => Slot == 0 ? L.T("{0}, first key", _row.Label) : L.T("{0}, second key", _row.Label);
         public string ClearName => Slot == 0 ? L.T("Clear the first key of {0}", _row.Label) : L.T("Clear the second key of {0}", _row.Label);
 
-        /// <summary>A key pressed in the box (Unreal name), or null when the key can't be set automatically.</summary>
         public void Pressed(string unrealName) => _row.KeyPressed(Slot, unrealName);
 
         [RelayCommand] private void Clear() => _row.KeyPressed(Slot, "");
     }
 
-    /// <summary>One setting of the set being edited.</summary>
     public sealed partial class SetRowVm : ObservableObject
     {
         private readonly GameSyncViewModel _owner;
@@ -54,7 +49,10 @@ namespace Epic_Games_Account_Switcher_GameSync
             Info = info;
             Slot1 = new KeySlotVm(this, 0);
             Slot2 = new KeySlotVm(this, 1);
-            ChoiceOptions = (options ?? Enumerable.Empty<string>()).Concat(new[] { value }).Where(o => !string.IsNullOrWhiteSpace(o) && o != ClientSettingsFile.GameDefault).Distinct().OrderBy(o => o).ToList();
+            var seen = (options ?? Enumerable.Empty<string>()).Concat(new[] { value }).Where(o => !string.IsNullOrWhiteSpace(o) && o != ClientSettingsFile.GameDefault).Distinct().OrderBy(o => o).ToList();
+            ChoiceOptions = info.GameOptions == null ? seen
+                : info.GameOptions.Select(o => seen.FirstOrDefault(x => SettingsCompare.Normalize(x) == SettingsCompare.Normalize(o)) ?? o)
+                    .Concat(seen.Where(x => !info.GameOptions.Any(o => SettingsCompare.Normalize(o) == SettingsCompare.Normalize(x)))).Distinct().ToList();
             _loading = true;
             LeaveAlone = leaveAlone;
             Load(value);
@@ -71,16 +69,16 @@ namespace Epic_Games_Account_Switcher_GameSync
         public bool CanEdit => !IsViewOnly;
         public string ViewOnlyReason => Info.ViewOnlyReason;
         public string LabelTip => Info.IsGameName ? Info.Key : L.T("Name from the settings file; the game may call it a little differently.");
-        public string NumberSuffix => Info.Scale.HasValue ? "%" : "";
+        public bool IsFileName => !Info.IsGameName;
+        public string NumberSuffix => Info.Format != null ? Info.Format.Unit : L.T("file value");
+        public string NumberSuffixTip => Info.Format != null ? L.T("As the game shows it.") : L.T("Shown as stored in the settings file; the game may show it differently.");
         public List<string> ChoiceOptions { get; }
         public KeySlotVm Slot1 { get; }
         public KeySlotVm Slot2 { get; }
-        public string LeaveAloneName => L.T("Leave {0} alone", Label);
+        public string LeaveAloneName => L.T("Never change {0}", Label);
         public string EditName => L.T("Value of {0}", Label);
 
-        /// <summary>The value in the set (file form).</summary>
         public string Value { get; private set; }
-        /// <summary>Shown for view-only rows.</summary>
         public string ValueText { get; private set; }
 
         [ObservableProperty] private bool _leaveAlone;
@@ -88,7 +86,6 @@ namespace Epic_Games_Account_Switcher_GameSync
         [ObservableProperty] private string _numberText;
         [ObservableProperty] private string _choiceText;
         [ObservableProperty] private string _numberError;
-        /// <summary>Accounts using this set whose value differs ("out of step").</summary>
         [ObservableProperty] private string _differsText;
         public bool HasDiffers => !string.IsNullOrEmpty(DiffersText);
         partial void OnDiffersTextChanged(string value) => OnPropertyChanged(nameof(HasDiffers));
@@ -100,7 +97,7 @@ namespace Epic_Games_Account_Switcher_GameSync
             var was = _loading;
             _loading = true;
             Value = value;
-            ValueText = Info.Kind == SettingKind.Keys ? KeyText(value) : SetLogic.ToShown(value, Info.Scale) ?? value;
+            ValueText = Info.Kind == SettingKind.Keys ? KeyText(value) : SetLogic.ToShown(value, Info.Format) ?? value;
             IsOn = value == "On";
             NumberText = Info.Kind == SettingKind.Number ? Shown(value) : null;
             ChoiceText = value;
@@ -114,7 +111,7 @@ namespace Epic_Games_Account_Switcher_GameSync
         }
 
         private string Shown(string value) =>
-            Info.Scale.HasValue && InGameFix.TryNumber(value, out var v) ? (v * Info.Scale.Value).ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture) : value;
+            Info.Format != null && InGameFix.TryNumber(value, out var v) ? Info.Format.Number(v * Info.Format.Scale) : value;
 
         private static string KeyText(string value)
         {
@@ -127,12 +124,11 @@ namespace Epic_Games_Account_Switcher_GameSync
         partial void OnLeaveAloneChanged(bool value) { if (!_loading) _owner.SetLeaveAlone(this, value); }
         partial void OnIsOnChanged(bool value) { if (!_loading && Info.Kind == SettingKind.Toggle) _owner.SetValue(this, value ? "On" : "Off"); }
 
-        /// <summary>Number box left (or Enter pressed): store what was typed when it is a number.</summary>
         public void CommitNumber()
         {
             if (_loading || Info.Kind != SettingKind.Number) return;
-            var v = SetLogic.FromShown(NumberText, Info.Scale);
-            if (v == null) { NumberError = L.T("Type a number."); return; }
+            var v = SetLogic.FromShown(NumberText, Info.Format, out var error);
+            if (v == null) { NumberError = error; return; }
             NumberError = null;
             if (!InGameFix.ValueMatches(v, Value, 1e-9)) _owner.SetValue(this, v);
             else NumberText = Shown(Value);
@@ -148,7 +144,6 @@ namespace Epic_Games_Account_Switcher_GameSync
         internal void KeyPressed(int slot, string unrealName) => _owner.SetKey(this, slot, unrealName);
     }
 
-    /// <summary>The set's rows of one game tab, folded open or shut.</summary>
     public sealed partial class SetGroupVm : ObservableObject
     {
         public string Name { get; set; }
@@ -162,19 +157,13 @@ namespace Epic_Games_Account_Switcher_GameSync
         [RelayCommand] private void Toggle() => IsExpanded = !IsExpanded;
     }
 
-    /// <summary>
-    /// "My settings": named sets of wanted settings, edited here without the game (from the last scanned copy), each account
-    /// using one set, and FIX TO MY SETTINGS fixing every ticked account to its set. User decisions 2026-12-07.
-    /// </summary>
     public sealed partial class GameSyncViewModel
     {
         private SettingsSetStore _sets = SettingsSetStore.Load();
         private bool _loadingSets;
         private readonly Dictionary<string, SetRowVm> _setRows = new Dictionary<string, SetRowVm>(StringComparer.Ordinal);
 
-        /// <summary>For the accounts' "Set" pickers: no set, then every set.</summary>
         public ObservableCollection<SetChoiceVm> AccountSetChoices { get; } = new ObservableCollection<SetChoiceVm>();
-        /// <summary>For the settings screen's set picker.</summary>
         public ObservableCollection<SetChoiceVm> SetChoices { get; } = new ObservableCollection<SetChoiceVm>();
         public ObservableCollection<SetGroupVm> SetGroups { get; } = new ObservableCollection<SetGroupVm>();
         public ObservableCollection<TargetChoiceVm> CopyFromChoices { get; } = new ObservableCollection<TargetChoiceVm>();
@@ -258,7 +247,6 @@ namespace Epic_Games_Account_Switcher_GameSync
         [RelayCommand] private void ShowSettingsView() => ShowMySettings = true;
         [RelayCommand] private void ShowReviewView() => ShowMySettings = false;
 
-        /// <summary>Called once at start and after every read: set lists, account pickers, rows.</summary>
         private void LoadSetsUi()
         {
             _loadingSets = true;
@@ -292,7 +280,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             else SetGroups.Clear();
         }
 
-        /// <summary>An account's "Set" picker changed.</summary>
         internal void AssignSet(AccountRowVm row)
         {
             if (_loadingSets || row == null) return;
@@ -304,7 +291,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             RefreshDiffersTexts();
         }
 
-        // ---------- new / rename / delete ----------
 
         [RelayCommand]
         private void NewSet()
@@ -327,7 +313,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             var from = _readings.FirstOrDefault(r => string.Equals(r.AccountId, NewSetFrom?.AccountId, StringComparison.OrdinalIgnoreCase));
             if (from == null) { Status(L.T("Pick the account to copy the settings from."), true); return; }
             var set = _sets.Create(NewSetName, from, DateTime.UtcNow);
-            // The first set is used by every account that has none yet: set up once, fix every profile.
             if (_sets.Sets.Count == 1) foreach (var a in Accounts) if (!_sets.Assignments.ContainsKey(a.AccountId)) _sets.Assign(a.AccountId, set.Id);
             _sets.Save();
             IsCreatingSet = false;
@@ -384,9 +369,7 @@ namespace Epic_Games_Account_Switcher_GameSync
 
         [RelayCommand] private void CancelDeleteSet() => IsConfirmingDelete = false;
 
-        // ---------- the rows ----------
 
-        /// <summary>A value any account has for the setting (tells the kind of a setting the set has at "Game default").</summary>
         private string SampleValue(string key)
         {
             foreach (var r in _readings)
@@ -407,8 +390,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             OnPropertyChanged(nameof(EditedSetInfo));
             if (set == null) return;
 
-            // Settings seen on an account but not in the set yet (a new season adds some): added as "leave alone", so a
-            // new scan never changes what the set fixes (user decision 2026-12-07).
             var added = 0;
             foreach (var key in _readings.SelectMany(r => r.Settings.Keys).Distinct().ToList())
             {
@@ -420,7 +401,7 @@ namespace Epic_Games_Account_Switcher_GameSync
                 set.SetLeaveAlone(key, true);
                 added++;
             }
-            if (added > 0) { _sets.Save(); SetNote = L.T("{0} settings were new since this set was made. They were added as \"leave alone\".", added); }
+            if (added > 0) { _sets.Save(); SetNote = L.T("{0} settings were new since this set was made. They were added as \"Never change\".", added); }
 
             var meta = new Dictionary<string, SettingValue>(StringComparer.Ordinal);
             foreach (var r in _readings) foreach (var kv in r.Settings) if (!meta.ContainsKey(kv.Key)) meta[kv.Key] = kv.Value;
@@ -462,7 +443,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             }
         }
 
-        /// <summary>Per row: the accounts using the set that differ from it.</summary>
         private void RefreshDiffersTexts()
         {
             var set = CurrentSet;
@@ -480,7 +460,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             }
         }
 
-        /// <summary>Each account row: how many settings differ from its set.</summary>
         private void UpdateOutOfStep()
         {
             foreach (var a in Accounts)
@@ -497,7 +476,6 @@ namespace Epic_Games_Account_Switcher_GameSync
 
         public int OutOfStepTotal => Accounts.Where(a => a.IsChecked).Sum(a => a.OutOfStep);
 
-        // ---------- editing (the set is saved after every change) ----------
 
         private void Saved(SetRowVm row)
         {
@@ -526,7 +504,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             Saved(row);
         }
 
-        /// <summary>A key box got a key (Unreal name; "" = cleared; null = a key the fixer can't press).</summary>
         internal void SetKey(SetRowVm row, int slot, string unrealName)
         {
             var set = CurrentSet;
@@ -544,7 +521,6 @@ namespace Epic_Games_Account_Switcher_GameSync
         }
 
         private List<(string Key, string Value)> _lastCleared = new List<(string, string)>();
-        /// <summary>A key was just taken off other actions: KEEP BOTH gives it back to them (the game itself shares keys between contexts).</summary>
         public bool HasKeepBoth => _lastCleared.Count > 0 && HasSetNote;
 
         partial void OnSetNoteChanged(string value)
@@ -569,9 +545,7 @@ namespace Epic_Games_Account_Switcher_GameSync
             Saved(null);
         }
 
-        // ---------- fix to the sets ----------
 
-        /// <summary>Per ticked account with a set: what differs from its set (a copy of the set is taken now, so editing later changes nothing in this run).</summary>
         private List<FortniteFixer.AccountWork> SetWork(Func<string, string, bool> only = null)
         {
             var chosen = new HashSet<string>(Accounts.Where(a => a.IsChecked).Select(a => a.AccountId), StringComparer.OrdinalIgnoreCase);

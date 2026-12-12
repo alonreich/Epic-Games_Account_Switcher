@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -19,10 +19,8 @@ namespace Epic_Games_Account_Switcher_Client
         private const string ProfileFolderPrefix = "EpicSwitcherWebView2_";
         private readonly string _userDataFolder = Path.Combine(Path.GetTempPath(), ProfileFolderPrefix + Guid.NewGuid().ToString("N"));
 
-        /// <summary>True when the signed-in account was already saved and the user chose to keep the saved one.</summary>
         public bool KeptExistingAccount { get; private set; }
 
-        /// <summary>True while any sign-in window is open: Epic Games Launcher is closed and restarted on purpose meanwhile.</summary>
         public static bool IsAnyOpen => Application.Current?.Windows.OfType<EmbeddedLoginWindow>().Any() == true;
 
         public EmbeddedLoginWindow()
@@ -31,14 +29,12 @@ namespace Epic_Games_Account_Switcher_Client
             Closed += (s, e) =>
             {
                 _cts.Cancel();
-                // The browser profile holds Epic sign-in cookies: close the browser and erase it.
                 try { LoginWebView.Dispose(); } catch { }
                 DeleteProfileFolderAsync(_userDataFolder);
             };
             InitializeWebView();
         }
 
-        /// <summary>Erases a sign-in browser profile. The browser processes exit a moment after the window closes, so this retries briefly.</summary>
         private static void DeleteProfileFolderAsync(string folder)
         {
             Task.Run(async () =>
@@ -52,7 +48,6 @@ namespace Epic_Games_Account_Switcher_Client
             });
         }
 
-        /// <summary>Startup sweep for sign-in browser profiles left behind by a crash or a locked file.</summary>
         public static void CleanupLeftoverProfiles()
         {
             try
@@ -206,7 +201,6 @@ namespace Epic_Games_Account_Switcher_Client
                     }
                     else if (result.Item2 == null)
                     {
-                        // The user kept the account that was already saved: nothing to report as an error.
                         KeptExistingAccount = true;
                         DialogResult = false;
                         Close();

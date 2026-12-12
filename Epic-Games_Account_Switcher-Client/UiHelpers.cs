@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
@@ -10,7 +10,6 @@ using Epic_Games_Account_Switcher_Globals;
 
 namespace Epic_Games_Account_Switcher_Client
 {
-    /// <summary>XAML side of <see cref="L"/>: Text="{local:T 'Select an account'}". The English text is the lookup key.</summary>
     [MarkupExtensionReturnType(typeof(string))]
     public class TExtension : MarkupExtension
     {
@@ -20,115 +19,9 @@ namespace Epic_Games_Account_Switcher_Client
         [ConstructorArgument("text")]
         public string Text { get; set; }
 
-        public override object ProvideValue(IServiceProvider serviceProvider) => L.T(Text ?? ""); // extractor: passthrough
+        public override object ProvideValue(IServiceProvider serviceProvider) => L.T(Text ?? "");
     }
 
-    /// <summary>
-    /// Follows Windows contrast themes: while one is active, every brush token of App.xaml is replaced by the matching
-    /// system colour (window, text, highlight), so text, outlines and focus rings use the colours the user picked.
-    /// The normal palette comes back when the contrast theme is turned off.
-    /// </summary>
-    internal static class ThemeManager
-    {
-        private enum Role { Window, Text, Highlight, HighlightText, Gray, Overlay }
-
-        private static readonly Dictionary<string, Role> Roles = new Dictionary<string, Role>
-        {
-            { "HeaderbarBackground", Role.Window }, { "MainBackground", Role.Window }, { "BtnBackground", Role.Window },
-            { "BtnBackgroundHover", Role.Window }, { "BtnBackgroundActive", Role.Window }, { "MinBackground", Role.Window },
-            { "CardBackground", Role.Window }, { "CardHoverBackground", Role.Window }, { "DialogBottomBackground", Role.Window },
-            { "WarningHoverBackground", Role.Window }, { "WarningPressedBackground", Role.Window },
-            { "OverlayBackground", Role.Overlay },
-
-            { "BtnForeground", Role.Text }, { "PrimaryTextForeground", Role.Text }, { "SubTextForeground", Role.Text },
-            { "AccentTextForeground", Role.Text }, { "WarningForeground", Role.Text }, { "BtnBorder", Role.Text },
-            { "InputBorder", Role.Text }, { "ScrollThumbBrush", Role.Text }, { "ActiveIndicatorInactive", Role.Gray },
-            { "InputTextHint", Role.Gray },
-
-            { "IconFill", Role.Highlight }, { "BtnBorderHover", Role.Highlight }, { "CardActiveBorder", Role.Highlight },
-            { "ActiveIndicatorActive", Role.Highlight }, { "SuccessBackground", Role.Highlight }, { "FocusRingBrush", Role.Highlight },
-            { "ScrollThumbHoverBrush", Role.Highlight }, { "MinBackgroundHover", Role.Highlight }, { "MinBackgroundActive", Role.Highlight },
-            { "CloseBackgroundHover", Role.Highlight }, { "CloseBackgroundActive", Role.Highlight },
-
-            { "OnAccentForeground", Role.HighlightText }, { "ChromeHoverForeground", Role.HighlightText }
-        };
-
-        private static readonly Dictionary<string, object> Originals = new Dictionary<string, object>();
-        private static bool _forced;
-        private static bool _applied;
-        private static bool _listening;
-
-        public static bool IsHighContrast => _forced || SystemParameters.HighContrast;
-
-        /// <summary>Raised on the UI thread after the palette changed (contrast theme turned on or off).</summary>
-        public static event Action ThemeApplied;
-
-        /// <summary>Applies the right palette now and keeps following the Windows setting. <paramref name="force"/> is a test switch.</summary>
-        public static void Initialize(bool force)
-        {
-            _forced = force;
-            Apply();
-            if (_listening) return;
-            _listening = true;
-            SystemParameters.StaticPropertyChanged += OnSystemParametersChanged;
-        }
-
-        private static void OnSystemParametersChanged(object sender, PropertyChangedEventArgs e)
-        {
-            if (e.PropertyName != nameof(SystemParameters.HighContrast)) return;
-            var dispatcher = Application.Current?.Dispatcher;
-            if (dispatcher == null) return;
-            dispatcher.BeginInvoke(new Action(Apply), DispatcherPriority.Normal);
-        }
-
-        private static void Apply()
-        {
-            var resources = Application.Current?.Resources;
-            if (resources == null) return;
-            try
-            {
-                if (IsHighContrast)
-                {
-                    foreach (var pair in Roles)
-                    {
-                        if (!Originals.ContainsKey(pair.Key)) Originals[pair.Key] = resources[pair.Key];
-                        resources[pair.Key] = BrushFor(pair.Value);
-                    }
-                    _applied = true;
-                    ThemeApplied?.Invoke();
-                }
-                else if (_applied)
-                {
-                    foreach (var pair in Originals) resources[pair.Key] = pair.Value;
-                    _applied = false;
-                    ThemeApplied?.Invoke();
-                }
-            }
-            catch (Exception ex) { Globals.WriteToLog("[THEME] Could not apply the contrast theme colours", ex); }
-        }
-
-        private static Brush BrushFor(Role role)
-        {
-            Color color;
-            switch (role)
-            {
-                case Role.Text: color = SystemColors.WindowTextColor; break;
-                case Role.Highlight: color = SystemColors.HighlightColor; break;
-                case Role.HighlightText: color = SystemColors.HighlightTextColor; break;
-                case Role.Gray: color = SystemColors.GrayTextColor; break;
-                case Role.Overlay: color = SystemColors.WindowColor; color.A = 0xE6; break;
-                default: color = SystemColors.WindowColor; break;
-            }
-            var brush = new SolidColorBrush(color);
-            brush.Freeze();
-            return brush;
-        }
-    }
-
-    /// <summary>
-    /// Plain-language reasons for file and backup problems. The exception itself (its text and stack) goes to the log; the
-    /// user sees only these sentences, and error dialogs offer VIEW LOGS for the details.
-    /// </summary>
     internal static class UserErrors
     {
         public static string DescribeFileError(Exception ex)
@@ -146,10 +39,6 @@ namespace Epic_Games_Account_Switcher_Client
     {
         private static DispatcherTimer _clearTimer;
 
-        /// <summary>
-        /// Copies a secret so that it stays out of the Windows clipboard history and cloud clipboard, and removes it again
-        /// after <paramref name="clearAfterSeconds"/> (or when the app closes) unless something else was copied meanwhile.
-        /// </summary>
         public static bool CopySensitive(string text, int clearAfterSeconds = 30)
         {
             if (string.IsNullOrEmpty(text)) return false;

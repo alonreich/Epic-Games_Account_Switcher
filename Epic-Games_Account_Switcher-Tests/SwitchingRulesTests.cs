@@ -1,12 +1,13 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Windows.Interop;
 using Epic_Games_Account_Switcher_Globals;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using D = Epic_Games_Account_Switcher_Globals.LauncherFrameLifecycle.Decision;
 
 namespace Epic_Games_Account_Switcher_Tests
 {
-    /// <summary>Regression tests for who-is-signed-in detection (launcher log) and the identity rules used when saving.</summary>
     [TestClass]
     public class LauncherLogTests
     {
@@ -87,7 +88,6 @@ namespace Epic_Games_Account_Switcher_Tests
         [TestMethod]
         public void FilterEmail_DropsAnotherAccountsEmail()
         {
-            // Regression (#5): adding an account prefilled the email of the account used before.
             Assert.IsNull(IdentityRules.FilterDetectedEmail("MAIN@example.com", "id-new", Saved()));
             Assert.AreEqual("main@example.com", IdentityRules.FilterDetectedEmail("main@example.com", "id-main", Saved()), "Its own email is fine.");
             Assert.AreEqual("new@example.com", IdentityRules.FilterDetectedEmail("new@example.com", "id-new", Saved()));
@@ -138,7 +138,6 @@ namespace Epic_Games_Account_Switcher_Tests
         }
     }
 
-    /// <summary>Every rule of frame mode ("bound by blood"): one place decides, these tests pin each decision.</summary>
     [TestClass]
     public class LauncherFrameLifecycleTests
     {
@@ -155,10 +154,10 @@ namespace Epic_Games_Account_Switcher_Tests
         [TestMethod] public void MinimizedBeatsMaximized() => Assert.AreEqual(D.Minimize, LauncherFrameLifecycle.Decide(Running(min: true, max: true)));
 
         [TestMethod]
-        public void HiddenLauncher_HidesBothAfterGrace()
+        public void LauncherClosedToTray_ClosesFrameAfterGrace()
         {
             Assert.AreEqual(D.Wait, LauncherFrameLifecycle.Decide(Running(visible: false, goneMs: 100)), "Brief flicker is ignored.");
-            Assert.AreEqual(D.Hide, LauncherFrameLifecycle.Decide(Running(visible: false, goneMs: 700)));
+            Assert.AreEqual(D.ExitApp, LauncherFrameLifecycle.Decide(Running(visible: false, goneMs: 700)));
             Assert.AreEqual(D.Wait, LauncherFrameLifecycle.Decide(Running(visible: false, seen: false, goneMs: 5000)), "Still starting up.");
             Assert.AreEqual(D.HoldForRestart, LauncherFrameLifecycle.Decide(Running(visible: false, restart: true, goneMs: 5000)));
         }
@@ -166,7 +165,7 @@ namespace Epic_Games_Account_Switcher_Tests
         [TestMethod]
         public void UserClosedLauncher_ExitsSwitcherAfterGrace()
         {
-            Assert.AreEqual(D.Wait, LauncherFrameLifecycle.Decide(Gone(3)), "Epic may restart itself after an update.");
+            Assert.AreEqual(D.Hide, LauncherFrameLifecycle.Decide(Gone(3)), "Epic may restart itself after an update.");
             Assert.AreEqual(D.ExitApp, LauncherFrameLifecycle.Decide(Gone(10)));
         }
 
@@ -181,16 +180,77 @@ namespace Epic_Games_Account_Switcher_Tests
         public void LauncherNeverSeen_ShowsDashboard() => Assert.AreEqual(D.ShowNormal, LauncherFrameLifecycle.Decide(Gone(60, seen: false)));
 
         [TestMethod]
+        public void PairCloseWaitsForEpicAndHonorsItsTrayBehavior()
+        {
+            var state = Running();
+            state.CloseRequested = true;
+            Assert.AreEqual(D.Wrap, LauncherFrameLifecycle.Decide(state), "Epic can ask the user first.");
+            state.LauncherWindowVisible = false;
+            Assert.AreEqual(D.ExitApp, LauncherFrameLifecycle.Decide(state), "Closing to Epic's tray closes the frame.");
+            state.RestartExpected = true;
+            Assert.AreEqual(D.HoldForRestart, LauncherFrameLifecycle.Decide(state));
+        }
+
+        [TestMethod]
+        public void AfterSwitchReadsOldPreferencesAndKeepsTheNewChoice()
+        {
+            Assert.AreEqual(AfterSwitchAction.Minimize, AppSettings.FromJson("{}").AfterSwitch);
+            Assert.AreEqual(AfterSwitchAction.Close, AppSettings.FromJson("{'CloseOnceLaunched':true}").AfterSwitch);
+            Assert.AreEqual(AfterSwitchAction.Minimize, AppSettings.FromJson("{'CloseOnceLaunched':false}").AfterSwitch);
+            foreach (var action in Enum.GetValues<AfterSwitchAction>())
+            {
+                var saved = Newtonsoft.Json.JsonConvert.SerializeObject(new AppSettings { AfterSwitch = action });
+                Assert.AreEqual(action, AppSettings.FromJson(saved).AfterSwitch);
+            }
+            Assert.AreEqual(AfterSwitchAction.StayOpen, AppSettings.FromJson("{'AfterSwitch':0,'CloseOnceLaunched':true}").AfterSwitch);
+        }
+
+        [TestMethod]
         public void UnchangedPlacement_IsNotReapplied()
         {
             var at = new[] { 100, 50, 1600, 900 };
-            // Regression: re-applying the same placement every tick made the launcher area flicker.
             Assert.IsFalse(LauncherFrameLifecycle.NeedsPlacement(at, new[] { 100, 50, 1600, 900 }, true));
             Assert.IsTrue(LauncherFrameLifecycle.NeedsPlacement(at, new[] { 101, 50, 1600, 900 }, true), "Moved.");
             Assert.IsTrue(LauncherFrameLifecycle.NeedsPlacement(at, new[] { 100, 50, 1600, 901 }, true), "Resized.");
             Assert.IsTrue(LauncherFrameLifecycle.NeedsPlacement(at, at, false), "Another window got between the launcher and the frame.");
             Assert.IsTrue(LauncherFrameLifecycle.NeedsPlacement(null, at, true));
         }
+
+        [STATestMethod]
+        public void SelectingEitherHalfRaisesItsPeerWhileAnUnrelatedSelectionKeepsItsPlace()
+        {
+            using var frame = HiddenWindow("Frame");
+            using var launcher = HiddenWindow("Launcher");
+            using var other = HiddenWindow("Other");
+            var bounds = new[] { 0, 0, 64, 64 };
+            foreach (var selected in new[] { frame.Handle, launcher.Handle })
+            {
+                var peer = selected == frame.Handle ? launcher.Handle : frame.Handle;
+                PutBehind(other.Handle, selected);
+                PutBehind(peer, other.Handle);
+                LauncherWindowPlacement.PlaceFrame(frame.Handle, launcher.Handle, selected, false, bounds, bounds);
+                Assert.AreEqual(frame.Handle, GetWindow(launcher.Handle, 2), "The launcher must sit immediately above the frame.");
+                Assert.AreEqual(other.Handle, GetWindow(frame.Handle, 2), "Both halves must come forward.");
+            }
+
+            PutBehind(launcher.Handle, other.Handle);
+            PutBehind(frame.Handle, launcher.Handle);
+            LauncherWindowPlacement.PlaceFrame(frame.Handle, launcher.Handle, other.Handle, false, bounds, bounds);
+            Assert.AreEqual(launcher.Handle, GetWindow(other.Handle, 2), "The pair must leave an unrelated selection in front.");
+        }
+
+        private static HwndSource HiddenWindow(string name) => new HwndSource(new HwndSourceParameters(name)
+        {
+            WindowStyle = unchecked((int)0x80000000), Width = 64, Height = 64
+        });
+
+        private static void PutBehind(IntPtr window, IntPtr precedingWindow) =>
+            Assert.IsTrue(SetWindowPos(window, precedingWindow, 0, 0, 0, 0, 0x13));
+
+        [DllImport("user32.dll")]
+        private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetWindow(IntPtr window, uint command);
     }
 
     [TestClass]
@@ -204,7 +264,6 @@ namespace Epic_Games_Account_Switcher_Tests
             var changed = new List<string>();
             acc.PropertyChanged += (s, e) => changed.Add(e.PropertyName);
             acc.IsActive = true;
-            // Regression (#1): the signed-in card showed "2 days ago".
             Assert.AreEqual("Signed in now", acc.LastPlayedDisplay);
             Assert.AreEqual("Signed in now", acc.LastUsedLine);
             CollectionAssert.Contains(changed, nameof(Account.LastPlayedDisplay));

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -9,14 +9,9 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Epic_Games_Account_Switcher_Tests
 {
-    /// <summary>
-    /// Fortnite's per-account settings file (ClientSettings.Sav) and its log, read without the game: a file built here in the
-    /// game's own layout (ECFD header + zlib + Unreal 5.4 tagged properties), plus the real files on this PC when present.
-    /// </summary>
     [TestClass]
     public class GameSyncFileTests
     {
-        // ---------- tiny writer for the game's format ----------
 
         private sealed class T
         {
@@ -50,14 +45,13 @@ namespace Epic_Games_Account_Switcher_Tests
             End(w);
         });
 
-        /// <summary>A settings file like the game writes, with the given push-to-talk key, music volume and HUD scale.</summary>
         private static byte[] BuildFile(string pushToTalk, float music, float hud, bool autoPickup, bool withMusic = true, string pushToTalk2 = "None")
         {
             var stream = Bytes(w =>
             {
-                w.Write(new byte[] { 0xE9, 0x9D, 0x18, 0xA2, 1, 2, 3, 4, 0, 0, 0, 0 }); // package header (skipped by the reader)
+                w.Write(new byte[] { 0xE9, 0x9D, 0x18, 0xA2, 1, 2, 3, 4, 0, 0, 0, 0 });
                 Prop(w, "HUDScale", Float, BitConverter.GetBytes(hud));
-                Prop(w, "InitialHUDScale", Float, BitConverter.GetBytes(0.5f)); // game bookkeeping: never reported
+                Prop(w, "InitialHUDScale", Float, BitConverter.GetBytes(0.5f));
                 Prop(w, "bAutoPickupWeaponsConsolePC", Bool, new byte[0], (byte)(autoPickup ? 0x10 : 0));
                 Prop(w, "HitFeedbackMode", Enum("EHitFeedbackMode"), Bytes(v => Str(v, "EHitFeedbackMode::HitAndIcon")));
                 if (withMusic)
@@ -82,7 +76,6 @@ namespace Epic_Games_Account_Switcher_Tests
 
         private static Dictionary<string, FlatSetting> Flat(byte[] file) => ClientSettingsFile.Flatten(ClientSettingsFile.Decode(file)).ToDictionary(s => s.Key);
 
-        // ---------- file ----------
 
         [TestMethod]
         public void File_DecodesEverySettingKind()
@@ -152,7 +145,6 @@ namespace Epic_Games_Account_Switcher_Tests
             finally { try { Directory.Delete(dir, true); } catch { } }
         }
 
-        /// <summary>The two key boxes stay apart: a key only in the second box reads "- / X", so either box counts (2026-12-07).</summary>
         [TestMethod]
         public void File_KeyOnlyInSecondBoxKeepsItsPlace()
         {
@@ -162,7 +154,6 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.AreEqual("Not bound", Flat(BuildFile("None", 0.7f, 0.6f, true))["kbd|ESubGame::Athena|PushToTalk"].Value);
         }
 
-        /// <summary>The app keeps its own copy of each account's file, and shows it when Fortnite's file is gone (a new season empties that folder).</summary>
         [TestMethod]
         public void Snapshots_KeepTheLastScanWhenTheGameFileIsGone()
         {
@@ -194,7 +185,6 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.IsNull(ClientSettingsFile.ReadAccount("x", "X", Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".Sav")));
         }
 
-        /// <summary>The real files Fortnite keeps on this PC (skipped where Fortnite was never played).</summary>
         [TestMethod]
         public void File_RealFilesOnThisPcDecode()
         {
@@ -213,7 +203,6 @@ namespace Epic_Games_Account_Switcher_Tests
             }
         }
 
-        // ---------- log ----------
 
         private const string Log =
             "Log file open, 12/04/26 14:03:22\n" +

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -9,18 +9,12 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Epic_Games_Account_Switcher_Tests
 {
-    /// <summary>
-    /// Live round trips on the real game (#10): change one setting in Fortnite's menus with the add-on, check that the app
-    /// reads the new value from the account's settings file and reports it as a difference, then put it back and check the
-    /// whole file is as it was. Opt-in only: set EGAS_LIVE_GAME=1 (they take over the mouse and keyboard). The in-game
-    /// tests need Fortnite open in the lobby or settings; the full-run test needs it closed and EGAS_LIVE_ACCOUNT=&lt;account id&gt;.
-    /// </summary>
     [TestClass]
     [TestCategory("LiveGame")]
     public class GameSyncLiveTests
     {
-        private const string Toggle = "bInvertedPitchForFightersMouse"; // Invert Fighter Mouse Controls: harmless
-        private const string Slider = "TargetingSlow";                  // Targeting Sensitivity (shown as %)
+        private const string Toggle = "bInvertedPitchForFightersMouse";
+        private const string Slider = "TargetingSlow";
 
         private static string AddOnExe()
         {
@@ -42,7 +36,6 @@ namespace Epic_Games_Account_Switcher_Tests
             return exe;
         }
 
-        /// <summary>The account Fortnite signed in to on its current run (from its own log).</summary>
         private static string SignedInAccount()
         {
             var id = FortniteLog.Parse(FortniteLog.ReadText()).AccountId;
@@ -76,7 +69,6 @@ namespace Epic_Games_Account_Switcher_Tests
             }
         }
 
-        /// <summary>The report sees the change: comparing the file before and after lists exactly this setting.</summary>
         private static void AssertReportShows(string key, Dictionary<string, string> before, Dictionary<string, string> after)
         {
             AccountReading Reading(string name, Dictionary<string, string> s)
@@ -91,7 +83,6 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.IsTrue(diffs.Any(d => d.Key == key), "The compare report does not list the changed setting " + key + ".");
         }
 
-        /// <summary>Back to normal: every setting as before (numbers within what the screen can show).</summary>
         private static void AssertSameAsBefore(Dictionary<string, string> before, Dictionary<string, string> now, double tolerance = 0)
         {
             var changed = before.Keys.Union(now.Keys)
@@ -117,7 +108,6 @@ namespace Epic_Games_Account_Switcher_Tests
             }
             finally
             {
-                // Put it back only when it changed (a stopped change leaves nothing to undo).
                 var now = Value(Read(id), key);
                 if (!InGameFix.ValueMatches(now, original, tolerance))
                 {
@@ -140,7 +130,7 @@ namespace Epic_Games_Account_Switcher_Tests
             {
                 var v = InGameFix.TryNumber(now, out var n) ? n : 0.55;
                 return (v > 0.9 ? v - 0.05 : v + 0.05).ToString("0.##", CultureInfo.InvariantCulture);
-            }, 0.003); // one pixel of the bar is about 0.2%: the closest the screen can get
+            }, 0.003);
 
         [TestMethod]
         [Timeout(40 * 60 * 1000)]

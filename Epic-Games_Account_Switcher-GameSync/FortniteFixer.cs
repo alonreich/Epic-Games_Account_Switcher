@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -9,12 +9,6 @@ using Epic_Games_Account_Switcher_Globals;
 
 namespace Epic_Games_Account_Switcher_GameSync
 {
-    /// <summary>
-    /// Changes the settings the user approved, in the game itself, account by account: switch, start Fortnite, open its
-    /// settings, change each row and APPLY, check the result in the account's settings file, close the game, next account.
-    /// A change that did not come out as wanted is put back. User decision 2026-12-04;
-    /// plain fixed timings, nothing that hides that it is automation.
-    /// </summary>
     public sealed class FortniteFixer
     {
         private readonly bool _devMode;
@@ -25,9 +19,7 @@ namespace Epic_Games_Account_Switcher_GameSync
         public sealed class AccountWork
         {
             public Account Account { get; set; }
-            /// <summary>The approved changes for this account, worked out from its settings file (called again after the game refreshed it).</summary>
             public Func<AccountReading, List<TodoItem>> Todo { get; set; }
-            /// <summary>The changes as planned from the settings read before the run (shown before START FIXING).</summary>
             public List<TodoItem> Preview { get; set; } = new List<TodoItem>();
         }
 
@@ -79,7 +71,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             var progress = tracker.PhaseOnly;
             try
             {
-                // Opening the game is about the first third of an account; changing settings most of the rest.
                 var open = await FortniteRefresher.OpenGameAsync(acc, progress, ct, f => tracker.At(f * 0.35));
                 var reading = SafeRead(acc);
                 var todo = w.Todo(reading) ?? new List<TodoItem>();
@@ -103,7 +94,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             }
         }
 
-        /// <summary>Developer hook (--fix-here): fixes the given items on the game that is open now, signed in to <paramref name="acc"/>.</summary>
         internal List<FixResult> FixRunningGame(Account acc, List<TodoItem> todo, Action<string> progress, CancellationToken ct)
         {
             var results = new List<FixResult>();
@@ -121,18 +111,20 @@ namespace Epic_Games_Account_Switcher_GameSync
         private static FixResult Result(Account acc, string key, string label, FixOutcome outcome, string detail = null) =>
             new FixResult { AccountId = acc.Id, AccountName = acc.Name, Key = key, Label = label, Outcome = outcome, Detail = detail };
 
-        /// <summary>A step done on screen and waiting for the file to confirm it.</summary>
         private sealed class Done
         {
             public FixStep Step;
             public string RowLabel;
-            public string Original;     // value box text before the change (toggle / choice / number)
-            public bool Changed;        // something was changed on screen (false = it already showed the target)
-            public double? Scale;       // number shown = file value x scale
-            public double Tolerance;    // in file units
+            public string Original;
+            public bool Changed;
+            public double? Scale;
+            public double Tolerance;
+            public string Unit;
+            public int? Decimals;
+            public List<string> Options;
+            public bool AllOptions;
         }
 
-        // ---------- in the game (worker thread) ----------
 
         private List<FixResult> FixInGame(Account acc, List<FixStep> steps, Action<string> progress, CancellationToken ct, ProgressTracker tracker = null)
         {
@@ -143,7 +135,6 @@ namespace Epic_Games_Account_Switcher_GameSync
                 var nav = new SettingsNavigator(screen, ct, s => Globals.WriteToLog("[GAMESYNC] fix: " + s)) { Speed = FixSpeeds.Factor(_speed) };
                 try
                 {
-                    // Every change is checked in this account's file: the game must be signed in to it.
                     var inGame = FortniteLog.Parse(FortniteLog.ReadText()).AccountId;
                     if (!string.Equals(inGame, acc.Id, StringComparison.OrdinalIgnoreCase))
                         throw new UnexpectedScreenException(L.T("Fortnite is signed in to a different account."), true);
@@ -154,9 +145,6 @@ namespace Epic_Games_Account_Switcher_GameSync
                     progress(L.T("opening the settings…"));
                     nav.OpenSettings();
 
-                    // Known rows of one tab go together (one APPLY); a row found by its name for the first time goes alone,
-                    // so the file shows exactly what it changed. A tab where keys are cleared goes as one batch: every clear is
-                    // done before any key is set, so no key is still taken by another action when it is pressed.
                     var batches = steps.Where(s => s.Tab != InGameFix.NeverOpenTab).GroupBy(s => s.Tab)
                         .SelectMany(g => g.Any(s => s.ClearFirst) ? new[] { g.ToList() }
                             : new[] { g.Where(s => s.Confirmed).ToList() }.Concat(g.Where(s => !s.Confirmed).Select(s => new List<FixStep> { s })))
@@ -178,7 +166,6 @@ namespace Epic_Games_Account_Switcher_GameSync
                 {
                     Globals.WriteToLog("[GAMESYNC] Fix in game stopped for " + Globals.SafeLogId(acc.Id), ex);
                     screen.SaveLastFrame(Path.Combine(Globals.UserDataFolder, "GameSync", "fix-stopped-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".png"));
-                    // Technical details stay in the log (written above); the report shows a plain reason.
                     var why = ex is UnexpectedScreenException use && use.ForUser ? ex.Message
                         : ex is UnexpectedScreenException ? L.T("the game showed something unexpected (details in the log)")
                         : L.T("an error (details in the log)");
@@ -231,7 +218,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             var appliedUtc = DateTime.UtcNow.AddSeconds(-2);
             if (!nav.Apply())
             {
-                // Changed on screen but no APPLY button: stop (leaving drops the change with DON'T SAVE).
                 if (done.Any(x => x.Changed)) throw new UnexpectedScreenException("The APPLY button was not found after the change.");
                 results.AddRange(done.Select(x => Result(acc, x.Step.Key, x.Step.Label, FixOutcome.AlreadyRight)));
                 return results;
@@ -241,7 +227,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             var after = Flat(acc);
             if (done.Any(x => !Matches(x, Value(before, x.Step.Key), Value(after, x.Step.Key))))
             {
-                // The game sometimes saves twice (once at once, once on a timer): give the second save a chance before undoing.
                 if (WaitForSave(acc, DateTime.UtcNow.AddSeconds(-1), ct, 40, mustSave: false)) after = Flat(acc);
             }
             foreach (var x in done)
@@ -258,7 +243,6 @@ namespace Epic_Games_Account_Switcher_GameSync
                 var now = Value(after, x.Step.Key);
                 if (Matches(x, Value(before, x.Step.Key), now))
                 {
-                    // Remember what it was and what it is now, so UNDO LAST FIX can put it back later.
                     var fixedResult = Result(acc, x.Step.Key, x.Step.Label, FixOutcome.Fixed);
                     fixedResult.From = Value(before, x.Step.Key);
                     fixedResult.To = now;
@@ -271,7 +255,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             return results;
         }
 
-        /// <summary>The step's row on the tab: by its known label, else (first time) by the words of its name. Null when not found.</summary>
         private ScreenRow FindStepRow(SettingsNavigator nav, FixStep step, string tab, out string foundLabel)
         {
             var rowLabel = step.RowLabel;
@@ -280,7 +263,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             if (rowLabel != null) row = nav.FindRow(s => InGameFix.LabelScore(s, rowLabel), 0.8, tab);
             if (row == null && !string.IsNullOrWhiteSpace(step.Hint))
             {
-                // First time: look for the row whose words fit the setting's name best (rows that turned out wrong are skipped).
                 _learned.Rows.TryGetValue(step.Key, out var known);
                 var not = known?.NotRows ?? new List<string>();
                 row = nav.FindRow(s => not.Any(n => InGameFix.LabelScore(s, n) >= 0.9) ? 0 : InGameFix.HintScore(s, step.Hint), 0.5, tab);
@@ -307,6 +289,7 @@ namespace Epic_Games_Account_Switcher_GameSync
                     Func<string, bool> fits = s => InGameFix.SameText(s, step.TargetText) || InGameFix.Similarity(Norm(s), Norm(step.TargetText)) >= 0.8;
                     d.Changed = !fits(row.Value.Text);
                     ok = nav.SetByArrows(row, fits);
+                    if (step.Kind == FixKind.Choice) { d.Options = nav.LastSeenOptions.ToList(); d.AllOptions = nav.LastSeenAllOptions; }
                     if (!ok) problem = L.T("The game has no option \"{0}\" here.", step.TargetText);
                     break;
                 case FixKind.Number:
@@ -321,12 +304,13 @@ namespace Epic_Games_Account_Switcher_GameSync
                         var tol = 0.5 * Math.Pow(10, -decimals) + 1e-9;
                         var target = step.TargetNumber.Value * scale;
                         d.Scale = scale;
+                        d.Unit = InGameFix.UnitOf(shownText);
+                        d.Decimals = decimals;
                         d.Tolerance = tol / scale;
                         d.Changed = !(shown.HasValue && Math.Abs(shown.Value - target) <= tol);
                         if (slider)
                         {
                             ok = nav.SetSlider(row, target, tol, out var reached);
-                            // The bar may only get within a pixel of the target: the file is checked against what the screen reached.
                             if (ok && !double.IsNaN(reached)) d.Tolerance = (Math.Abs(reached - target) + tol) / scale;
                         }
                         else ok = nav.SetByArrows(row, s => InGameFix.ShownNumber(s) is double v && Math.Abs(v - target) <= tol,
@@ -334,7 +318,7 @@ namespace Epic_Games_Account_Switcher_GameSync
                         if (!ok)
                         {
                             problem = L.T("Could not set {0} on screen.", target.ToString("0.###", CultureInfo.InvariantCulture));
-                            if (slider && shown.HasValue) nav.SetSlider(row, shown.Value, tol); // put it back before anything is applied
+                            if (slider && shown.HasValue) nav.SetSlider(row, shown.Value, tol);
                         }
                         break;
                     }
@@ -346,7 +330,7 @@ namespace Epic_Games_Account_Switcher_GameSync
                     if (!ok)
                     {
                         problem = L.T("The game did not take the key.");
-                        nav.DiscardPending(); // drop a half-done change; the next step opens the tab again
+                        nav.DiscardPending();
                         nav.SelectTab(tab);
                     }
                     break;
@@ -359,10 +343,6 @@ namespace Epic_Games_Account_Switcher_GameSync
 
         private static string Norm(string s) => new string((s ?? "").Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
 
-        /// <summary>
-        /// The file confirms the change. The game drops a setting from the file when it is set back to its default, so a
-        /// setting that was stored and is gone after the change counts too (and teaches the default).
-        /// </summary>
         private static bool Matches(Done x, string wasValue, string fileValue)
         {
             var s = x.Step;
@@ -377,8 +357,8 @@ namespace Epic_Games_Account_Switcher_GameSync
             if (!_learned.Rows.TryGetValue(x.Step.Key, out var row)) _learned.Rows[x.Step.Key] = row = new LearnedRow();
             row.Tab = x.Step.Tab;
             row.Row = x.RowLabel;
-            if (x.Scale.HasValue) row.Scale = x.Scale;
-            // Set to a value and the file dropped the setting: that value is the game's default (keys: not learned).
+            if (x.Scale.HasValue) { row.Scale = x.Scale; row.Unit = x.Unit; row.Decimals = x.Decimals; }
+            if (x.Options != null && x.Options.Count > 1) row.Options = InGameFix.MergeOptions(row.Options, x.Options, x.AllOptions);
             if (fileValue == ClientSettingsFile.GameDefault && x.Step.Kind != FixKind.Key)
             {
                 var def = x.Step.TargetText ?? (x.Step.To != ClientSettingsFile.GameDefault ? x.Step.To : null);
@@ -386,7 +366,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             }
         }
 
-        /// <summary>Puts rows back to the value they had, APPLY, and reports what happened.</summary>
         private List<FixResult> Undo(Account acc, SettingsNavigator nav, string tab, List<Done> undo, Dictionary<string, string> before, Dictionary<string, string> after, List<string> others, CancellationToken ct)
         {
             var results = new List<FixResult>();
@@ -410,12 +389,9 @@ namespace Epic_Games_Account_Switcher_GameSync
                 }
                 else if (found != null && x.Step.Kind == FixKind.Key)
                 {
-                    // Keys: put the key that was there back in each slot we changed (when there was one); after a clear, both boxes.
                     var was = KeySlots.Parse(x.Step.From) ?? new string[2];
                     found = nav.Focus(found, x.RowLabel, tab);
                     back = KeySlots.Parse(x.Step.From) != null;
-                    // A box that was empty can only be emptied again by clearing the row: then every key that was there is
-                    // put back (only when all of them are keyboard keys, so nothing that can't be pressed is lost).
                     var clear = x.Step.ClearFirst || Enumerable.Range(0, 2).Any(i => x.Step.Keys[i] != null && was[i] == null);
                     if (back && clear)
                     {
@@ -441,10 +417,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             return results;
         }
 
-        /// <summary>
-        /// Waits for a save the game was asked for after <paramref name="sinceUtc"/> to finish, then for the local file to be
-        /// written. Throws after <paramref name="seconds"/> when <paramref name="mustSave"/>, else returns false.
-        /// </summary>
         private static bool WaitForSave(Account acc, DateTime sinceUtc, CancellationToken ct, int seconds = 90, bool mustSave = true)
         {
             var end = DateTime.UtcNow.AddSeconds(seconds);
@@ -454,7 +426,6 @@ namespace Epic_Games_Account_Switcher_GameSync
                 var saved = FortniteLog.SaveFinishedAfter(FortniteLog.ReadText(), sinceUtc, out var ok);
                 if (!saved.HasValue) continue;
                 if (!ok) throw new UnexpectedScreenException("Fortnite could not save the settings.");
-                // The file on disk is written by a background task around the same moment: wait until it is newer than the request.
                 var path = ClientSettingsFile.PathFor(acc.Id);
                 for (int i = 0; i < 20 && File.GetLastWriteTimeUtc(path) < sinceUtc; i++)
                     if (ct.WaitHandle.WaitOne(500)) ct.ThrowIfCancellationRequested();

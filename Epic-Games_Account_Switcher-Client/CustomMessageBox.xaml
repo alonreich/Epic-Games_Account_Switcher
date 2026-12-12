@@ -9,7 +9,7 @@
         MinHeight="200" MinWidth="550" MaxWidth="720"
         SizeToContent="WidthAndHeight"
         Background="{DynamicResource MainBackground}"
-        Topmost="True" WindowStartupLocation="CenterScreen" WindowStyle="None" AllowsTransparency="True" ShowInTaskbar="True"
+        WindowStartupLocation="CenterScreen" WindowStyle="None" AllowsTransparency="True" ShowInTaskbar="True"
         PreviewKeyDown="Window_PreviewKeyDown">
     <Border BorderBrush="{DynamicResource BtnBorder}" BorderThickness="1">
         <Grid>
@@ -32,7 +32,6 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Name="IconGlyph" Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="40" Foreground="{DynamicResource IconFill}" HorizontalAlignment="Center" VerticalAlignment="Top"/>
-                <!-- Read-only text box instead of a text block, so paths and error text can be selected and copied (Ctrl+C copies everything). -->
                 <TextBox Name="Message" Grid.Column="1" IsReadOnly="True" IsTabStop="False" TextWrapping="Wrap" AcceptsReturn="True"
                          Background="Transparent" BorderThickness="0" Padding="0" Margin="8,0,0,0" VerticalAlignment="Center"
                          Foreground="{DynamicResource PrimaryTextForeground}" FontSize="14"
@@ -41,7 +40,6 @@
             </Grid>
             <Border Grid.Row="2" Background="{DynamicResource DialogBottomBackground}" BorderBrush="{DynamicResource BtnBorder}" BorderThickness="0,1,0,0">
                 <Grid>
-                <!-- Error dialogs: the details stay in the log; VIEW LOGS opens its folder with the log file selected. -->
                 <Button Name="ButtonLogs" Content="{local:T 'VIEW LOGS'}" Style="{StaticResource SecondaryButton}" Click="ButtonLogs_OnClick" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Center"
                         MinWidth="110" Height="35" Margin="20,0,0,0" Padding="16,8" ToolTip="{local:T 'Open the log folder with the log file selected.'}" AutomationProperties.Name="{local:T 'View logs'}"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,20,0">

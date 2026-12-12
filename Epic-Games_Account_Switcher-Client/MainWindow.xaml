@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:Epic_Games_Account_Switcher_Client"
         mc:Ignorable="d"
+        xmlns:globals="clr-namespace:Epic_Games_Account_Switcher_Globals;assembly=Epic-Games_Account_Switcher-Globals"
         Title="Epic Games Account Switcher" MinHeight="560" MinWidth="720" Height="880" Width="1250"
         Background="{DynamicResource MainBackground}" WindowStyle="None" AllowsTransparency="True"
         PreviewKeyDown="Window_PreviewKeyDown" PreviewMouseWheel="Window_PreviewMouseWheel"
@@ -15,7 +16,6 @@
     <Window.Resources>
         <local:ProfileImageConverter x:Key="ProfileImageConverter"/>
 
-        <!-- Shared by the full and the compact (frame mode) cards. PlacementTarget.Tag is the window's view model. -->
         <ContextMenu x:Key="AccountCardContextMenu" x:Shared="False">
             <MenuItem Header="{local:T 'EDIT…'}" InputGestureText="F2" Command="{Binding PlacementTarget.Tag.EditCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" FontWeight="Bold" ToolTip="{local:T 'Change this account\'s name, email, avatar, saved password or notes.'}">
                 <MenuItem.Icon>
@@ -68,8 +68,8 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BtnBorder}"/>
             <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
             <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Width" Value="26"/>
-            <Setter Property="Height" Value="26"/>
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="36"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -109,7 +109,9 @@
                     <ControlTemplate TargetType="ListBoxItem">
                         <StackPanel Margin="10" Width="180">
                             <Grid>
-                                <Button x:Name="CardButton"
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                <TextBlock Text="{Binding RecencyLabel}" Foreground="{DynamicResource IconFill}" FontSize="11" FontWeight="Bold" VerticalAlignment="Center" Margin="8,0,42,0"/>
+                                <Button x:Name="CardButton" Grid.Row="1" Margin="0,4,0,0"
                                         Command="{Binding DataContext.SwitchCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                         CommandParameter="{Binding}"
                                         Background="Transparent"
@@ -123,7 +125,6 @@
                                         AutomationProperties.HelpText="{Binding Email}">
                                     <Button.ToolTip>
                                         <ToolTip DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-                                            <!-- Only what the card itself does not show: usage count and how to act on it. -->
                                             <StackPanel MaxWidth="340">
                                                 <TextBlock Text="{Binding UsageLabel}" Foreground="{DynamicResource AccentTextForeground}" FontSize="12"/>
                                                 <TextBlock Text="{Binding Description}" Foreground="{DynamicResource SubTextForeground}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0">
@@ -149,8 +150,6 @@
                                                     <DropShadowEffect BlurRadius="12" Opacity="0.3" ShadowDepth="4" Direction="315" Color="{StaticResource ShadowColor}"/>
                                                 </Border.Effect>
                                                 <StackPanel Orientation="Vertical">
-                                                    <!-- One status badge; usage counts live in the tooltip to keep the card calm. -->
-                                                    <TextBlock Text="{Binding RecencyLabel}" Foreground="{DynamicResource IconFill}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Left" MinHeight="15" Margin="0,0,0,8"/>
                                                     <Border x:Name="ActiveIndicator" Height="4" CornerRadius="2" Margin="0,0,0,12" VerticalAlignment="Top">
                                                         <Border.Style>
                                                             <Style TargetType="Border">
@@ -170,8 +169,6 @@
                                                     </Ellipse>
                                                     <TextBlock x:Name="ProfileName" Text="{Binding Name}" Foreground="{DynamicResource PrimaryTextForeground}" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="150" Margin="0,0,0,1" ToolTip="{Binding Name}"/>
                                                     <TextBlock x:Name="ProfileEmail" Text="{Binding Email}" Foreground="{DynamicResource IconFill}" FontSize="11" FontWeight="Normal" HorizontalAlignment="Center" TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="150" ToolTip="{Binding Email}"/>
-                                                    <!-- Always takes its space ("Not used yet" for new accounts) so every card has the same height;
-                                                         hidden on the signed-in card, whose SIGNED IN badge already says it. -->
                                                     <TextBlock Text="{Binding LastUsedLine}" Foreground="{DynamicResource SubTextForeground}" FontSize="11" HorizontalAlignment="Center" TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="150" Margin="0,6,0,0">
                                                         <TextBlock.Style>
                                                             <Style TargetType="TextBlock">
@@ -235,12 +232,13 @@
                                     </Button.Template>
                                 </Button>
                                 <Button Content="&#xE712;" Style="{StaticResource CardMenuButtonStyle}" Click="CardMenu_Click"
-                                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-6,-6,0"
+                                        HorizontalAlignment="Right" VerticalAlignment="Center"
                                         ToolTip="{local:T 'More options'}"
                                         AutomationProperties.Name="{Binding MenuActionName}"/>
                             </Grid>
-                            <!-- Notes are capped at two lines (full text in the tooltip): one long note must not stretch the whole row of cards. -->
-                            <TextBlock x:Name="ProfileDesc" Text="{Binding Description}" Foreground="{DynamicResource AccentTextForeground}" TextWrapping="Wrap" TextAlignment="Center" TextTrimming="CharacterEllipsis">
+                            <TextBlock Text="{local:T 'May need one sign-in'}" Foreground="{DynamicResource AccentTextForeground}" FontSize="12" TextWrapping="Wrap" HorizontalAlignment="Center" Margin="2,4"
+                                       Visibility="{Binding MayNeedSignIn, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <TextBlock x:Name="ProfileDesc" Text="{Binding Description}" Foreground="{DynamicResource SubTextForeground}" TextWrapping="Wrap" TextAlignment="Center" TextTrimming="CharacterEllipsis">
                                 <TextBlock.ToolTip>
                                     <ToolTip DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
                                         <TextBlock Text="{Binding Description}" MaxWidth="340" TextWrapping="Wrap"/>
@@ -248,14 +246,14 @@
                                 </TextBlock.ToolTip>
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
-                                        <Setter Property="FontSize" Value="16"/>
+                                        <Setter Property="FontSize" Value="12"/>
                                         <Setter Property="Margin" Value="10,4,10,0"/>
-                                        <Setter Property="Height" Value="44"/>
+                                        <Setter Property="Height" Value="34"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                <Setter Property="FontSize" Value="18"/>
+                                                <Setter Property="FontSize" Value="13"/>
                                                 <Setter Property="Margin" Value="10,15,10,0"/>
-                                                <Setter Property="Height" Value="50"/>
+                                                <Setter Property="Height" Value="36"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Description}" Value="">
                                                 <Setter Property="ToolTipService.IsEnabled" Value="False"/>
@@ -270,8 +268,9 @@
             </Setter>
         </Style>
         <DataTemplate x:Key="CompactCardTemplate">
-            <!-- The ⋯ button makes the card menu visible here too (it was right-click only in the frame layout). -->
-            <Grid Margin="10,6">
+            <Grid Margin="6">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <Button x:Name="CardButton" Command="{Binding DataContext.SwitchCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
                     Cursor="Hand" Focusable="True" ToolTip="{Binding Email}"
                     Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -281,23 +280,21 @@
                     AutomationProperties.HelpText="{Binding RecencyLabel}">
                 <Button.Template>
                     <ControlTemplate TargetType="Button">
-                        <!-- Same height for every compact card, with or without a status badge or note. -->
                         <Border x:Name="Card" Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="10,8" BorderThickness="1" BorderBrush="{DynamicResource BtnBorder}" MinHeight="84">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <Ellipse Grid.Column="0" Width="52" Height="52" Stroke="{Binding AccentColor}" StrokeThickness="2" VerticalAlignment="Center">
+                                <Ellipse Grid.Column="0" Width="38" Height="38" Stroke="{Binding AccentColor}" StrokeThickness="2" VerticalAlignment="Center">
                                     <Ellipse.Fill>
                                         <ImageBrush ImageSource="{Binding ProfileImagePath, Converter={StaticResource ProfileImageConverter}}" Stretch="UniformToFill"/>
                                     </Ellipse.Fill>
                                 </Ellipse>
-                                <StackPanel Grid.Column="1" Margin="10,0,20,0" VerticalAlignment="Center">
+                                <StackPanel Grid.Column="1" Margin="6,0,0,0" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding RecencyLabel}" Foreground="{DynamicResource IconFill}" FontSize="11" FontWeight="Bold"/>
                                     <TextBlock Text="{Binding Name}" Foreground="{DynamicResource PrimaryTextForeground}" FontSize="13" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
                                     <TextBlock Text="{Binding Description}" Foreground="{DynamicResource AccentTextForeground}" FontSize="11" TextTrimming="CharacterEllipsis"/>
-                                    <!-- Last used: only for used accounts that are not signed in now (the SIGNED IN badge says that). -->
                                     <TextBlock Foreground="{DynamicResource SubTextForeground}" FontSize="11"
                                                Visibility="{Binding HasUsageHistory, Converter={StaticResource BooleanToVisibilityConverter}}">
                                         <TextBlock.Style>
@@ -329,9 +326,11 @@
                 </Button.Template>
             </Button>
             <Button Content="&#xE712;" Style="{StaticResource CardMenuButtonStyle}" Click="CardMenu_Click"
-                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,4,0" Width="22" Height="22" FontSize="10"
+                    Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="5,0,0,0"
                     ToolTip="{local:T 'More options'}"
                     AutomationProperties.Name="{Binding MenuActionName}"/>
+            <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{local:T 'May need one sign-in'}" Foreground="{DynamicResource AccentTextForeground}" FontSize="12" TextWrapping="Wrap" HorizontalAlignment="Center" Margin="2,4"
+                                       Visibility="{Binding MayNeedSignIn, Converter={StaticResource BooleanToVisibilityConverter}}"/>
             </Grid>
         </DataTemplate>
     </Window.Resources>
@@ -350,7 +349,6 @@
                     <TextBlock Text="{Binding AppVersionLabel}" Foreground="{DynamicResource SubTextForeground}" FontSize="11" Margin="10,0,0,0" ToolTip="{local:T 'Installed version'}"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" WindowChrome.IsHitTestVisibleInChrome="True">
-                    <!-- One Settings button for both layouts, in the title bar where every app keeps it. -->
                     <Button x:Name="SettingsButton" Content="&#xE713;" FontFamily="Segoe MDL2 Assets" Width="40" Click="Settings_Click" Style="{StaticResource BtnMin}" ToolTip="{local:T 'Settings'}" AutomationProperties.Name="{local:T 'Settings'}"/>
                     <Button Content="&#xE921;" FontFamily="Segoe MDL2 Assets" Width="40" Click="Minimize_Click" Style="{StaticResource BtnMin}" ToolTip="{local:T 'Minimize'}" AutomationProperties.Name="{local:T 'Minimize window'}"/>
                     <Button x:Name="MaximizeButton" Content="&#xE922;" FontFamily="Segoe MDL2 Assets" Width="40" Click="Maximize_Click" Style="{StaticResource BtnMin}" ToolTip="{local:T 'Maximize'}" AutomationProperties.Name="{local:T 'Maximize window'}"/>
@@ -372,11 +370,9 @@
                 <RowDefinition Height="62"/>
             </Grid.RowDefinitions>
             <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding UsageTrackerSummary}" Foreground="{DynamicResource SubTextForeground}" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="12,0"/>
-            <!-- Frame mode keeps the two notices of the normal layout as compact buttons in the side bands. -->
             <Button Grid.Row="0" Grid.Column="0" Content="{local:T '+ SAVE ACCOUNT'}" Command="{Binding CaptureUnsavedLoginCommand}" Style="{StaticResource OkButton}" Padding="10,4" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center"
                     Visibility="{Binding HasUnsavedLoginSuggestion, Converter={StaticResource BooleanToVisibilityConverter}}"
                     ToolTip="{Binding UnsavedLoginToolTip}" AutomationProperties.Name="{local:T 'Save signed-in account'}"/>
-            <!-- The frame layout has no room for the banner: the button opens the same choices (update, later, skip, notes, cancel). -->
             <Button Grid.Row="0" Grid.Column="2" Click="FrameUpdate_Click" Style="{StaticResource OkButton}" Background="{DynamicResource SuccessBackground}" Padding="10,4" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center"
                     Visibility="{Binding IsUpdateBannerVisible, Converter={StaticResource BooleanToVisibilityConverter}}"
                     ToolTip="{Binding UpdateBannerTitle}" AutomationProperties.Name="{local:T 'Update available, show update options'}">
@@ -426,7 +422,6 @@
 
         <Grid x:Name="NormalContent" Grid.Row="1" Grid.RowSpan="2"
               IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanToEnabledConverter}}">
-            <!-- EffectiveZoom = the chosen zoom, reduced while the window is too small for it (see MainWindow.UpdateZoomFitLimit). -->
             <Grid.LayoutTransform>
                 <ScaleTransform ScaleX="{Binding EffectiveZoom}" ScaleY="{Binding EffectiveZoom}"/>
             </Grid.LayoutTransform>
@@ -478,9 +473,9 @@
                         <TextBlock Text="{Binding UnsavedLoginEmail}" Foreground="{DynamicResource SubTextForeground}" FontSize="12" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Text="{Binding UnsavedLoginHint}" Foreground="{DynamicResource AccentTextForeground}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
                     </StackPanel>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0">
                         <Button Content="{local:T 'SAVE ACCOUNT'}" Command="{Binding CaptureUnsavedLoginCommand}" Style="{StaticResource OkButton}" Padding="20,8" FontSize="12" ToolTip="{local:T 'Save this signed-in account so you can switch to it later.'}" AutomationProperties.Name="{local:T 'Save signed-in account'}"/>
-                        <Button Content="{local:T 'DISMISS'}" Command="{Binding DismissUnsavedLoginCommand}" Style="{StaticResource SecondaryButton}" Padding="16,8" FontSize="12" Margin="10,0,0,0" ToolTip="{local:T 'Don\'t offer to save this account again.'}" AutomationProperties.Name="{local:T 'Dismiss signed-in account suggestion'}"/>
+                        <Button Content="{local:T 'DON\'T ASK AGAIN'}" Command="{Binding DismissUnsavedLoginCommand}" Style="{StaticResource SecondaryButton}" Padding="16,8" FontSize="12" Margin="0,6,0,0" ToolTip="{local:T 'Don\'t offer to save this account again.'}" AutomationProperties.Name="{local:T 'Don\'t ask again for this account'}"/>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -555,7 +550,6 @@
                 </Grid>
             </Border>
 
-            <!-- Backup, restore and logs live in Settings (reachable in both layouts); only zoom stays here. -->
             <Grid Grid.Row="4" Margin="30,12,30,18">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12,0">
                     <Button Content="-" Command="{Binding ZoomOutCommand}" Width="36" Height="34" Padding="0" Style="{StaticResource SecondaryButton}" FontSize="16" FontWeight="Bold" ToolTip="{local:T 'Zoom out (Ctrl + Minus, or Ctrl + mouse wheel down)'}" AutomationProperties.Name="{local:T 'Zoom out'}"/>
@@ -565,29 +559,28 @@
             </Grid>
         </Grid>
 
-        <!-- Opened by the title-bar gear in both layouts. -->
         <Popup x:Name="SettingsPopup" PlacementTarget="{Binding ElementName=SettingsButton}" Placement="Custom" StaysOpen="False" AllowsTransparency="True"
                Opened="SettingsPopup_Opened" Closed="SettingsPopup_Closed">
             <Border Background="{DynamicResource BtnBackgroundActive}" BorderBrush="{DynamicResource BtnBorder}" BorderThickness="1" CornerRadius="8" Padding="18" Margin="0,6,8,8" Width="430"
                     KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="SettingsPopup_PreviewKeyDown">
-                <!-- Settings follow the zoom too (never below 100%), like dialogs and the card menu. -->
                 <Border.LayoutTransform>
                     <ScaleTransform ScaleX="{Binding PopupZoom}" ScaleY="{Binding PopupZoom}"/>
                 </Border.LayoutTransform>
                 <Border.Effect>
                     <DropShadowEffect BlurRadius="18" Opacity="0.45" ShadowDepth="4" Direction="315" Color="{StaticResource ShadowColor}"/>
                 </Border.Effect>
-                <!-- Scrolls when the zoomed panel is taller than the screen (MaxHeight set when it opens). -->
                 <ScrollViewer x:Name="SettingsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                 <StackPanel>
                     <TextBlock Text="{local:T 'GENERAL'}" Style="{StaticResource SettingsHeading}"/>
-                    <CheckBox x:Name="FirstSettingCheckBox"
-                              IsChecked="{Binding CloseOnceLaunchedSetting, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                              Margin="0,0,0,8"
-                              AutomationProperties.Name="{local:T 'Close this app after switching'}"
-                              ToolTip="{local:T 'Exit Account Switcher once Epic Games Launcher confirms the new account.'}">
-                        <TextBlock Text="{local:T 'Close this app after switching'}" TextWrapping="Wrap"/>
-                    </CheckBox>
+                    <TextBlock x:Name="AfterSwitchLabel" Text="{local:T 'After switching'}" Foreground="{DynamicResource PrimaryTextForeground}" Margin="0,0,0,4"/>
+                    <ComboBox x:Name="AfterSwitchPicker" IsEnabled="{Binding IsFrameActive, Converter={StaticResource InverseBooleanToEnabledConverter}}" Margin="0,0,0,10" SelectedValuePath="Tag" SelectedValue="{Binding AfterSwitchSetting, Mode=TwoWay}"
+                              AutomationProperties.LabeledBy="{Binding ElementName=AfterSwitchLabel}">
+                        <ComboBoxItem Tag="{x:Static globals:AfterSwitchAction.StayOpen}" Content="{local:T 'Stay open'}"/>
+                        <ComboBoxItem Tag="{x:Static globals:AfterSwitchAction.Minimize}" Content="{local:T 'Minimize'}"/>
+                        <ComboBoxItem Tag="{x:Static globals:AfterSwitchAction.Close}" Content="{local:T 'Close'}"/>
+                    </ComboBox>
+                    <TextBlock Text="{local:T 'While attached, the frame stays with the launcher after a switch.'}" TextWrapping="Wrap" Foreground="{DynamicResource SubTextForeground}" Margin="0,0,0,8"
+                               Visibility="{Binding IsFrameActive, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                     <CheckBox IsChecked="{Binding PromptOnUnsavedLoginSetting, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                               Margin="0,0,0,8"
                               AutomationProperties.Name="{local:T 'Offer to save new sign-ins'}"
@@ -623,7 +616,7 @@
                     <CheckBox IsChecked="{Binding ExperimentalLauncherFrameSetting, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                               Margin="0,0,0,14"
                               AutomationProperties.Name="{local:T 'Attach to launcher'}"
-                              ToolTip="{local:T 'This window wraps around Epic Games Launcher like a frame, with account cards on both sides. They move, minimize and hide together.'}">
+                              ToolTip="{local:T 'This window wraps around Epic Games Launcher like a frame, with account cards on both sides. They come forward, minimize and close together.'}">
                         <TextBlock Text="{local:T 'Attach to launcher'}" TextWrapping="Wrap"/>
                     </CheckBox>
 
@@ -648,7 +641,7 @@
 
                     <TextBlock Text="{local:T 'DATA'}" Style="{StaticResource SettingsHeading}"/>
                     <StackPanel Orientation="Horizontal">
-                        <Button Content="{local:T 'BACKUP…'}" Click="SettingsBackup_Click" Style="{StaticResource SecondaryButton}" Padding="16,6" FontSize="11" Margin="0,0,8,0"
+                        <Button Content="{local:T 'BACKUP…'}" Click="SettingsBackup_Click" IsEnabled="{Binding HasAccounts}" Style="{StaticResource SecondaryButton}" Padding="16,6" FontSize="11" Margin="0,0,8,0"
                                 ToolTip="{Binding BackupToolTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{local:T 'Create backup'}"/>
                         <Button Content="{local:T 'RESTORE…'}" Click="SettingsRestore_Click" Style="{StaticResource SecondaryButton}" Padding="16,6" FontSize="11" Margin="0,0,8,0"
                                 ToolTip="{local:T 'Replace your saved accounts with the ones in a backup file.'}" AutomationProperties.Name="{local:T 'Restore backup'}"/>
@@ -668,7 +661,7 @@
         <Border x:Name="ToastBorder" Grid.RowSpan="3" Panel.ZIndex="8" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="30,0,30,72" MaxWidth="760"
                 Background="{DynamicResource BtnBackgroundActive}" BorderBrush="{DynamicResource IconFill}" BorderThickness="2" CornerRadius="12" Padding="20,12"
                 Visibility="{Binding IsToastVisible, Converter={StaticResource BooleanToVisibilityConverter}}"
-                IsHitTestVisible="{Binding CanUndoReorder}"
+                IsHitTestVisible="{Binding CanUndoToast}"
                 MouseEnter="Toast_HoldChanged" MouseLeave="Toast_HoldChanged" IsKeyboardFocusWithinChanged="Toast_IsKeyboardFocusWithinChanged">
             <Border.Effect>
                 <DropShadowEffect BlurRadius="22" Opacity="0.45" ShadowDepth="0" Color="{StaticResource ShadowColor}"/>
@@ -677,7 +670,7 @@
                 <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource IconFill}" VerticalAlignment="Center" Margin="0,0,14,0" FontSize="20"/>
                 <TextBlock x:Name="ToastText" Text="{Binding ToastMessage}" Foreground="{DynamicResource PrimaryTextForeground}" FontSize="15" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="560"
                            AutomationProperties.LiveSetting="Polite"/>
-                <Button Content="{local:T 'UNDO'}" Command="{Binding UndoReorderCommand}" Visibility="{Binding CanUndoReorder, Converter={StaticResource BooleanToVisibilityConverter}}" Style="{StaticResource SecondaryButton}" Padding="18,7" Margin="18,0,0,0" ToolTip="{local:T 'Restore the previous account order (Ctrl+Z).'}" AutomationProperties.Name="{local:T 'Undo account order change'}"/>
+                <Button Content="{local:T 'UNDO'}" Command="{Binding UndoToastCommand}" Visibility="{Binding CanUndoToast, Converter={StaticResource BooleanToVisibilityConverter}}" Style="{StaticResource SecondaryButton}" Padding="18,7" Margin="18,0,0,0" ToolTip="{local:T 'Undo this change (Ctrl+Z).'}" AutomationProperties.Name="{local:T 'Undo this change'}"/>
             </StackPanel>
         </Border>
 
@@ -690,11 +683,23 @@
 
         <Grid x:Name="BusyOverlay" Grid.RowSpan="3" Panel.ZIndex="10" Background="{DynamicResource OverlayBackground}" Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}"
               KeyboardNavigation.TabNavigation="Cycle">
-            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                <ProgressBar IsIndeterminate="True" Width="200" Height="4" Background="Transparent" Foreground="{DynamicResource IconFill}" BorderThickness="0"/>
+            <StackPanel VerticalAlignment="Center">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="HorizontalAlignment" Value="Center"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsFrameActive}" Value="True">
+                                <Setter Property="HorizontalAlignment" Value="Left"/>
+                                <Setter Property="Width" Value="192"/>
+                                <Setter Property="Margin" Value="8,0,0,0"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <ProgressBar IsIndeterminate="True" Width="160" Height="4" Background="Transparent" Foreground="{DynamicResource IconFill}" BorderThickness="0"/>
                 <TextBlock x:Name="BusyStatusText" Text="{Binding BusyStatus}" Foreground="{DynamicResource PrimaryTextForeground}" Margin="0,15" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="520"
                            AutomationProperties.LiveSetting="Polite"/>
-                <Button x:Name="BusyCancelButton" Content="{local:T 'CANCEL'}" Command="{Binding CancelBusyCommand}" Width="120" Height="34" Style="{StaticResource CancelButton}" HorizontalAlignment="Center" ToolTip="{local:T 'Cancel the current operation.'}" AutomationProperties.Name="{local:T 'Cancel current operation'}"/>
+                <Button x:Name="BusyCancelButton" Content="{Binding BusyCancelLabel}" Command="{Binding CancelBusyCommand}" MinWidth="120" Padding="14,3" Height="34" Style="{StaticResource CancelButton}" HorizontalAlignment="Center" AutomationProperties.Name="{Binding BusyCancelLabel}"/>
             </StackPanel>
         </Grid>
     </Grid>

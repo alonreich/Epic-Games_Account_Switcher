@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -7,15 +7,9 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Epic_Games_Account_Switcher_Tests
 {
-    /// <summary>
-    /// Fixing in the game (#10): turning approved report items into steps, matching row labels read by OCR, and the
-    /// settings navigator driven against a simulated Fortnite settings screen (lobby, menu, tabs, rows, arrows, slider,
-    /// key boxes, APPLY). No game needed.
-    /// </summary>
     [TestClass]
     public class GameSyncFixTests
     {
-        // ---------- planning ----------
 
         private static AccountReading Reading(params (string Key, string Value)[] values)
         {
@@ -129,7 +123,6 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.AreEqual(0, SettingsCompare.Compare(new[] { a, b }).Count, "Default known: same value, no difference.");
         }
 
-        // ---------- matching what OCR reads ----------
 
         [TestMethod]
         public void Labels_CutOffAndMisreadLabelsStillMatch()
@@ -180,12 +173,7 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.IsNull(FortniteLog.LastSaveFinishedUtc("nothing", out _));
         }
 
-        // ---------- the navigator against a simulated game ----------
 
-        /// <summary>
-        /// A small model of Fortnite's 2026 menus: lobby, side menu, settings with tab icons, rows that scroll, a focused
-        /// row with arrows / a slider / key boxes, APPLY and the unsaved-changes question. Records every click.
-        /// </summary>
         private sealed class FakeGame : IGameScreen
         {
             public sealed class Row
@@ -194,8 +182,8 @@ namespace Epic_Games_Account_Switcher_Tests
                 public string Shown => Slider != null ? Slider(Pos).ToString("0.0", CultureInfo.InvariantCulture) + "%" : Options?[Index];
             }
 
-            public string Screen = "lobby"; // lobby | menu | settings | question | refund
-            public bool Wrap;               // options go round (the 2026 menus do)
+            public string Screen = "lobby";
+            public bool Wrap;
             public bool Popup = true;
             public string[] TabOrder = InGameFix.Tabs;
             public string Tab = "VIDEO";
@@ -206,9 +194,10 @@ namespace Epic_Games_Account_Switcher_Tests
             public bool Pending;
             public int Applies;
             public List<string> Clicks = new List<string>();
-            public int ScreenWidth;   // > 0: clicks land on whole pixels of a window this wide
-            public bool SliderPlay;   // the bar has play (seen in the 2026-12-07 game): the value depends on the side the pointer came from
-            public Func<string, string> Misread; // what OCR makes of a shown value (null: read right)
+            public int ScreenWidth;
+            public bool SliderPlay;
+            public Func<string, string> Misread;
+            public bool TitleHiddenWhenScrolled;
             private const int Visible = 8;
 
             private double RowY(int i) => 0.25 + 0.083 * (i - Offset);
@@ -232,7 +221,8 @@ namespace Epic_Games_Account_Switcher_Tests
                     if (Screen == "menu") { t.Add(new ScreenText("Just you", 0.722, 0.233)); t.Add(new ScreenText("Not in a game yet", 0.886, 0.233)); }
                     return t;
                 }
-                t.Add(new ScreenText(Tab, FirstTabX(Array.IndexOf(TabOrder, Tab)), 0.095, 0.1));
+                if (TitleHiddenWhenScrolled && Offset > 0) t.Add(new ScreenText(Tab.Substring(0, Math.Max(1, Tab.Length / 2)) + "^", FirstTabX(Array.IndexOf(TabOrder, Tab)), 0.095, 0.05));
+                else t.Add(new ScreenText(Tab, FirstTabX(Array.IndexOf(TabOrder, Tab)), 0.095, 0.1));
                 if (PromptSlot >= 0) { t.Add(new ScreenText("Press Any Key", 0.5, 0.48)); return t; }
                 var rows = Current;
                 for (int i = 0; i < rows.Count; i++)
@@ -244,7 +234,6 @@ namespace Epic_Games_Account_Switcher_Tests
                     var shown = rows[i].Shown ?? rows[i].Keys[0];
                     if (shown != null && Misread != null) shown = Misread(shown);
                     if (shown != null) t.Add(new ScreenText(shown, focused ? 0.412 : 0.515, y, 0.03));
-                    // OCR reads the focused row's arrows as text too: "<" and ">" misread as "1".
                     if (rows[i] == Focused && rows[i].Options != null) { t.Add(new ScreenText("<", 0.3169, y, 0.01)); t.Add(new ScreenText("1", 0.5099, y, 0.01)); }
                 }
                 if (Pending) t.Add(new ScreenText("APPLY", 0.626, 0.946));
@@ -288,7 +277,6 @@ namespace Epic_Games_Account_Switcher_Tests
                     if (r != Focused) { Focused = r; return; }
                     if (r.Slider != null && x > 0.412 + SettingsNavigator.BarLeft && x < 0.412 + SettingsNavigator.BarRight)
                     {
-                        // A real click lands on a whole screen pixel; with play, the bar stops one pixel further when moved left.
                         var range = SettingsNavigator.BarRight - SettingsNavigator.BarLeft;
                         var px = ScreenWidth > 0 ? Math.Round(x * ScreenWidth) / ScreenWidth : x;
                         var pos = (px - (0.412 + SettingsNavigator.BarLeft)) / range;
@@ -308,7 +296,6 @@ namespace Epic_Games_Account_Switcher_Tests
             {
                 if (PromptSlot >= 0)
                 {
-                    // A key another action of the tab has: the game asks a question (the navigator must never get here).
                     if (key != "Escape" && Current.Any(r => r != Focused && r.Keys.Contains(key))) { PromptSlot = -1; Screen = "keyquestion"; return true; }
                     if (key != "Escape") { Focused.Keys[PromptSlot] = key; Pending = true; }
                     PromptSlot = -1;
@@ -328,7 +315,7 @@ namespace Epic_Games_Account_Switcher_Tests
             public void Wait(int ms) => Waits.Add(ms);
             public double PixelWidth => ScreenWidth > 0 ? 1.0 / ScreenWidth : 1.0 / 2560;
 
-            public bool AvatarDead;          // the game ignores the avatar click
+            public bool AvatarDead;
             public (double X, double Y)? FindIcon(string name) => Screen == "menu" && name == "gear" ? (SettingsNavigator.GearX, SettingsNavigator.GearY) : ((double, double)?)null;
         }
 
@@ -354,6 +341,52 @@ namespace Epic_Games_Account_Switcher_Tests
             var row = nav.FindRow(s => InGameFix.LabelScore(s, label), 0.8, tab);
             Assert.IsNotNull(row, label + " not found");
             return nav.Focus(row, label, tab);
+        }
+
+        [TestMethod]
+        public void Navigator_TabTitleHiddenUnderAScrolledRowIsNotATabChange()
+        {
+            var g = Game();
+            g.TitleHiddenWhenScrolled = true;
+            var nav = new SettingsNavigator(g);
+            nav.WaitForLobby(TimeSpan.FromSeconds(5));
+            nav.OpenSettings();
+            nav.SelectTab("MOUSE AND KEYBOARD");
+
+            var row = FocusRow(nav, "Building Edit Mode", "MOUSE AND KEYBOARD");
+            Assert.IsTrue(g.Offset > 0, "The list scrolled.");
+            Assert.IsTrue(nav.SetByArrows(row, s => InGameFix.SameText(s, "Toggle")));
+            Assert.AreEqual(1, g.Rows["MOUSE AND KEYBOARD"].Last().Index);
+        }
+
+        [TestMethod]
+        public void Navigator_AnotherTabTitleOrNoSettingsScreenStillStops()
+        {
+            var g = Game();
+            var nav = new SettingsNavigator(g);
+            nav.WaitForLobby(TimeSpan.FromSeconds(5));
+            nav.OpenSettings();
+            nav.SelectTab("MOUSE AND KEYBOARD");
+            g.Tab = "KEYBOARD CONTROLS";
+            var ex = Assert.ThrowsException<UnexpectedScreenException>(() => nav.FindRow(s => InGameFix.LabelScore(s, "Move Forward"), 0.8, "MOUSE AND KEYBOARD"));
+            StringAssert.Contains(ex.Message, "changed by itself");
+
+            var title = new List<ScreenText> { new ScreenText("SETTINGS CHANGED", 0.36, 0.26), new ScreenText("SAVE", 0.375, 0.72) };
+            Assert.IsFalse(SettingsNavigator.IsSettingsScreen(title), "A question has no BACK bar and no rows.");
+        }
+
+        [TestMethod]
+        public void Denylist_KnownSettingNamesAreNotRiskyText()
+        {
+            Assert.IsFalse(InGameFix.IsDenied("Turbo Delete In Creative Mode"));
+            Assert.IsFalse(InGameFix.IsDenied("Turbo Delete In Creative Moc"), "As OCR cut it off on 2026-12-09.");
+            Assert.IsFalse(InGameFix.IsDenied("Turbo Delete"));
+            Assert.IsTrue(InGameFix.IsDenied("DELETE"));
+            Assert.IsTrue(InGameFix.IsDenied("Delete Account"));
+            Assert.IsTrue(InGameFix.IsDenied("Turbo Delete your account now"), "Only the whole setting name is let through.");
+            Assert.IsTrue(InGameFix.IsDenied("REFUND"));
+            Assert.IsTrue(InGameFix.IsDenied("Sign Out"));
+            Assert.IsFalse(InGameFix.IsDenied("Invert Fighter Mouse Controls"));
         }
 
         [TestMethod]
@@ -396,7 +429,6 @@ namespace Epic_Games_Account_Switcher_Tests
         public void Navigator_FindsTabsThatMovedAndRowsFurtherDown()
         {
             var g = Game();
-            // A season added a tab before Mouse and Keyboard: everything after it moved one place right.
             g.TabOrder = new[] { "VIDEO", "AUDIO", "COMMUNICATION", "GAME", "NEW THING", "GAME UI", "TOUCH AND MOTION", "MOUSE AND KEYBOARD", "KEYBOARD CONTROLS", "CONTROLLER", "ACCOUNT AND PRIVACY" };
             var nav = new SettingsNavigator(g);
             nav.WaitForLobby(TimeSpan.FromSeconds(5));
@@ -435,7 +467,7 @@ namespace Epic_Games_Account_Switcher_Tests
             nav.OpenSettings();
             nav.SelectTab("MOUSE AND KEYBOARD");
             var fighter = g.Rows["MOUSE AND KEYBOARD"][2];
-            fighter.Index = 1; // On
+            fighter.Index = 1;
             Assert.IsTrue(nav.SetByArrows(FocusRow(nav, "Invert Fighter Mouse Controls", "MOUSE AND KEYBOARD"), s => s == "Off"));
             Assert.AreEqual(0, fighter.Index);
 
@@ -464,8 +496,6 @@ namespace Epic_Games_Account_Switcher_Tests
         [TestMethod]
         public void Navigator_SliderSettlesOnTheClosestPixel()
         {
-            // Like Targeting Sensitivity at 2560 wide: the bar is ~553 pixels and each pixel moves the value ~0.18%,
-            // so most values with one decimal cannot be hit exactly.
             var g = Game();
             const double barPixels = (SettingsNavigator.BarRight - SettingsNavigator.BarLeft) * 2560;
             g.Rows["GAME"] = new List<FakeGame.Row> { new FakeGame.Row { Label = "Targeting Sensitivity", Slider = p => Math.Round(Math.Floor(p * barPixels) * 0.184, 1) } };
@@ -492,7 +522,6 @@ namespace Epic_Games_Account_Switcher_Tests
         [TestMethod]
         public void Navigator_SliderMisreadIsReadAgainNeverSettledOn()
         {
-            // 2026-12-07: OCR read "75.6%" as "1" once, the search went the wrong way and settled 10 points off the target.
             const int width = 1920;
             const double barPixels = (SettingsNavigator.BarRight - SettingsNavigator.BarLeft) * width;
             FakeGame Setup(Func<string, string> misread)
@@ -504,7 +533,6 @@ namespace Epic_Games_Account_Switcher_Tests
                 return g;
             }
 
-            // One misread: read again, then go on and reach the target.
             var once = true;
             var g1 = Setup(s =>
             {
@@ -520,7 +548,6 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.AreEqual(60.0, reached, 0.5);
             Assert.IsFalse(once, "The misread was met.");
 
-            // Always misread there: stop instead of settling somewhere else.
             var g2 = Setup(s => s.StartsWith("7") ? "1" : s);
             nav = new SettingsNavigator(g2);
             nav.WaitForLobby(TimeSpan.FromSeconds(5));
@@ -533,8 +560,6 @@ namespace Epic_Games_Account_Switcher_Tests
         [TestMethod]
         public void Navigator_SliderWithPlayAtFullHdStillSettles()
         {
-            // Like Targeting Sensitivity at 1920 wide (2026-12-07): one pixel is ~0.25%, and a pixel shows a different value
-            // depending on the side the pointer came from. Every value from 54 to 61 must still settle within a pixel.
             const int width = 1920;
             const double barPixels = (SettingsNavigator.BarRight - SettingsNavigator.BarLeft) * width;
             for (var target = 54.0; target <= 61.0; target += 0.5)
@@ -591,7 +616,6 @@ namespace Epic_Games_Account_Switcher_Tests
             nav.WaitForLobby(TimeSpan.FromSeconds(5));
             nav.OpenSettings();
             nav.SelectTab("KEYBOARD CONTROLS");
-            // Pressing a key another action has makes the game ask a question: never answered, the navigator stops.
             Assert.ThrowsException<UnexpectedScreenException>(() => nav.SetKey(FocusRow(nav, "Jump", "KEYBOARD CONTROLS"), 1, "C"));
 
             g = Game();
@@ -601,7 +625,6 @@ namespace Epic_Games_Account_Switcher_Tests
             nav.WaitForLobby(TimeSpan.FromSeconds(5));
             nav.OpenSettings();
             nav.SelectTab("KEYBOARD CONTROLS");
-            // The fixer's order: clear the action giving the key up, put back what it keeps, then the other action takes it.
             nav.ClearKeys(FocusRow(nav, "Crouch", "KEYBOARD CONTROLS"));
             Assert.IsTrue(nav.SetKey(FocusRow(nav, "Crouch", "KEYBOARD CONTROLS"), 0, "LeftControl"));
             Assert.IsTrue(nav.SetKey(FocusRow(nav, "Jump", "KEYBOARD CONTROLS"), 1, "C"));
@@ -649,7 +672,6 @@ namespace Epic_Games_Account_Switcher_Tests
         [TestMethod]
         public void Navigator_SliderSettlesAtAnyWindowWidth()
         {
-            // The window size differs from PC to PC (the user's went from 2560 to 1920 wide): steps are whole pixels of this window.
             foreach (var width in new[] { 1280, 1920, 2560, 3840 })
             {
                 var barPixels = (SettingsNavigator.BarRight - SettingsNavigator.BarLeft) * width;
@@ -709,7 +731,6 @@ namespace Epic_Games_Account_Switcher_Tests
                 new ScreenText("X-Axis Sensitivity", 0.163, 0.5, 0.13),
                 new ScreenText("Sets the sensitivity of the mouse's horizontal (x) axis. With", 0.7417, 0.2212, 0.35),
                 new ScreenText("120 FPS", 0.0714, 0.9296, 0.07),
-                // A focused row as OCR reads it on the live game: arrows come out as "<" and "1".
                 new ScreenText("Ivert Fighter Mouse Controls", 0.2109, 0.4167, 0.2),
                 new ScreenText("<", 0.3169, 0.4171, 0.01),
                 new ScreenText("Off", 0.413, 0.4157, 0.025),
