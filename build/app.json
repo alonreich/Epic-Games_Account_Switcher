@@ -1,4 +1,5 @@
 {
+  "sharedCi": false,
   "name": "Epic Games Account Switcher",
   "orchestrator": "build/RepoBuild/RepoBuild.csproj",
   "version": {
@@ -13,6 +14,7 @@
     "file": "obj/release-notes-src.md"
   },
   "checks": [
+    { "title": "Strings.resx up to date", "run": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "developer_tools/Extract-Strings.ps1", "-Check"] },
     { "title": "Unit tests", "run": ["dotnet", "test", "Epic-Games_Account_Switcher-Tests/Epic-Games_Account_Switcher-Tests.csproj", "-c", "Release", "-r", "win-x64", "-v", "minimal", "-p:VersionPrefix={version}"] }
   ],
   "clean": ["compiled", "Payload", "SingleFilePacker/payload.zip", "SingleFilePacker/payload.sha256"],
@@ -32,7 +34,7 @@
   "outputs": ["compiled/Epic-Games_Account_Switcher.exe", "compiled/Epic-Games_Account_Switcher.exe.sha256"],
   "assets": ["compiled/Epic-Games_Account_Switcher.exe", "compiled/Epic-Games_Account_Switcher.exe.sha256", "compiled/EpicGamesAccountSwitcher-CodeSigning.cer"],
   "sign": { "thumbprintFiles": ["ssl-certificate/thumbprint.txt"] },
-  "release": { "publish": "local", "keep": 5, "files": ["docs/changes.md", "docs/CHANGELOG.md"] },
+  "release": { "publish": "local", "keep": 10, "files": ["docs/changes.md", "docs/CHANGELOG.md"] },
   "devRun": {
     "project": "Epic-Games_Account_Switcher-Client/Epic-Games_Account_Switcher-Client.csproj",
     "exe": "Epic-Games_Account_Switcher.exe",

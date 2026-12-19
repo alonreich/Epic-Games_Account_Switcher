@@ -104,7 +104,7 @@ Expect this regularly. Every new season, chapter or game version, the user may s
 
 **4. Validate before saying done:**
 - Update the simulated game in `GameSyncFixTests` to the new layout. The navigator tests must cover the new tab, row or value kind, and the stop-on-risky-text test must still pass.
-- Run `developer_tools\Run-Checks.ps1`: all green.
+- Run `developer_tools\Run_Tests.cmd`: all green.
 - Run the live tests (see "Start here"; the user's OK is needed because they take over the mouse and keyboard). Toggle and slider must pass on the open game, then one `Live_FullRun` for a saved account. They pass only if the whole settings file ends up as it was.
 - Update this file: the screen map date, "Last verified on the real game <date>", and anything learned under "Lessons". Add a `docs\changes.md` entry.
 - Tell the user what changed, what was verified live, and what was not. Ask them to watch the first real FIX run.

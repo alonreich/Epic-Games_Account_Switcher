@@ -173,7 +173,7 @@ StartFix → ReadFilesAsync (report refreshes) → results list (FixReport)
 | Safety timer ran out (15 min per account + 30 s per change + 5 min) | `GameSyncViewModel.RunTick` | cancels like STOP (close Fortnite, switch back), then the PC may sleep; 5 min later sleep is allowed even if stopping hangs |
 
 ## 8. How to verify after a change
-- Fast: `developer_tools\Run-Checks.ps1 -Fast` (unit tests incl. simulated game).
+- Fast: `developer_tools\Run-Tests.ps1 -Fast` (unit tests incl. simulated game).
 - Real game (hands off the PC, Windows unlocked): see "Start here" in `docs\GAME_SYNC.md` for the `EGAS_LIVE_GAME` /
   `EGAS_LIVE_ACCOUNT` commands. Each live test changes one harmless setting, checks the file and the report, puts it back
   and compares the whole file with before.

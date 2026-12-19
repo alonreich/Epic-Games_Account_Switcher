@@ -14,7 +14,7 @@ All three are one identical, argument-free wrapper over `build/Bootstrap.ps1` an
 | `dev.cmd` | Debug launch with isolated dev data (never touches real profiles). The dev data is kept between runs. |
 | `dev_build.cmd` | Local installer build, tests included. Never publishes. |
 | `build.cmd` | Release: see section 3. |
-| `developer_tools\Run-Checks.ps1` | Strings.resx check + build + all tests (`-Fast` skips the app smoke test). The git hooks run it. |
+| `developer_tools\Run_Tests.cmd` | Every check of `build\app.json`: Strings.resx check + build + all tests, behind the shared test overlay. |
 
 Every change must add an entry to `docs\changes.md` -> `## [Unreleased]` (rules at the top of that file).
 

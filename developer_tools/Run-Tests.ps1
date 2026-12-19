@@ -10,7 +10,7 @@
     .\logs\ is git-ignored. Known defects are marked [KnownDefect("QA #n")] and show as Skipped with their real failure.
 
     Run:   powershell -ExecutionPolicy Bypass -File developer_tools\Run-Tests.ps1 [-Fast] [-File QaRegressionTests]
-           -Fast  skips the desktop smoke tests (TestCategory Smoke), like Run-Checks.ps1 -Fast.
+           -Fast  skips the desktop smoke tests (TestCategory Smoke).
            -File  runs only the named test file(s) (without .cs).
     Exit code 0 = every file passed.
 #>

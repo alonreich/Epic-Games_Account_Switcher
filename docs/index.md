@@ -6,7 +6,7 @@
 > **PRIVATE DATA RULE (above everything else):** private/sensitive/personal data is NEVER in this project folder. It lives ONLY in the vault
 > OUTSIDE it: `..\Projects_Sensitive_Data\Epic-Games_Account_Switcher\` (next to this repository) (`EGAS_SENSITIVE_DIR` overrides). Before EVERY commit
 > and push: run `..\Sanitization\Compiled\ai-sanitize.exe scan` on THIS project folder (never the vault) and
-> `developer_tools\Guard-PrivateData.ps1` (the git hooks run it too), read every finding: real leak = fix, clear false positive = explain,
+> `developer_tools\Sanitize_Check.cmd` (the git hooks run it too), read every finding: real leak = fix, clear false positive = explain,
 > not sure = ask the user. Never bypass (--no-verify). Full rule: docs\SENSITIVE_DATA.md.
 >
 > **STEP 0 (AI agents, before ANY work):** read the private agent notes `..\Projects_Sensitive_Data\Epic-Games_Account_Switcher\AGENT_NOTES.md`
@@ -60,13 +60,9 @@ When Epic changes the launcher again: check the folders above, the log categorie
 | `.\developer_tools\Release-Notes.ps1` | Validates/promotes docs\changes.md -> docs\CHANGELOG.md + GitHub release body. Enforces jargon-free Public lines and history growth. |
 | `.\developer_tools\Copy-PublicCertificate.ps1` | Build step (build\app.json): copies the public .cer from the private vault into compiled\ for the release assets (error in release mode when missing). |
 | `.\developer_tools\Extract-Strings.ps1` | Regenerates `Globals\Strings.resx` from all `L.T("...")` / `{local:T '...'}` texts. `-Check` only verifies it is current. Run after adding or changing UI text. |
-| `.\developer_tools\Run-Checks.ps1` | The safety net: Strings.resx check + build + all tests. `-Fast` skips the app smoke test. Run by the git hooks. |
+| `.\developer_tools\Run_Tests.cmd` | The safety net: every check of `build\app.json` (Strings.resx check, build, all tests with the app smoke test) behind the shared test overlay. |
 | `.\developer_tools\Run-Tests.ps1` | Runs the tests one test file at a time: `logs\<TestFile>.log` (latest run only, overwritten) + `logs\<TestFile>\` (TRX, emptied first). `-Fast` skips Smoke, `-File A,B` picks files. `logs\` is git-ignored. |
-| `.\developer_tools\Install-GitHooks.ps1` | Run once per clone: `git config core.hooksPath .githooks`. |
-| `.\developer_tools\Guard-PrivateData.ps1` | **Private-data guard** (mandatory before every commit/push, run by the hooks): finds the real account names, nicknames, e-mails and ids of THIS PC (read at run time from the saved accounts, Fortnite's account folders, the vault's `repository-owner.txt` / `private-terms.txt`, the Windows user and PC name; never stored, masked in the output) plus unknown e-mails and `C:\Users\<name>` paths, in files, file names, commit messages, identities and history; then runs the sanitizer on the project folder (never the vault). `-Mode Staged / CommitMsg / Push / All`. Exit 0 clean, 1 blocked, 2 error. docs\SENSITIVE_DATA.md "Checking". |
-| `.\developer_tools\private-data-allow.txt` | Public placeholders the guard never reports (`email:`, `domain:`, `userpath:`). Never real values: those go into the vault's `private-data-allow.txt`. |
-| `.\.githooks\pre-commit`, `commit-msg`, `pre-push` | All run `Guard-PrivateData.ps1` first (staged files / commit message / pushed commits and trees) and stop on any finding. Then pre-commit: `Run-Checks.ps1 -Fast` (only when code/markup/project/resource files are staged); pre-push: full `Run-Checks.ps1`. |
-| `.\developer_tools\*.py` | Maintenance helpers (code extraction / comment removal). |
+| `.\developer_tools\Sanitize_Check.cmd` | **Leak check** (the shared one, `..\Sanitization\Compiled\ai-sanitize.exe check .`; mandatory before every commit/push, run by the git hooks). Also reads this PC's saved account names, e-mails and ids and Fortnite's account folders, as listed in the vault's `private-sources.txt`, plus its `private-terms.txt`. False alarms: `build\sanitize-allowlist.txt`. |
 | `.\ssl-certificate\` | Free self-signed code signing: Create-CodeSigningCert.ps1 (one-time), Sign-File.ps1 (legacy, manual use only: builds sign through `build\RepoBuild` from the Windows certificate store), README.md (setup and limits), thumbprint.txt (COMMITTED on purpose, a hash: every build embeds the update pin). Optional `trusted-thumbprints.txt` = extra trusted signers (one per line, e.g. SignPath). The .cer and the private-key backup live in the private vault, never here (docs\SENSITIVE_DATA.md). |
 | `.\.github\workflows\build.yml` | CI (GitHub Actions, free): private-data guard (generic part: unknown e-mails and user folders) + Strings.resx check + tests (the desktop smoke test skips itself) + unsigned installer artifact on push/PR to main; SignPath signing step runs once its secret/variables exist. Releases still come from build.cmd on the release PC. |
 | `.\LICENSE` | MIT (needed for free open-source signing). Epic's outfit artwork in `Skin_Icons\` is excluded. |
@@ -129,7 +125,7 @@ When Epic changes the launcher again: check the folders above, the log categorie
 13. **Avatars are portable**: shipped avatars are referenced by file name; uploaded photos live in `<user data>\Skin_Icons\Custom` and are always included in backups. Never write avatars into the `EG` account folder.
 14. **Identity needs independent proof**: the registry and auth files are written by the switcher itself; "who is signed in" comes from the running launcher's log (`AccountService.GetLiveIdentity`). New launcher: its `auth.json` names no account, so while it is closed the owner is the newer of its last log and the switcher's own record of what it put there (`EpicLauncherV2.ResolveSessionOwner`); a switch is confirmed only by the log's full id, never by a timer. A detected name/email owned by another saved account is never used (`IdentityRules`).
 15. **Frame mode is one rule table**: the attached windows come forward and minimize together. A user close asks the attached launcher window to close normally. When Epic closes its window (including to its tray), the switcher exits. Installer shutdown and planned launcher restarts keep their separate lifecycles.
-16. **Tests guard every change**: git hooks run `developer_tools\Run-Checks.ps1` before each commit (fast) and push (full). New logic goes into Globals as pure, unit-tested code; XAML handlers/commands are checked by `UiContractTests`.
+16. **Tests guard every change**: run `developer_tools\Run_Tests.cmd` after every change; the git hooks run the leak check. New logic goes into Globals as pure, unit-tested code; XAML handlers/commands are checked by `UiContractTests`.
 17. **Game add-on input only through GameInput.cs**: reading and refreshing send no input. FIX (user decision 2026-12-04) clicks and presses keys in Fortnite's settings menus only through `GameSync\GameInput.cs`, after reading the screen; never clicks store / refund / sign-out text, never answers the game's questions, never saves changes it did not mean to make. No memory access and no randomization, ever. Enforced by `GameSyncAddOnTests`. Details: docs\GAME_SYNC.md.
 18. **Private data never reaches git**: see the PRIVATE DATA RULE at the top of this file and docs\SENSITIVE_DATA.md "Checking". Enforced by `PrivateDataGuardTests`.
 
@@ -153,7 +149,7 @@ When Epic changes the launcher again: check the folders above, the log categorie
 
 ## 6) AGENT WORKFLOW (MANDATORY FOR EVERY TASK)
 1. Read this file, then the files you will touch. For release/installer work also read docs\RELEASING.md.
-2. Test with `dev.cmd` (isolated data); verify with `developer_tools\Run-Checks.ps1` (`-Fast` for quick). Build an installer with `dev_build.cmd`.
+2. Test with `dev.cmd` (isolated data); verify with `developer_tools\Run_Tests.cmd`. Build an installer with `dev_build.cmd`.
 3. In the SAME change, add an entry to docs\changes.md under `## [Unreleased]` (category + technical line + plain-English `Public:` line;
    rules at the top of that file). Never edit released sections or docs\CHANGELOG.md by hand.
 4. Keep this file current: new/removed/renamed files go into section 3, new rules into section 4.
@@ -162,7 +158,7 @@ When Epic changes the launcher again: check the folders above, the log categorie
 7. All user-facing messages go through CustomMessageBox; never block the UI thread with network or disk work.
 8. Borderless dialogs call DialogWindowHelper.FitToScreen + DragMove (CustomMessageBox.xaml.cs) so they can be moved, never exceed the screen and follow the zoom.
 9. After adding or changing UI text run `developer_tools\Extract-Strings.ps1` and commit the regenerated `Strings.resx`.
-10. Turn the hooks on once per clone (`developer_tools\Install-GitHooks.ps1`); never commit with failing checks (step 2; PRIVATE DATA RULE at the top).
+10. The shared git hooks are installed by `..\Sanitization\developer_tools\Sync-Projects.ps1`; never commit with failing checks (step 2; PRIVATE DATA RULE at the top).
 
 ## 7) COMMAND LINE (App.OnStartup)
 - Windows startup: `--tray` (starts hidden in the notification area; written by "Start with Windows").

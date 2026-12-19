@@ -13,6 +13,8 @@ AGENT / DEVELOPER RULES (mandatory, see docs\index.md section 6)
 -->
 
 ## [Unreleased]
+### Internal
+- Unified workflow: shared `build/RepoBuild` (`--checks` CI mode, `when: "ci"`/`"local"` steps, releases keep the newest 10 and delete older releases and tags), tests through `developer_tools\Run_Tests.cmd` (shared test overlay), shared `.github/workflows/leak-check.yml`. The project's own guard is retired: `developer_tools\Guard-PrivateData.ps1`, `private-data-allow.txt`, `Install-GitHooks.ps1`, `Run-Checks.ps1`, `.githooks\` and `PrivateDataGuardTests` removed; the shared leak check reads the saved account names, e-mails and ids through the vault's `private-sources.txt`; `build/app.json` checks Strings.resx; `CLAUDE.md` / `GEMINI.md` point to `AGENTS.md` (`AgentRulesTests`); `Pull_Code_Files.py` removed.
 ### Added
 - Game add-on window simplified (UX audit 14–22): two tabs COMPARE / MY SETTINGS replace the step bar (opens on COMPARE); one FIX button (`FixCommand`, `CanFixNow`, `FixToolTip`) replaces FIX IN GAME + FIX TO MY SETTINGS; "Make all accounts" also lists sets (`TargetChoiceVm.SetId`, `DiffRowVm.RefreshToSet`, `ForcedSet` + `SetWork(only, forced)`); Speed moved into the plan; the row text opens its details (▸ / ▾) and HIDE / SHOW moved inside; LIST / TABLE buttons, "Select all" above the list; REFRESH skips ticked accounts read in the last 24 hours (`Freshness.RefreshTargets`, all when every one is recent); renamed to "Sync Fortnite Settings"; shorter words (raw name, Value, Apply to, Lock, HIDE / SHOW, Hidden).
   - Public: The Fortnite settings window is simpler: two tabs, one FIX button, a click on a setting shows its details, you can make all accounts match one of your sets, and refresh skips accounts read in the last day.

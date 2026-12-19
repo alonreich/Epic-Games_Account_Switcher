@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -10,6 +10,9 @@ internal static class Program
     {
         bool dev = args.Contains("--dev", StringComparer.OrdinalIgnoreCase);
         bool devRun = args.Contains("--dev-run", StringComparer.OrdinalIgnoreCase);
+        bool checksOnly = args.Contains("--checks", StringComparer.OrdinalIgnoreCase);
+        dev |= checksOnly;
+        Step.Ci = checksOnly;
         try { Console.OutputEncoding = Encoding.UTF8; } catch (IOException) { }
         string root = FindRoot();
         Environment.CurrentDirectory = root;
@@ -24,7 +27,7 @@ internal static class Program
         int exit;
         try
         {
-            exit = dev ? DevBuild(ctx, log) : OfficialRelease(ctx, log);
+            exit = checksOnly ? ChecksOnly(ctx, log) : dev ? DevBuild(ctx, log) : OfficialRelease(ctx, log);
         }
         catch (BlockedException b)
         {
@@ -74,8 +77,17 @@ internal static class Program
         return 0;
     }
 
+    private static int ChecksOnly(Context ctx, Log log)
+    {
+        log.Section($"{ctx.Config.Name}: CHECKS ONLY (CI: tests and checks of build\\app.json; nothing is built or published)");
+        RunChecks(ctx, log, "CHECKS FAILED");
+        log.Section("SUCCESS: every check passed.");
+        return 0;
+    }
+
     private static void RunChecks(Context ctx, Log log, string title)
     {
+        if (TestGate.Run(ctx, log, title)) return;
         try { Steps.Run(ctx.Config.Checks, ctx, log); }
         catch (StepFailed f) { throw new BlockedException(title, [f.Message, "Fix the failing check (scroll up for the first error), then run again."]); }
     }
@@ -165,7 +177,7 @@ internal static class Program
     {
         Config cfg = ctx.Config;
         log.Section($"{cfg.Name}: OFFICIAL RELEASE");
-        if (cfg.Publish == "local" && Release.UnfinishedTag(log) is { } unfinished)
+        if (cfg.Publish is "local" or "script" && Release.UnfinishedTag(log) is { } unfinished)
         {
             ctx.Version = unfinished.TrimStart('v');
             var resume = new Plan(ctx.Version, unfinished, Cli.Git("symbolic-ref", "--short", "HEAD").Out, Cli.Git("rev-parse", "HEAD").Out, ReleasedNotes(ctx, unfinished));
@@ -175,7 +187,7 @@ internal static class Program
                 if (asset.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && pv is { Length: > 0 } && pv != ctx.Version)
                     throw new BlockedException("RELEASE BLOCKED - the unfinished release cannot be finished", [$"{Path.GetFileName(asset)} is version {pv}, not {ctx.Version}: a later build replaced it.", "Fix: commit something new and run build.cmd again (it makes a new release)."]);
             }
-            if (!Release.Publish(resume, ctx, log)) return 2;
+            if (!(cfg.Publish == "script" ? Release.PublishWithScript(resume, ctx, log) : Release.Publish(resume, ctx, log))) return 2;
             log.Section($"SUCCESS: the unfinished release {unfinished} is now published.");
             return 0;
         }
@@ -220,7 +232,7 @@ internal static class Program
             log.Info($"Watch it: https://github.com/{repo}/actions");
             return 0;
         }
-        if (!Release.Publish(plan, ctx, log))
+        if (!(cfg.Publish == "script" ? Release.PublishWithScript(plan, ctx, log) : Release.Publish(plan, ctx, log)))
         {
             log.Warn($"BUILD OK - but the release was NOT published. The commit and tag {plan.Tag} are on GitHub; run build.cmd again to finish THIS release.");
             return 2;
