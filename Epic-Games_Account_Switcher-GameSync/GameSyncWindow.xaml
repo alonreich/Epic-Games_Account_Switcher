@@ -6,7 +6,6 @@
         Background="{DynamicResource MainBackground}" Foreground="{DynamicResource PrimaryTextForeground}"
         FontFamily="Segoe UI" FontSize="13" WindowStartupLocation="CenterScreen">
     <Window.Resources>
-        <!-- One primary (green) button at a time: the one for the step the user is on. -->
         <Style x:Key="PrimaryOnStep1" TargetType="Button" BasedOn="{StaticResource FlatButton}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsStep1}" Value="True">
@@ -52,7 +51,6 @@
             <Setter Property="Foreground" Value="{DynamicResource SubTextForeground}"/>
         </Style>
 
-        <!-- Fold / unfold a group of the report. -->
         <Style x:Key="GroupHeaderButton" TargetType="Button">
             <Setter Property="Foreground" Value="{DynamicResource SubTextForeground}"/>
             <Setter Property="FontSize" Value="12"/>
@@ -79,12 +77,10 @@
             </Setter>
         </Style>
 
-        <!-- Drop-down entries show their Text (also in the closed box). -->
         <DataTemplate x:Key="ChoiceText">
             <TextBlock Text="{Binding Text}"/>
         </DataTemplate>
 
-        <!-- A step pill that is also a button (it switches between My settings and the review). -->
         <Style x:Key="PillButton" TargetType="Button">
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -114,7 +110,6 @@
             </Style.Triggers>
         </Style>
 
-        <!-- A key box: click it, then press a key. -->
         <Style x:Key="KeyBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
             <Setter Property="IsReadOnly" Value="True"/>
             <Setter Property="IsReadOnlyCaretVisible" Value="False"/>
@@ -130,7 +125,6 @@
             </Style.Triggers>
         </Style>
 
-        <!-- The value editor of a row of My settings, by kind. -->
         <DataTemplate x:Key="EditToggle">
             <CheckBox IsChecked="{Binding IsOn}" Content="{local:T 'On'}" AutomationProperties.Name="{Binding EditName}" VerticalAlignment="Center"/>
         </DataTemplate>
@@ -182,7 +176,6 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Header: title and the four steps (the current one is highlighted, earlier ones ticked) -->
         <DockPanel Grid.Row="0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="16,4,0,0"
                         AutomationProperties.Name="{local:T 'Steps: 1 refresh, 2 my settings, 3 review, 4 fix'}">
@@ -288,7 +281,6 @@
             </StackPanel>
         </DockPanel>
 
-        <!-- A run was cut off last time (app or PC closed): offer to put things back -->
         <Border Grid.Row="1" Style="{StaticResource Panel}" BorderBrush="{DynamicResource AttentionForeground}" Margin="0,14,0,0"
                 Visibility="{Binding ShowRecovery, Converter={StaticResource BoolToVisibility}}">
             <DockPanel>
@@ -303,7 +295,6 @@
             </DockPanel>
         </Border>
 
-        <!-- Status: what is happening now; during a run also a progress bar and the time left -->
         <Border Grid.Row="2" Background="{DynamicResource CardBackground}" CornerRadius="8" Padding="14,10" Margin="0,14,0,0">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -343,7 +334,6 @@
                             AutomationProperties.Name="{local:T 'Refresh from Fortnite'}"/>
                     <Button Content="{local:T 'STOP'}" Command="{Binding StopRefreshCommand}" Style="{StaticResource FlatButton}" Padding="14,6"
                             Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" ToolTip="{Binding StopToolTip}" AutomationProperties.Name="{local:T 'Stop the run'}"/>
-                    <!-- Error details stay in the log; this opens its folder with the log file selected. -->
                     <Button Content="{local:T 'VIEW LOGS'}" Command="{Binding ViewLogsCommand}" Style="{StaticResource FlatButton}" Padding="14,6" Margin="8,0,0,0"
                             Visibility="{Binding StatusIsProblem, Converter={StaticResource BoolToVisibility}}"
                             ToolTip="{local:T 'Open the log folder with the log file selected.'}" AutomationProperties.Name="{local:T 'View logs'}"/>
@@ -351,7 +341,6 @@
             </Grid>
         </Border>
 
-        <!-- Accounts: how old each reading is, and during or after a run how each account did -->
         <StackPanel Grid.Row="3">
             <TextBlock Text="{local:T 'ACCOUNTS'}" Style="{StaticResource Heading}"/>
             <ItemsControl ItemsSource="{Binding Accounts}" AutomationProperties.Name="{local:T 'Accounts'}">
@@ -365,7 +354,6 @@
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <!-- The settings set this account is fixed to, and how far it is from it -->
                             <StackPanel Grid.Column="4" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center"
                                         Visibility="{Binding DataContext.HasSets, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BoolToVisibility}}">
                                 <TextBlock Text="{Binding SetState}" FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"
@@ -405,7 +393,6 @@
                                     </Style>
                                 </TextBlock.Style>
                             </TextBlock>
-                            <!-- Waiting / Working… / Done / Failed during and after a run -->
                             <Border Grid.Column="3" CornerRadius="9" Padding="9,1" Margin="10,0,0,0" BorderThickness="1" VerticalAlignment="Center">
                                 <Border.Style>
                                     <Style TargetType="Border">
@@ -440,14 +427,12 @@
             </TextBlock>
         </StackPanel>
 
-        <!-- Differences, grouped by the game's tabs; panels below -->
         <Grid Grid.Row="4" Margin="0,6,0,0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <!-- My settings: the sets, edited here without the game -->
             <Grid Grid.Row="0" Grid.RowSpan="2" Visibility="{Binding ShowMySettings, Converter={StaticResource BoolToVisibility}}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -470,7 +455,6 @@
                 </DockPanel>
 
                 <StackPanel Grid.Row="1">
-                    <!-- New set: copy every setting of one account -->
                     <Border Style="{StaticResource Panel}" Margin="0,0,0,8" Visibility="{Binding IsCreatingSet, Converter={StaticResource BoolToVisibility}}">
                         <WrapPanel>
                             <TextBlock Text="{local:T 'Copy the settings of'}" VerticalAlignment="Center" Margin="0,0,8,0"/>
@@ -601,11 +585,10 @@
 
             <TextBlock Grid.Row="1" TextWrapping="Wrap" Foreground="{DynamicResource SubTextForeground}" Visibility="{Binding ShowNeedTwo, Converter={StaticResource BoolToVisibility}}"
                        Text="{local:T 'Need the settings of at least 2 accounts. Press REFRESH FROM FORTNITE to load them.'}"/>
-            <!-- Report: one card per setting with the change written out ("Main, Alt: Off → On"). -->
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="{Binding CanCompare, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel>
                 <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource SuccessBackground}" Margin="0,0,0,8" Visibility="{Binding ShowNoDiffs, Converter={StaticResource BoolToVisibility}}"
-                           Text="{local:T 'All accounts have the same settings.'}"/>
+                           Text="{Binding NoDifferencesText}"/>
                 <ItemsControl ItemsSource="{Binding Groups}" AutomationProperties.Name="{local:T 'Differences'}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -715,7 +698,6 @@
             </Grid>
 
             <StackPanel Grid.Row="2">
-                <!-- Closing during a run: stop safely first (close Fortnite, switch back), then close. -->
                 <Border Style="{StaticResource Panel}" BorderBrush="{DynamicResource WarningForeground}"
                         Visibility="{Binding IsConfirmingClose, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel>
@@ -727,11 +709,9 @@
                     </StackPanel>
                 </Border>
 
-                <!-- The plan, before FIX IN GAME or UNDO starts (it takes over the mouse and keyboard) -->
                 <Border Style="{StaticResource Panel}" BorderBrush="{DynamicResource AttentionForeground}"
                         Visibility="{Binding IsConfirmingFix, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel>
-                        <!-- Buttons on the title line: always in view, however long the plan is. -->
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
                                 <Button Content="{local:T 'CANCEL'}" Command="{Binding CancelFixCommand}" Style="{StaticResource FlatButton}" Padding="14,6" Margin="0,0,8,0" AutomationProperties.Name="{local:T 'Cancel fixing'}"/>
@@ -754,7 +734,6 @@
                     </StackPanel>
                 </Border>
 
-                <!-- What happened to each change: icon and colour per outcome, problems first -->
                 <Border Style="{StaticResource Panel}" Visibility="{Binding ShowFixReport, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel>
                         <DockPanel>
@@ -799,7 +778,6 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Guide: what to change by hand on the account signed in now -->
                 <Border Style="{StaticResource Panel}" Visibility="{Binding IsGuiding, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel>
                         <DockPanel>
@@ -822,13 +800,11 @@
             </StackPanel>
         </Grid>
 
-        <!-- Footer -->
         <DockPanel Grid.Row="5" Margin="0,12,0,0">
             <Button DockPanel.Dock="Right" Content="{local:T 'FIX TO MY SETTINGS'}" Command="{Binding FixToSetsCommand}" Style="{StaticResource PrimaryOnStep2}" Padding="18,8"
                     IsEnabled="{Binding CanFixToSets}" Visibility="{Binding ShowSettingsIdle, Converter={StaticResource BoolToVisibility}}"
                     ToolTip="{local:T 'For each ticked account with a set: opens Fortnite and changes what differs from its set, account after account. Shows the list first; START begins.'}"
                     AutomationProperties.Name="{local:T 'Fix to my settings'}"/>
-            <!-- How fast FIX works: only the waits change; the screen is still read before every click. -->
             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,16,0">
                 <TextBlock Text="{local:T 'Speed'}" Foreground="{DynamicResource SubTextForeground}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <ComboBox ItemsSource="{Binding SpeedChoices}" SelectedItem="{Binding Speed}" ItemTemplate="{StaticResource ChoiceText}" MinWidth="120" IsEnabled="{Binding IsIdle}"

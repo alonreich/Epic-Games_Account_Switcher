@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -11,12 +11,6 @@ using Newtonsoft.Json;
 
 namespace Epic_Games_Account_Switcher_Tests
 {
-    /// <summary>
-    /// Expected-failure marker for a confirmed, not yet fixed defect ("QA #n" = rank in the QA report).
-    /// The test still runs: when it fails as expected it is reported as Skipped/Inconclusive with the real failure
-    /// message (suite stays green, defect stays visible); when it unexpectedly passes it FAILS, so the marker is removed
-    /// together with the fix.
-    /// </summary>
     [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
     public sealed class KnownDefectAttribute : TestMethodAttribute
     {
@@ -45,11 +39,6 @@ namespace Epic_Games_Account_Switcher_Tests
         }
     }
 
-    /// <summary>
-    /// QA audit 2026-12-04: regression tests for the fixed defects QA #1-#4 (a not-yet-fixed one is marked [KnownDefect("QA #n")]) and coverage for
-    /// critical data workflows (account list persistence, delete, startup cleanup, backup integrity, cancelled restore).
-    /// Everything runs in a disposable temp folder; no real Epic data, registry writes or network.
-    /// </summary>
     [TestClass]
     public class QaRegressionTests
     {
@@ -74,19 +63,16 @@ namespace Epic_Games_Account_Switcher_Tests
         [TestInitialize]
         public void TestInitialize()
         {
-            // Set per test: other test classes also point the shared static at their own temp folder.
             _user = Path.Combine(_root, "user_" + Guid.NewGuid().ToString("N").Substring(0, 8));
             Globals.UserDataFolderOverride = _user;
             Globals.LogFolderOverride = Path.Combine(_root, "logs");
             Directory.CreateDirectory(_user);
-            AccountService.TakeAccountsLoadProblem(); // clear state left by earlier tests
+            AccountService.TakeAccountsLoadProblem();
         }
 
         private string Eg => Path.Combine(_user, "EG");
 
-        // ------------------------------------------------------------ fixed defects (QA #1-#4, regression guards)
 
-        /// <summary>QA #1: an account id from a restored backup was used as a folder path, so a crafted id deleted a folder outside the app.</summary>
         [TestMethod]
         [DataRow(true)]
         [DataRow(false)]
@@ -96,7 +82,7 @@ namespace Epic_Games_Account_Switcher_Tests
             Directory.CreateDirectory(victim);
             var victimFile = Path.Combine(victim, "important.txt");
             File.WriteAllText(victimFile, "user data outside the switcher");
-            var craftedId = absolute ? victim : Path.Combine("..", "..", Path.GetFileName(victim)); // EG -> user_x -> _root
+            var craftedId = absolute ? victim : Path.Combine("..", "..", Path.GetFileName(victim));
 
             AccountService.SaveAccounts(new List<Account> { new Account("acc1", "Current") });
             var backup = Path.Combine(_root, "crafted_" + Guid.NewGuid().ToString("N") + ".zip");
@@ -113,7 +99,6 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.IsTrue(File.Exists(victimFile));
         }
 
-        /// <summary>QA #1: a list already holding an unsafe id (restored by an older version) can still be cleaned up safely.</summary>
         [TestMethod]
         public void UnsafeIdAlreadyInTheListIsNeverUsedAsAPath()
         {
@@ -141,7 +126,6 @@ namespace Epic_Games_Account_Switcher_Tests
                 Assert.IsFalse(AccountService.IsSafeAccountId(bad), bad ?? "(null)");
         }
 
-        /// <summary>QA #2: a restore interrupted after the account folder was moved aside left an empty list with no message.</summary>
         [TestMethod]
         public void InterruptedRestoreIsRecoveredOrExplainedOnNextLaunch()
         {
@@ -149,13 +133,10 @@ namespace Epic_Games_Account_Switcher_Tests
             Directory.CreateDirectory(Path.Combine(Eg, "acc1", "Config"));
             File.WriteAllText(Path.Combine(Eg, "acc1", "Config", "GameUserSettings.ini"), "[x]");
 
-            // Simulate a crash/power loss inside RestoreAccounts after "Existing account data moved to rollback"
-            // and before the staged backup replaced it.
             Directory.CreateDirectory(Path.Combine(_user, "EG_restore_deadbeef", "acc9"));
             File.WriteAllText(Path.Combine(_user, "appsettings.restore_deadbeef.json"), "{}");
             Directory.Move(Eg, Eg + "_rb");
 
-            // Next launch: what App.OnStartup and MainViewModel.LoadAccountsAsync do.
             AccountService.CleanOrphanedTempFolders();
             var accounts = AccountService.GetAccounts();
             var problem = AccountService.TakeAccountsLoadProblem();
@@ -168,7 +149,6 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.AreEqual(0, Directory.GetFiles(_user, "appsettings.restore_*.json").Length, "Leftover settings copies are removed.");
         }
 
-        /// <summary>QA #2: a half-written folder in EG's place is kept aside (never deleted) when the old accounts are put back.</summary>
         [TestMethod]
         public void InterruptedRestore_PartialFolderIsKeptAside()
         {
@@ -186,14 +166,12 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.IsFalse(AccountService.RecoverInterruptedRestore(), "Nothing to do on a healthy folder.");
         }
 
-        /// <summary>QA #2: a restore started while an interrupted one's data is still aside must not delete that only copy.</summary>
         [TestMethod]
         public void RestoreAfterInterruptedRestoreNeverDeletesTheOnlyCopyFirst()
         {
             AccountService.SaveAccounts(new List<Account> { new Account("acc1", "Main") });
-            Directory.Move(Eg, Eg + "_rb"); // interrupted earlier restore, app not restarted since
+            Directory.Move(Eg, Eg + "_rb");
 
-            // A readable backup without an account list fails after RestoreAccounts took the lock and before it swaps folders.
             var noList = Path.Combine(_root, "nolist_" + Guid.NewGuid().ToString("N") + ".zip");
             using (var archive = ZipFile.Open(noList, ZipArchiveMode.Create))
                 using (var writer = new StreamWriter(archive.CreateEntry("readme.txt").Open())) writer.Write("x");
@@ -203,7 +181,6 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.IsFalse(Directory.Exists(Eg + "_rb"));
         }
 
-        /// <summary>QA #3: the add-on said a damaged readings file was "kept", but the next recorded reading overwrote it.</summary>
         [TestMethod]
         public void DamagedGameSyncReadingsFileIsKeptWhenNewReadingsAreSaved()
         {
@@ -222,7 +199,6 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.AreEqual(1, new ReadingStore(dir).Load().Count, "The new reading was saved.");
         }
 
-        /// <summary>QA #3 (same cause): the add-on's learned map was also replaced when it could not be read.</summary>
         [TestMethod]
         public void DamagedLearnedMapIsKeptWhenSaved()
         {
@@ -241,7 +217,6 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.AreEqual("v", LearnedMap.Load(path).Defaults["k"], "The new map was saved.");
         }
 
-        /// <summary>QA #1 (same cause): the add-on built settings-file paths from account ids too.</summary>
         [TestMethod]
         public void GameSyncSettingsPathNeverLeavesTheCloudFolder()
         {
@@ -250,16 +225,15 @@ namespace Epic_Games_Account_Switcher_Tests
                 Assert.ThrowsException<InvalidDataException>(() => ClientSettingsFile.PathFor(bad), bad ?? "(null)");
         }
 
-        /// <summary>QA #4: every settings load+save added the six default registry keys again, so appsettings.json grew on every launch.</summary>
         [TestMethod]
         public void SettingsRoundTripDoesNotDuplicateRegistryKeys()
         {
             var defaults = new AppSettings().RegistryKeysToSwap.Count;
-            var json = JsonConvert.SerializeObject(new AppSettings(), Formatting.Indented); // AppSettings.SaveSettings
+            var json = JsonConvert.SerializeObject(new AppSettings(), Formatting.Indented);
             for (var launch = 0; launch < 3; launch++)
             {
-                var loaded = AppSettings.FromJson(json);                                 // AppSettings.LoadSettings
-                json = JsonConvert.SerializeObject(loaded, Formatting.Indented);         // next SaveSettings
+                var loaded = AppSettings.FromJson(json);
+                json = JsonConvert.SerializeObject(loaded, Formatting.Indented);
             }
             var afterThree = AppSettings.FromJson(json).RegistryKeysToSwap;
 
@@ -267,7 +241,6 @@ namespace Epic_Games_Account_Switcher_Tests
                 "RegistryKeysToSwap grew from " + defaults + " to " + afterThree.Count + " entries after 3 load/save cycles.");
         }
 
-        /// <summary>QA #4: a file already bloated by older versions shrinks back; other values survive.</summary>
         [TestMethod]
         public void BloatedSettingsFileIsRepairedOnLoad()
         {
@@ -281,7 +254,6 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.AreEqual(6, AppSettings.FromJson("{ \"RegistryKeysToSwap\": null }").RegistryKeysToSwap.Count, "A missing list falls back to the defaults.");
         }
 
-        // ------------------------------------------------------------ critical workflow coverage (no known defect)
 
         [TestMethod]
         public void AccountList_SavesAtomicallyAndRoundTrips()
@@ -291,13 +263,13 @@ namespace Epic_Games_Account_Switcher_Tests
                 new Account("acc1", "Main") { Email = "main@example.test", Description = "d1" },
                 new Account("acc2", "Alt")
             });
-            AccountService.SaveAccounts(AccountService.GetAccounts()); // second save replaces the existing file
+            AccountService.SaveAccounts(AccountService.GetAccounts());
 
             var loaded = AccountService.GetAccounts();
             CollectionAssert.AreEqual(new[] { "acc1", "acc2" }, loaded.Select(a => a.Id).ToArray(), "Order is kept.");
             Assert.AreEqual("main@example.test", loaded[0].Email);
             Assert.AreEqual("Unknown Email", loaded[1].Email, "Missing values are normalized.");
-            var leftovers = Directory.GetFiles(Eg, "accounts.json.*").Select(Path.GetFileName).Where(n => n != "accounts.json").ToArray(); // Windows "x.*" also matches "x"
+            var leftovers = Directory.GetFiles(Eg, "accounts.json.*").Select(Path.GetFileName).Where(n => n != "accounts.json").ToArray();
             Assert.AreEqual(0, leftovers.Length, "No .tmp_/.bak_ leftovers after saving: " + string.Join(", ", leftovers));
         }
 
@@ -314,7 +286,7 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.IsTrue(File.Exists(copy) && File.ReadAllText(copy) == garbage, "A byte-identical safety copy exists.");
             Assert.IsNull(AccountService.TakeAccountsLoadProblem(), "The problem is reported once.");
 
-            AccountService.GetAccounts(); // same unreadable file again: no second copy
+            AccountService.GetAccounts();
             Assert.AreEqual(1, Directory.GetFiles(Eg, "accounts.json.unreadable_*").Length, "One safety copy per damaged file version.");
         }
 
@@ -331,7 +303,7 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.IsFalse(Directory.Exists(Path.Combine(Eg, "acc1")));
             Assert.IsTrue(Directory.Exists(Path.Combine(Eg, "acc2", "Config")));
 
-            AccountService.DeleteAccount("does-not-exist"); // no-op, no throw
+            AccountService.DeleteAccount("does-not-exist");
             Assert.AreEqual(1, AccountService.GetAccounts().Count);
         }
 
@@ -401,7 +373,6 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.IsTrue(AccountService.SessionOperationLock.CurrentCount == 1, "The session lock is released.");
         }
 
-        // ------------------------------------------------------------ helpers
 
         private static void AssertThrowsAny(Action action, string message)
         {

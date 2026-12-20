@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -6,6 +6,8 @@ using Newtonsoft.Json;
 
 namespace Epic_Games_Account_Switcher_Globals
 {
+    public enum AfterSwitchAction { StayOpen, Minimize, Close }
+
     public class AppSettings
     {
         private static AppSettings _instance;
@@ -27,7 +29,6 @@ namespace Epic_Games_Account_Switcher_Globals
             }
         }
 
-        // Replace: Newtonsoft would otherwise ADD the saved entries to this default list, growing the file on every load/save (QA #4).
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
         public List<string> RegistryKeysToSwap { get; set; } = new List<string>
         {
@@ -40,7 +41,18 @@ namespace Epic_Games_Account_Switcher_Globals
         };
 
         public bool PromptOnUnsavedLogin { get; set; } = true;
-        public bool CloseOnceLaunched { get; set; } = false;
+        private AfterSwitchAction? _afterSwitch;
+        public AfterSwitchAction AfterSwitch
+        {
+            get => _afterSwitch ?? AfterSwitchAction.Minimize;
+            set => _afterSwitch = Enum.IsDefined(value) ? value : AfterSwitchAction.Minimize;
+        }
+
+        [JsonProperty("CloseOnceLaunched")]
+        private bool LegacyCloseOnceLaunched
+        {
+            set => _afterSwitch ??= value ? AfterSwitchAction.Close : AfterSwitchAction.Minimize;
+        }
         public bool OpenEpicLauncherOnStartup { get; set; } = false;
         public int ModernAuthBlobMaxAgeDays { get; set; } = 30;
         public bool MinimizeToTray { get; set; } = false;
@@ -54,10 +66,6 @@ namespace Epic_Games_Account_Switcher_Globals
 
         public bool ExperimentalLauncherFrame { get; set; } = false;
 
-        /// <summary>
-        /// On: after a switch Epic Games Launcher reopens with the window size and position it had just before the switch,
-        /// for every account. Off: each account brings back its own saved launcher window size and position.
-        /// </summary>
         public bool KeepLauncherWindowPlacement { get; set; } = true;
 
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
@@ -91,7 +99,6 @@ namespace Epic_Games_Account_Switcher_Globals
             }
         }
 
-        /// <summary>Reads settings JSON exactly as <see cref="LoadSettings"/> does (lists replaced, not appended; values cleaned).</summary>
         public static AppSettings FromJson(string json)
         {
             var settings = JsonConvert.DeserializeObject<AppSettings>(json);
@@ -99,10 +106,6 @@ namespace Epic_Games_Account_Switcher_Globals
             return settings;
         }
 
-        /// <summary>
-        /// Repairs loaded values: no duplicate list entries (files written by versions with the list-growth bug shrink on the
-        /// next save), the default registry keys when the list is missing, and a zoom inside the supported range.
-        /// </summary>
         private static void Normalize(AppSettings s)
         {
             s.RegistryKeysToSwap = s.RegistryKeysToSwap == null

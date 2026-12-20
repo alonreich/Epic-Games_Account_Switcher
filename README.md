@@ -26,7 +26,7 @@ Switch accounts instantly from a stunning, responsive dashboard without ever re-
 ## 🔥 Key Features
 
 - **Instant Atomic Switching**: One-click profile hopping via a highly polished WPF dashboard.
-- **Direct Fast Login**: *[NEW]* Rapidly add new accounts by signing in directly through our secure embedded UI without opening the Epic Launcher.
+- **Guided Sign-In**: Add accounts by signing in once. With the new Epic Games Launcher (December 2026) you sign in inside the launcher and the app saves it the moment you are signed in; with the previous launcher a secure built-in sign-in window is used.
 - **Intelligent Usage Tracking**: Analyzes and visualizes your account usage patterns with dynamic activity heat, switch counts, and last-played timestamps.
 - **Zero-Friction Capture**: Seamlessly intercepts active unrecorded Epic sessions in real-time, suggesting 1-tap profile creation.
 - **Disaster Recovery**: Employs streaming-cipher encrypted `.egbackup` exports to safely port your isolated sessions across hardware.
@@ -59,6 +59,14 @@ Use Windows *Settings → Apps*. By default your saved accounts are **kept**, so
 3. Log into the Epic Games Launcher manually one final time.
 4. Return to the Switcher to instantly capture the active session.
 5. You are now free to swap seamlessly from the dashboard.
+
+## 🆕 The new Epic Games Launcher (December 2026)
+
+Epic replaced its launcher with a new one that keeps its sign-in in a different place and can no longer take a sign-in from outside. The app supports it:
+
+- **Accounts saved before the new launcher need one sign-in each.** The new launcher can't use sign-ins saved for the old one. Click the account's card: Epic opens its sign-in page in your browser, the app enters the e-mail and password saved on the card (Chrome and Edge), you complete Epic's verification, and the app saves the new sign-in by itself. The same happens when Epic ends a saved sign-in later. The app never asks for your 2FA code.
+- **ADD ACCOUNT → Sign In to Another** restarts Epic Games Launcher on its sign-in page; sign in there and the app saves the account. Cancel puts the previous sign-in back.
+- **Avoid "Sign out" inside Epic Games Launcher** for a saved account: signing out can end that sign-in at Epic, and then its saved copy stops working too. Switch with the app instead.
 
 ## 🛠 Developer & Compilation
 

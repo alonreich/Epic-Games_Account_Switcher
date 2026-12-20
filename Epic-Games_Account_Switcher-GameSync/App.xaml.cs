@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -8,10 +8,6 @@ using Epic_Games_Account_Switcher_Globals;
 
 namespace Epic_Games_Account_Switcher_GameSync
 {
-    /// <summary>
-    /// Add-on entry point. The switcher starts it with its own --user-data / --log-dir (and --dev), so both read the same
-    /// saved accounts. One instance per mode.
-    /// </summary>
     public partial class App : Application
     {
         private static Mutex _mutex;
@@ -27,11 +23,9 @@ namespace Epic_Games_Account_Switcher_GameSync
             var dev = Array.Exists(e.Args, a => string.Equals(a, "--dev", StringComparison.OrdinalIgnoreCase));
             IsDevMode = dev;
 
-            // Test hook: --selftest <image.png> <rows.json> reads a picture with the real OCR + parser and exits (no window).
             var selfTest = Array.FindIndex(e.Args, a => string.Equals(a, "--selftest", StringComparison.OrdinalIgnoreCase));
             if (selfTest >= 0 && e.Args.Length > selfTest + 2) { Shutdown(SelfTest.Run(e.Args[selfTest + 1], e.Args[selfTest + 2])); return; }
 
-            // Developer tool: --probe <out folder> <steps...> (see Probe).
             var probe = Array.FindIndex(e.Args, a => string.Equals(a, "--probe", StringComparison.OrdinalIgnoreCase));
             if (probe >= 0 && e.Args.Length > probe + 1) { Shutdown(Probe.Run(e.Args[probe + 1], e.Args.Skip(probe + 2).ToArray())); return; }
 
@@ -41,7 +35,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             var fixHere = Array.FindIndex(e.Args, a => string.Equals(a, "--fix-here", StringComparison.OrdinalIgnoreCase));
             if (fixHere >= 0 && e.Args.Length > fixHere + 4) { Shutdown(Probe.FixHere(e.Args[fixHere + 1], e.Args[fixHere + 2], e.Args[fixHere + 3], e.Args[fixHere + 4])); return; }
 
-            // Developer check: --overlay-demo <seconds> [visible] shows the status panel and tests that screen capture skips it.
             var overlayDemo = Array.FindIndex(e.Args, a => string.Equals(a, "--overlay-demo", StringComparison.OrdinalIgnoreCase));
             if (overlayDemo >= 0 && e.Args.Length > overlayDemo + 1 && int.TryParse(e.Args[overlayDemo + 1], out var demoSeconds))
             {
@@ -55,7 +48,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             var showEventName = ShowEventName + (dev ? ".DEV" : "");
             if (!createdNew)
             {
-                // Already open (maybe behind other windows): bring that window to the front instead of doing nothing.
                 try { if (EventWaitHandle.TryOpenExisting(showEventName, out var ev)) using (ev) ev.Set(); }
                 catch (Exception ex) { Globals.WriteToLog("[GAMESYNC] Could not signal the open window", ex); }
                 Shutdown(0);
@@ -73,7 +65,6 @@ namespace Epic_Games_Account_Switcher_GameSync
         private const string ShowEventName = "Local\\EpicGamesAccountSwitcher.GameSync.ShowRequest";
         private static EventWaitHandle _showEvent;
 
-        /// <summary>Same pattern as the switcher's ShowRequest: a second start sets the event, this instance shows its window.</summary>
         private void StartShowRequestListener(string name)
         {
             try { _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, name); }
@@ -104,12 +95,11 @@ namespace Epic_Games_Account_Switcher_GameSync
         }
     }
 
-    /// <summary>{local:T 'English text'}: localized XAML text (same as the switcher's TExtension).</summary>
     public class TExtension : MarkupExtension
     {
         public TExtension() { }
         public TExtension(string text) { Text = text; }
         [ConstructorArgument("text")] public string Text { get; set; }
-        public override object ProvideValue(IServiceProvider serviceProvider) => L.T(Text ?? ""); // extractor: passthrough
+        public override object ProvideValue(IServiceProvider serviceProvider) => L.Lookup(Text);
     }
 }

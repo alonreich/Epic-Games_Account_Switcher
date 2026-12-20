@@ -1,4 +1,4 @@
-using Epic_Games_Account_Switcher_Globals;
+﻿using Epic_Games_Account_Switcher_Globals;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Epic_Games_Account_Switcher_Tests
@@ -6,7 +6,6 @@ namespace Epic_Games_Account_Switcher_Tests
     [TestClass]
     public class LauncherWindowPlacementTests
     {
-        // Shape of the value Epic Games Launcher writes to [WindowSettings] MainLauncherWindow.
         private const string Stored = "WindowRect=\"Left=-1900.000 Top=49.000 Right=-130.000 Bottom=939.000\",ScreenRect=\"Left=-1920.000 Top=0.000 Right=1920.000 Bottom=1080.000\",ScreenDPI=1.000000,IsMaximised=\"false\",IsMinimised=\"true\",CurrentWindowSize=\"X=1770.000 Y=890.000\"";
 
         [TestMethod]

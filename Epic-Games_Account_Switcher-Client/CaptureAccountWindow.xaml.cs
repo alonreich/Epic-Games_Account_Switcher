@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -41,12 +41,9 @@ namespace Epic_Games_Account_Switcher_Client
         private bool _enforceStrictRequiredFields;
         private bool _submitAttempted;
         private readonly HashSet<string> _touchedFields = new HashSet<string>();
-        // Read once per dialog: duplicate checks must not hit the disk on every keystroke.
         private readonly List<Account> _otherAccounts;
-        // What the dialog opened with, to tell whether closing would lose anything.
         private readonly string _initialName, _initialEmail, _initialDescription, _initialPassword, _initialImage;
         private DispatcherTimer _copiedTimer;
-        // Switching never needs the email (it is only shown on the card), so it is optional: a guessed email is worse than none.
         public string EmailLabel => L.T("Email (optional)");
         public bool IsEmailRequired => false;
         public string DialogTitle => _enforceStrictRequiredFields ? L.T("ADD ACCOUNT") : L.T("EDIT ACCOUNT");
@@ -62,7 +59,6 @@ namespace Epic_Games_Account_Switcher_Client
             catch (Exception ex) { Globals.WriteToLog("Could not read saved accounts for name checks", ex); _otherAccounts = new List<Account>(); }
             AccountName = blankIdentityInputs ? "" : NormalizeDetectedField(name);
             AccountDescription = desc ?? "";
-            // A detected email that another saved account already uses is a leftover of that account: never prefill it.
             AccountEmail = blankIdentityInputs ? ""
                 : enforceStrictRequiredFields ? IdentityRules.FilterDetectedEmail(email, _targetAccountId, _otherAccounts) ?? ""
                 : NormalizeDetectedField(email);
@@ -91,7 +87,6 @@ namespace Epic_Games_Account_Switcher_Client
 
         private void Field_LostKeyboardFocus(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e)
         {
-            // Show a field's error only after the user has left it (or tried to save), not while the form is still empty.
             var property = ReferenceEquals(sender, AccountNameInput) ? nameof(AccountName) : ReferenceEquals(sender, AccountEmailInput) ? nameof(AccountEmail) : null;
             if (property == null || !_touchedFields.Add(property)) return;
             OnPropertyChanged(property);
@@ -236,7 +231,6 @@ namespace Epic_Games_Account_Switcher_Client
             AccountName = (AccountName ?? "").Trim();
             AccountEmail = (AccountEmail ?? "").Trim();
 
-            // Errors are shown inline under each field; move the cursor to the first one.
             if (!string.IsNullOrEmpty(GetValidationError(nameof(AccountName))))
             {
                 AccountNameInput.Focus();
@@ -265,7 +259,6 @@ namespace Epic_Games_Account_Switcher_Client
                 || !string.Equals(ProfileImagePath ?? "", _initialImage, StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>Esc, CANCEL and Alt+F4 all end here: typed changes are never thrown away without asking.</summary>
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
             base.OnClosing(e);

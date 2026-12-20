@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -9,16 +9,11 @@ using Epic_Games_Account_Switcher_Globals;
 
 namespace Epic_Games_Account_Switcher_Client
 {
-    /// <summary>A photo the app refuses for a reason written for the user (too large, too small).</summary>
     public sealed class PhotoRejectedException : Exception
     {
         public PhotoRejectedException(string message) : base(message) { }
     }
 
-    /// <summary>
-    /// Lets the user place an uploaded photo inside the round avatar frame (drag to move, wheel/slider/keys to zoom),
-    /// with live previews, and produces a square 512x512 JPEG. The photo always covers the whole circle.
-    /// </summary>
     public partial class ImageCropWindow : Window
     {
         private const double Viewport = 320;
@@ -52,7 +47,6 @@ namespace Epic_Games_Account_Switcher_Client
             Loaded += (s, e) => CropFrame.Focus();
         }
 
-        /// <summary>Asks for an image file, lets the user crop it and saves it to the avatar collection. Returns the saved path or null.</summary>
         public static string PickCropAndSave(Window owner)
         {
             var dialog = new Microsoft.Win32.OpenFileDialog
@@ -90,7 +84,6 @@ namespace Epic_Games_Account_Switcher_Client
             }
         }
 
-        /// <summary>Loads a photo upright (camera rotation applied) and no larger than needed.</summary>
         private static BitmapSource LoadPhoto(string path)
         {
             if (new FileInfo(path).Length > MaxFileBytes) throw new PhotoRejectedException(L.T("This photo is larger than 40 MB. Please pick a smaller one."));
@@ -142,7 +135,6 @@ namespace Epic_Games_Account_Switcher_Client
             Canvas.SetTop(CropImage, _offsetY);
         }
 
-        /// <summary>Zooms keeping the photo point under <paramref name="anchor"/> (viewport coordinates) in place.</summary>
         private void ZoomTo(double zoom, Point anchor)
         {
             zoom = Math.Max(ZoomSlider.Minimum, Math.Min(ZoomSlider.Maximum, zoom));
@@ -179,7 +171,7 @@ namespace Epic_Games_Account_Switcher_Client
             _dragStart = e.GetPosition(CropFrame);
             _dragOffsetX = _offsetX;
             _dragOffsetY = _offsetY;
-            e.Handled = true; // the crop area moves the photo, not the window
+            e.Handled = true;
         }
 
         private void Crop_MouseMove(object sender, MouseEventArgs e)
@@ -231,10 +223,8 @@ namespace Epic_Games_Account_Switcher_Client
             }
         }
 
-        /// <summary>Encodes the square behind the circle as a 512x512 JPEG.</summary>
         private byte[] RenderCrop()
         {
-            // Square that sits behind the circle, in source pixels.
             var size = Viewport / _scale;
             var x = Math.Max(0, -_offsetX / _scale);
             var y = Math.Max(0, -_offsetY / _scale);
@@ -247,7 +237,7 @@ namespace Epic_Games_Account_Switcher_Client
             RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.HighQuality);
             using (var dc = visual.RenderOpen())
             {
-                dc.DrawRectangle(Brushes.Black, null, new Rect(0, 0, OutputSize, OutputSize)); // transparent PNG areas become black, not random
+                dc.DrawRectangle(Brushes.Black, null, new Rect(0, 0, OutputSize, OutputSize));
                 dc.DrawImage(cropped, new Rect(0, 0, OutputSize, OutputSize));
             }
             var bitmap = new RenderTargetBitmap(OutputSize, OutputSize, 96, 96, PixelFormats.Pbgra32);

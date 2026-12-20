@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -8,31 +8,22 @@ using Epic_Games_Account_Switcher_Globals;
 
 namespace Epic_Games_Account_Switcher_GameSync
 {
-    /// <summary>How fast FIX IN GAME works. Only the waits between steps change; every step still reads the screen first.</summary>
     public enum FixSpeed { Safer, Normal, Faster }
 
     public static class FixSpeeds
     {
-        /// <summary>Multiplies the navigator's waits. Faster still waits for every screen it checks (user decision 2026-12-07).</summary>
         public static double Factor(FixSpeed speed) => speed == FixSpeed.Safer ? 1.6 : speed == FixSpeed.Faster ? 0.6 : 1.0;
 
         public static FixSpeed Parse(string text) => Enum.TryParse<FixSpeed>(text, true, out var s) ? s : FixSpeed.Normal;
     }
 
-    /// <summary>
-    /// A named set of wanted Fortnite settings, kept and edited in the app (offline). Every account that uses the set is
-    /// fixed to match it. Values use the settings file's own form (see <see cref="ClientSettingsFile"/>).
-    /// </summary>
     public sealed class SettingsSet
     {
         public string Id { get; set; }
         public string Name { get; set; }
-        /// <summary>The account it was first copied from (for the user's information only).</summary>
         public string CopiedFrom { get; set; }
         public DateTime UpdatedUtc { get; set; }
-        /// <summary>Setting key → wanted value.</summary>
         public Dictionary<string, string> Values { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
-        /// <summary>Settings marked "leave alone": fixing never changes them on any account that uses this set.</summary>
         public List<string> LeaveAlone { get; set; } = new List<string>();
 
         public bool IsLeftAlone(string key) => LeaveAlone.Contains(key, StringComparer.Ordinal);
@@ -44,17 +35,12 @@ namespace Epic_Games_Account_Switcher_GameSync
         }
     }
 
-    /// <summary>
-    /// All settings sets, which set each account uses, and the chosen speed. Saved as
-    /// &lt;user data&gt;\GameSync\settings-sets.json (part of the app's backups).
-    /// </summary>
     public sealed class SettingsSetStore
     {
         public const string FileName = "settings-sets.json";
 
         public int Version { get; set; } = 1;
         public List<SettingsSet> Sets { get; set; } = new List<SettingsSet>();
-        /// <summary>Account id → set id.</summary>
         public Dictionary<string, string> Assignments { get; set; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public string Speed { get; set; } = nameof(FixSpeed.Normal);
 
@@ -71,7 +57,6 @@ namespace Epic_Games_Account_Switcher_GameSync
                 s.Name = string.IsNullOrWhiteSpace(s.Name) ? "Set" : s.Name;
             }
             store.Assignments = new Dictionary<string, string>(store.Assignments ?? new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase);
-            // An account pointing at a set that is gone uses no set.
             foreach (var gone in store.Assignments.Where(a => store.Find(a.Value) == null).Select(a => a.Key).ToList()) store.Assignments.Remove(gone);
             return store;
         }
@@ -87,7 +72,6 @@ namespace Epic_Games_Account_Switcher_GameSync
 
         public SettingsSet Find(string id) => id == null ? null : Sets.FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.Ordinal));
 
-        /// <summary>The set an account uses; null when none is chosen.</summary>
         public SettingsSet SetFor(string accountId) =>
             accountId != null && Assignments.TryGetValue(accountId, out var id) ? Find(id) : null;
 
@@ -98,7 +82,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             else Assignments[accountId] = setId;
         }
 
-        /// <summary>A new set with every setting of <paramref name="from"/> (the user picks the account). Name made unique.</summary>
         public SettingsSet Create(string name, AccountReading from, DateTime nowUtc)
         {
             var set = new SettingsSet
@@ -125,7 +108,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             return true;
         }
 
-        /// <summary>Removes a set; accounts that used it use no set afterwards.</summary>
         public void Delete(string id)
         {
             Sets.RemoveAll(s => string.Equals(s.Id, id, StringComparison.Ordinal));
@@ -149,12 +131,10 @@ namespace Epic_Games_Account_Switcher_GameSync
         }
     }
 
-    /// <summary>The two key boxes of a keyboard action, as the settings file stores them ("W / Up", "- / X", "Not bound").</summary>
     public static class KeySlots
     {
         public const string Empty = "-";
 
-        /// <summary>Slot 1 and 2 (null = empty). Null when the value says nothing about the keys ("Game default").</summary>
         public static string[] Parse(string value)
         {
             if (value == null || value == ClientSettingsFile.GameDefault) return null;
@@ -182,10 +162,8 @@ namespace Epic_Games_Account_Switcher_GameSync
             return string.Equals(x[0], y[0], StringComparison.OrdinalIgnoreCase) && string.Equals(x[1], y[1], StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>The keys bound in a value (empty for none / game default).</summary>
         public static IEnumerable<string> Keys(string value) => (Parse(value) ?? new string[2]).Where(k => k != null);
 
-        /// <summary>"kbd|ESubGame::Athena|Jump" → "kbd|ESubGame::Athena|" (actions of the same game mode share keys).</summary>
         public static string ModePrefix(string key)
         {
             if (key == null || !key.StartsWith("kbd|", StringComparison.Ordinal)) return null;
@@ -194,13 +172,8 @@ namespace Epic_Games_Account_Switcher_GameSync
         }
     }
 
-    /// <summary>Pure logic of the sets: what an account must change, and editing rules. Unit-tested.</summary>
     public static class SetLogic
     {
-        /// <summary>
-        /// What one account must change to match <paramref name="set"/>: every setting the set has (and does not leave alone)
-        /// that <paramref name="canFix"/> allows and the account's reading shows differently. Missing in the reading = game default.
-        /// </summary>
         public static List<TodoItem> Todo(SettingsSet set, AccountReading reading, Func<string, bool> canFix = null)
         {
             var todo = new List<TodoItem>();
@@ -220,11 +193,6 @@ namespace Epic_Games_Account_Switcher_GameSync
         public static bool SameValue(string key, string a, string b) =>
             key != null && key.StartsWith("kbd|", StringComparison.Ordinal) ? KeySlots.Same(a, b) : SettingsCompare.Normalize(a) == SettingsCompare.Normalize(b);
 
-        /// <summary>
-        /// Puts <paramref name="keyName"/> in one box of an action (null clears the box). The same key is taken off every other
-        /// action of the same game mode in the set (user decision 2026-12-07: "clear the other"). Returns the keys of the
-        /// actions it was taken off.
-        /// </summary>
         public static List<string> AssignKey(SettingsSet set, string key, int slot, string keyName)
         {
             var cleared = new List<string>();
@@ -232,7 +200,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             set.Values.TryGetValue(key, out var current);
             var slots = KeySlots.Parse(current) ?? new string[2];
             slots[slot] = string.IsNullOrWhiteSpace(keyName) ? null : keyName;
-            // The same key twice on one action means nothing: keep it in the box just set.
             if (slots[0] != null && string.Equals(slots[0], slots[1], StringComparison.OrdinalIgnoreCase)) slots[1 - slot] = null;
             set.Values[key] = KeySlots.Format(slots);
             if (keyName == null) return cleared;
@@ -252,7 +219,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             return cleared;
         }
 
-        /// <summary>Keys of the same game mode bound to more than one action in the set (should not happen after editing).</summary>
         public static Dictionary<string, List<string>> Clashes(SettingsSet set)
         {
             var result = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
@@ -267,7 +233,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             return result;
         }
 
-        /// <summary>A number typed by the user as the game shows it ("55", "55.1%") → the file's value (÷ scale). Null when not a number.</summary>
         public static string FromShown(string typed, double? scale)
         {
             var n = InGameFix.ShownNumber(typed);
@@ -276,7 +241,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             return v.ToString("0.######", CultureInfo.InvariantCulture);
         }
 
-        /// <summary>A file value as the game shows it ("0.55" → "55.0%") when the scale is known, else the value itself.</summary>
         public static string ToShown(string fileValue, double? scale)
         {
             if (!scale.HasValue || !InGameFix.TryNumber(fileValue, out var v)) return fileValue;
@@ -284,35 +248,27 @@ namespace Epic_Games_Account_Switcher_GameSync
         }
     }
 
-    /// <summary>How the settings screen shows and edits a setting.</summary>
     public enum SettingKind { Toggle, Number, Choice, Keys, ViewOnly }
 
     public sealed class SettingInfo
     {
         public string Key { get; set; }
-        /// <summary>The game's tab ("MOUSE AND KEYBOARD").</summary>
         public string Tab { get; set; }
         public string Section { get; set; }
         public string Label { get; set; }
         public SettingKind Kind { get; set; }
-        /// <summary>Why it can only be looked at (Kind = ViewOnly).</summary>
         public string ViewOnlyReason { get; set; }
-        /// <summary>Shown value = file value × scale (sliders shown in %), when known.</summary>
         public double? Scale { get; set; }
-        /// <summary>True when the label is the game's own (built in or learned while fixing).</summary>
         public bool IsGameName { get; set; }
     }
 
-    /// <summary>Where a setting lives in the game's menus and how it can be edited. Pure, unit-tested.</summary>
     public static class SettingCatalog
     {
         public const string VideoTab = "VIDEO";
         public const string OtherModesTab = "OTHER MODES";
 
-        /// <summary>The tabs in the game's order, then the extra groups (other modes).</summary>
         public static IReadOnlyList<string> TabOrder => InGameFix.Tabs.Where(t => t != InGameFix.NeverOpenTab).Concat(new[] { OtherModesTab }).ToList();
 
-        /// <param name="sampleValue">A value seen for this setting (any account), to tell its kind when this one is "Game default".</param>
         public static SettingInfo Describe(string key, string label, string section, string value, string sampleValue, LearnedMap learned)
         {
             key = key ?? "";
@@ -357,7 +313,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             return info;
         }
 
-        /// <summary>True when FIX IN GAME can change this setting (anything not view only).</summary>
         public static bool CanFix(string key, string value, string sampleValue, LearnedMap learned) =>
             Describe(key, null, null, value, sampleValue, learned).Kind != SettingKind.ViewOnly;
 
@@ -368,12 +323,10 @@ namespace Epic_Games_Account_Switcher_GameSync
             return order.Count;
         }
 
-        /// <summary>"MOUSE AND KEYBOARD" → "Mouse and Keyboard" style title for headings.</summary>
         public static string TabTitle(string tab) =>
             string.IsNullOrEmpty(tab) ? tab
                 : Regex.Replace(CultureInfo.InvariantCulture.TextInfo.ToTitleCase(tab.ToLowerInvariant()), @"\b(And|Ui)\b", m => m.Value == "And" ? "and" : "UI");
 
-        /// <summary>True when every word of <paramref name="search"/> is in the label, section, tab or value.</summary>
         public static bool Matches(string search, params string[] fields)
         {
             if (string.IsNullOrWhiteSpace(search)) return true;

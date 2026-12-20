@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -7,14 +7,12 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Epic_Games_Account_Switcher_Tests
 {
-    /// <summary>Game settings compare (#10): parsing what PaddleOCR read, merging readings and comparing accounts.</summary>
     [TestClass]
     public class GameSyncTests
     {
         private static OcrBox B(string text, double x, double y, float score = 0.99f, double w = 0, double h = 28)
             => new OcrBox(text, x, y, w > 0 ? w : Math.Max(12, text.Length * 14), h, score);
 
-        /// <summary>Real PaddleOCR (PP-OCRv5) output for a 1080p Video-tab-like screen, noise included.</summary>
         private static List<OcrBox> VideoScreen(string windowMode = "Windowed Fullscreen", string preset = "Epic") => new List<OcrBox>
         {
             B("DISPLAY", 381, 168, 0.96f),
@@ -44,7 +42,6 @@ namespace Epic_Games_Account_Switcher_Tests
         [TestMethod]
         public void Parser_DropsArrowsMisreadAsLetters()
         {
-            // Real PP-OCRv5 misread seen in the self-test: the ">" after the value came back as "V".
             Assert.AreEqual("1920x1080 16:9", VideoTabParser.TrimArrowLookalikes("1920x1080 16:9 V"));
             Assert.AreEqual("Epic", VideoTabParser.TrimArrowLookalikes("( Epic )"));
             Assert.AreEqual("V", VideoTabParser.TrimArrowLookalikes("V"), "A value that is only one letter stays.");
@@ -57,12 +54,10 @@ namespace Epic_Games_Account_Switcher_Tests
         [TestMethod]
         public void Parser_IgnoresOtherScreens()
         {
-            // Audio tab / lobby: no Video labels -> nothing is read.
             var audio = new List<OcrBox> { B("SOUND", 380, 170), B("MUSIC VOLUME", 430, 234), B("50", 1100, 234), B("VOICE CHAT", 420, 294), B("On", 1100, 294) };
             Assert.IsFalse(VideoTabParser.IsVideoTab(audio));
             Assert.AreEqual(0, VideoTabParser.Parse(audio).Count);
             Assert.AreEqual(0, VideoTabParser.Parse(null).Count);
-            // Only two Video labels visible: not sure enough.
             Assert.IsFalse(VideoTabParser.IsVideoTab(new[] { B("VSYNC", 370, 354), B("RESOLUTION", 413, 294) }));
         }
 
@@ -115,7 +110,6 @@ namespace Epic_Games_Account_Switcher_Tests
         [TestMethod]
         public void Compare_TieHasNoMajority_TwoAccountStarterTest()
         {
-            // Starter test is two accounts: any difference is a tie.
             var diffs = SettingsCompare.Compare(new[] { Read("playerA", ("WINDOW MODE", "Fullscreen")), Read("playerB", ("WINDOW MODE", "Windowed Fullscreen")) });
             Assert.AreEqual(1, diffs.Count);
             Assert.IsFalse(diffs[0].HasMajority);

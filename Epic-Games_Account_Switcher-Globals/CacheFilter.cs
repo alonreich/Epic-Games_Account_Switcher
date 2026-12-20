@@ -1,19 +1,14 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 
 namespace Epic_Games_Account_Switcher_Globals
 {
-    /// <summary>
-    /// Recognises throw-away browser cache inside Epic's embedded Chromium profiles (launcher "WebCaches", the overlay
-    /// "BrowserCache" and the EOS "UI Helper"). That cache is often 90% of a saved profile and is rebuilt automatically, so profiles and backups skip it.
-    /// Sign-in state (Cookies, Local Storage, IndexedDB, Session Storage) is never matched and is always kept.
-    /// </summary>
     public static class CacheFilter
     {
         private static readonly HashSet<string> BrowserRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "WebCaches", "BrowserCache", "UI Helper"
+            "WebCaches", "BrowserCache", "UI Helper", "EBWebView"
         };
 
         private static readonly HashSet<string> DisposableFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -22,10 +17,11 @@ namespace Epic_Games_Account_Switcher_Globals
             "GrShaderCache", "ShaderCache", "CacheStorage", "ScriptCache", "blob_storage", "Crashpad",
             "component_crx_cache", "CertificateRevocation", "OnDeviceHeadSuggestModel", "OptimizationHints",
             "optimization_guide_model_store", "hyphen-data", "ZxcvbnData", "Crowd Deny", "SafetyTips",
-            "Subresource Filter", "PKIMetadata", "AutofillStates", "segmentation_platform", "BrowserMetrics"
+            "Subresource Filter", "PKIMetadata", "AutofillStates", "segmentation_platform", "BrowserMetrics",
+            "GPUPersistentCache", "WidevineCdm", "MEIPreload", "Speech Recognition", "extensions_crx_cache",
+            "Trust Protection Lists", "TrustTokenKeyCommitments", "OriginTrials", "AutoLaunchProtocolsComponent"
         };
 
-        /// <summary>True when <paramref name="path"/> (file or folder, absolute) is disposable browser cache.</summary>
         public static bool IsDisposable(string path)
         {
             if (string.IsNullOrWhiteSpace(path)) return false;
@@ -44,7 +40,6 @@ namespace Epic_Games_Account_Switcher_Globals
             return false;
         }
 
-        /// <summary>Deletes disposable cache folders below <paramref name="root"/>. Returns the bytes freed.</summary>
         public static long PruneDisposable(string root)
         {
             long freed = 0;

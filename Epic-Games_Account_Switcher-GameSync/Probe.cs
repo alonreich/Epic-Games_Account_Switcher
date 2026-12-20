@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -10,23 +10,8 @@ using OpenCvSharp;
 
 namespace Epic_Games_Account_Switcher_GameSync
 {
-    /// <summary>
-    /// Developer tool (Debug add-on only): --probe &lt;out folder&gt; &lt;steps…&gt; runs steps against the running game and exits.
-    /// Used to learn the game's menus when a season changes them. Steps:
-    ///   focus | wait &lt;ms&gt; | key &lt;UnrealKey&gt; | click &lt;fx&gt; &lt;fy&gt; | scroll &lt;fx&gt; &lt;fy&gt; &lt;notches&gt; |
-    ///   shot &lt;name&gt; (PNG + OCR boxes JSON) | clicktext &lt;text&gt;
-    /// fx / fy are fractions (0..1) of the game window. Exit code 0 = all steps ran.
-    /// </summary>
     public static class Probe
     {
-        /// <summary>
-        /// --fix-here &lt;out folder&gt; &lt;key&gt; &lt;from&gt; &lt;to&gt;: runs the real fixer (navigate, APPLY, check in the file, put back)
-        /// for one setting on the game that is open now, for the account signed in to the launcher. Exit code 0 = fixed.
-        /// </summary>
-        /// <summary>
-        /// --fix-account &lt;out folder&gt; &lt;account id&gt; &lt;key&gt; &lt;to&gt;: the whole FIX IN GAME run for one setting of one saved
-        /// account (switch, start Fortnite, fix, check in the file, close, switch back). Fortnite must be closed. Exit 0 = fixed.
-        /// </summary>
         public static int FixAccount(string outDir, string accountId, string key, string to)
         {
             Directory.CreateDirectory(outDir);
@@ -51,7 +36,6 @@ namespace Epic_Games_Account_Switcher_GameSync
                 };
                 var results = System.Threading.Tasks.Task.Run(() => new FortniteFixer(false).RunAsync(work, Log, CancellationToken.None)).GetAwaiter().GetResult();
                 foreach (var r in results) Log("RESULT " + r.Key + ": " + r.Outcome + (string.IsNullOrEmpty(r.Detail) ? "" : " (" + r.Detail + ")"));
-                // No result = the setting already had that value: nothing to do is success.
                 return results.All(r => r.Outcome == FixOutcome.Fixed || r.Outcome == FixOutcome.AlreadyRight) ? 0 : 1;
             }
             catch (Exception ex) { Log("error " + ex); return 1; }
@@ -64,7 +48,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             void Log(string s) => File.AppendAllText(log, DateTime.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture) + " " + s + Environment.NewLine);
             try
             {
-                // The account the game itself signed in to (the launcher may have moved on to another one since).
                 var id = FortniteLog.Parse(FortniteLog.ReadText()).AccountId;
                 var acc = AccountService.GetAccounts().FirstOrDefault(a => string.Equals(a.Id, id, StringComparison.OrdinalIgnoreCase));
                 if (acc == null) { Log("The game is not signed in to a saved account."); return 2; }

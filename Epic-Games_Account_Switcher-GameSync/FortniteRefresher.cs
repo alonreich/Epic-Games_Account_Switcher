@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -10,7 +10,6 @@ using Epic_Games_Account_Switcher_Globals;
 
 namespace Epic_Games_Account_Switcher_GameSync
 {
-    /// <summary>A stop reason written for the user (localized). Any other exception is logged and shown generically.</summary>
     public sealed class PlainMessageException : InvalidOperationException
     {
         public PlainMessageException(string message) : base(message) { }
@@ -26,12 +25,6 @@ namespace Epic_Games_Account_Switcher_GameSync
         public string Detail { get; set; }
     }
 
-    /// <summary>
-    /// Fully automatic, account by account: switch the launcher to the account (the switcher's own switch code), start
-    /// Fortnite through the launcher, wait until the game's log says this account's settings were loaded from Epic's cloud
-    /// (which refreshes the local copy), close the game, then the next account. At the end the account that was signed in
-    /// before is put back. Reading the settings happens from the files afterwards. Nothing is typed or clicked in the game.
-    /// </summary>
     public sealed class FortniteRefresher
     {
         public static readonly string[] GameProcesses = { "FortniteClient-Win64-Shipping", "FortniteClient-Win64-Shipping_EAC_EOS", "FortniteClient-Win64-Shipping_EAC", "FortniteClient-Win64-Shipping_BE", "FortniteLauncher" };
@@ -46,7 +39,6 @@ namespace Epic_Games_Account_Switcher_GameSync
         public Task<List<RefreshResult>> RunAsync(IReadOnlyList<Account> accounts, Action<string> progress, CancellationToken ct) =>
             RunAsync(accounts, (Action<RunProgress>)(p => progress?.Invoke(p.Line)), ct);
 
-        /// <param name="report">Plain-language status and whole-run progress for the window (any thread).</param>
         public async Task<List<RefreshResult>> RunAsync(IReadOnlyList<Account> accounts, Action<RunProgress> report, CancellationToken ct)
         {
             var results = new List<RefreshResult>();
@@ -98,12 +90,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             }
         }
 
-        /// <summary>
-        /// Switches to the account, starts Fortnite and waits until the game has loaded this account's settings (and
-        /// finished any save that follows). Outcome Refreshed = the game is running, signed in to this account. The game is
-        /// left running: the caller closes it (<see cref="CloseGameAsync"/>).
-        /// </summary>
-        /// <param name="at">Optional: how far opening is, 0..1 (switching, starting, waiting for the sign-in, loaded).</param>
         internal static async Task<RefreshResult> OpenGameAsync(Account acc, Action<string> progress, CancellationToken ct, Action<double> at = null)
         {
             var result = new RefreshResult { AccountId = acc.Id, AccountName = acc.Name };
@@ -145,7 +131,6 @@ namespace Epic_Games_Account_Switcher_GameSync
                 if (fresh && log.SettingsFailed) { result.Outcome = RefreshOutcome.LoadFailed; return result; }
                 if (fresh && log.SettingsLoaded && string.Equals(log.AccountId, acc.Id, StringComparison.OrdinalIgnoreCase))
                 {
-                    // The game often saves the settings right after loading them (upgrades): let that finish first.
                     at?.Invoke(0.9);
                     progress(L.T("settings loaded, letting Fortnite finish saving…"));
                     await Task.Delay(8000, ct);
@@ -162,7 +147,6 @@ namespace Epic_Games_Account_Switcher_GameSync
                     return result;
                 }
                 if (sw.Elapsed > LoadTimeout) { result.Outcome = RefreshOutcome.TimedOut; return result; }
-                // Starting and signing in usually takes about 1-2 minutes: move along that, never past "loaded".
                 at?.Invoke(0.25 + 0.6 * Math.Min(1, sw.Elapsed.TotalSeconds / 120));
                 progress(gameSeen ? L.T("waiting for Fortnite to sign in… ({0}s)", (int)sw.Elapsed.TotalSeconds) : L.T("waiting for Fortnite to start… ({0}s)", (int)sw.Elapsed.TotalSeconds));
             }
@@ -184,7 +168,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             catch (Exception ex) { Globals.WriteToLog("[GAMESYNC] Could not read the signed-in account", ex); return null; }
         }
 
-        /// <summary>Starts Fortnite the normal way: through Epic Games Launcher's own link (as the Play button does).</summary>
         private static bool StartGame()
         {
             try
@@ -195,7 +178,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             catch (Exception ex) { Globals.WriteToLog("[GAMESYNC] Could not start Fortnite", ex); return false; }
         }
 
-        /// <summary>com.epicgames.launcher://apps/&lt;namespace&gt;:&lt;item&gt;:Fortnite from the launcher's install manifest.</summary>
         public static string LaunchUri()
         {
             var id = "Fortnite";
@@ -219,7 +201,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             return "com.epicgames.launcher://apps/" + Uri.EscapeDataString(id) + "?action=launch&silent=true";
         }
 
-        /// <summary>Asks the game window to close (like its X button), and waits for every Fortnite process to end.</summary>
         internal static async Task CloseGameAsync(Action<string> progress, CancellationToken ct)
         {
             if (!IsGameRunning()) return;
@@ -232,7 +213,6 @@ namespace Epic_Games_Account_Switcher_GameSync
                 {
                     try
                     {
-                        // Ask once, and once more after 30 s; end it only if it still runs after a minute.
                         if (asked == 0 || (asked == 1 && sw.Elapsed > TimeSpan.FromSeconds(30))) { if (p.CloseMainWindow()) asked++; }
                         else if (!forced && sw.Elapsed > TimeSpan.FromSeconds(60)) { Globals.WriteToLog("[GAMESYNC] Fortnite did not close by itself; ending it."); p.Kill(); forced = true; }
                     }

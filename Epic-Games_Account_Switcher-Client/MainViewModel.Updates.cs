@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
@@ -9,11 +9,6 @@ using Epic_Games_Account_Switcher_Globals;
 
 namespace Epic_Games_Account_Switcher_Client
 {
-    /// <summary>
-    /// In-app updates: quiet daily check at startup + manual "Check for updates".
-    /// The banner offers Update now / Later / Skip this version. Nothing is downloaded until the user clicks Update now,
-    /// and nothing is installed or restarted until the user confirms the verified download.
-    /// </summary>
     public partial class MainViewModel
     {
         private static readonly TimeSpan AutoCheckInterval = TimeSpan.FromHours(24);
@@ -81,7 +76,6 @@ namespace Epic_Games_Account_Switcher_Client
         public ICommand ViewReleaseNotesCommand => _viewReleaseNotesCommand ?? (_viewReleaseNotesCommand = new RelayCommand(OpenReleaseNotes, () => _availableUpdate != null));
         public ICommand CancelUpdateDownloadCommand => _cancelUpdateDownloadCommand ?? (_cancelUpdateDownloadCommand = new RelayCommand(() => _updateDownloadCts?.Cancel(), () => IsUpdateDownloading));
 
-        /// <summary>Fire-and-forget from window load. Never blocks the UI and stays silent on any failure.</summary>
         public async Task CheckForUpdatesOnStartupAsync()
         {
             try
@@ -199,7 +193,6 @@ namespace Epic_Games_Account_Switcher_Client
             catch (Exception ex)
             {
                 Globals.WriteToLog("[UPDATE] Download/verify failed", ex);
-                // Only UpdateService's own reasons (written for users) are shown; any other error text stays in the log.
                 var reason = ex is UpdateService.UpdateProblemException
                     ? ex.Message
                     : L.T("The update could not be downloaded. Check your internet connection and free disk space.");

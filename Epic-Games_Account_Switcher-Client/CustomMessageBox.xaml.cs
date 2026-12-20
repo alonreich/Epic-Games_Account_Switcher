@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -7,7 +7,6 @@ using System.Windows.Input;
 
 namespace Epic_Games_Account_Switcher_Client
 {
-    /// <summary>Danger = destructive confirmation: the primary button is styled as a warning and is NOT the default; Enter picks the safe choice.</summary>
     public enum MessageBoxVisualStyle { Neutral, Success, Error, Danger }
     public enum CustomDialogResult { None, Primary, Secondary, Cancel }
 
@@ -25,7 +24,6 @@ namespace Epic_Games_Account_Switcher_Client
             Title = title;
             Message.Text = message;
             System.Windows.Automation.AutomationProperties.SetHelpText(this, message ?? "");
-            // One button casing everywhere: dialog buttons are upper case like every other button in the app.
             ButtonOk.Content = Caps(primaryBtnText);
             bool hasSecondary = !string.IsNullOrEmpty(secondaryBtnText);
             bool hasCancel = !string.IsNullOrEmpty(cancelBtnText);
@@ -33,11 +31,9 @@ namespace Epic_Games_Account_Switcher_Client
             else { ButtonNo.Content = Caps(secondaryBtnText); ButtonNo.Visibility = Visibility.Visible; }
             if (!hasCancel) { ButtonCancel.Visibility = Visibility.Collapsed; }
             else { ButtonCancel.Content = Caps(cancelBtnText); ButtonCancel.Visibility = Visibility.Visible; }
-            // Error details are kept in the log only; every error dialog offers to show it.
             ButtonLogs.Visibility = style == MessageBoxVisualStyle.Error ? Visibility.Visible : Visibility.Collapsed;
             ButtonNo.IsCancel = hasSecondary && !hasCancel;
             ButtonCancel.IsCancel = hasCancel;
-            // A plain alert with only one button closes with Esc as well as Enter.
             ButtonOk.IsCancel = !hasSecondary && !hasCancel;
 
             Brush accent;
@@ -66,7 +62,7 @@ namespace Epic_Games_Account_Switcher_Client
             {
                 ButtonOk.Style = (Style)FindResource("DangerButton");
                 ButtonOk.IsDefault = false;
-                var safe = hasSecondary ? ButtonNo : ButtonCancel;
+                var safe = hasCancel ? ButtonCancel : ButtonNo;
                 safe.IsDefault = true;
                 Loaded += (s, e) => safe.Focus();
             }
@@ -123,7 +119,6 @@ namespace Epic_Games_Account_Switcher_Client
         }
         private void DragWindow(object sender, MouseButtonEventArgs e) { DialogWindowHelper.DragMove(this, e); }
 
-        /// <summary>Like standard Windows message boxes: Ctrl+C with nothing selected copies the title and the whole message.</summary>
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key != Key.C || Keyboard.Modifiers != ModifierKeys.Control || Message.SelectionLength > 0) return;
@@ -135,19 +130,12 @@ namespace Epic_Games_Account_Switcher_Client
         private void ButtonCancel_OnClick(object sender, RoutedEventArgs e) { Result = CustomDialogResult.Cancel; Close(); }
     }
 
-    /// <summary>Shared behaviour for the borderless dialogs: drag to move, and never larger than the screen.</summary>
     internal static class DialogWindowHelper
     {
-        /// <summary>The dashboard zoom the user chose (set by the main view model). Dialogs, the Settings popup and menus follow it when it is above 100%.</summary>
         public static double UiZoom { get; set; } = 1.0;
 
-        /// <summary>Zoom for dialogs, popups and menus: they grow with the dashboard zoom but are never shrunk below 100%.</summary>
         public static double PopupZoom => Math.Max(1.0, Math.Min(1.75, UiZoom));
 
-        /// <summary>
-        /// Caps the dialog at the work area of the screen its owner is on (content inside scrolls instead of going off-screen)
-        /// and applies the user's zoom to its content, reduced when the zoomed dialog would not fit that screen.
-        /// </summary>
         public static void FitToScreen(Window dialog)
         {
             dialog.SourceInitialized += (s, e) =>
@@ -184,7 +172,6 @@ namespace Epic_Games_Account_Switcher_Client
             var root = dialog.Content as FrameworkElement;
             if (root == null || zoom < 1.01) return;
 
-            // Natural (100%) size of the content, wrapped at the dialog's own maximum width.
             root.Measure(new Size(double.IsInfinity(dialog.MaxWidth) ? double.PositiveInfinity : dialog.MaxWidth, double.PositiveInfinity));
             var width = Math.Max(root.DesiredSize.Width, dialog.MinWidth);
             var height = Math.Max(root.DesiredSize.Height, dialog.MinHeight);
@@ -199,7 +186,6 @@ namespace Epic_Games_Account_Switcher_Client
             if (!double.IsInfinity(dialog.MaxHeight)) dialog.MaxHeight *= zoom;
         }
 
-        /// <summary>Moves the dialog when the user drags an empty area (controls handle their own clicks first).</summary>
         public static void DragMove(Window dialog, MouseButtonEventArgs e)
         {
             if (e.Handled || e.ChangedButton != MouseButton.Left || e.ButtonState != MouseButtonState.Pressed) return;

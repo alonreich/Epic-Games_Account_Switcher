@@ -1,4 +1,4 @@
-using Epic_Games_Account_Switcher_Globals;
+﻿using Epic_Games_Account_Switcher_Globals;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Epic_Games_Account_Switcher_Tests
@@ -23,7 +23,6 @@ namespace Epic_Games_Account_Switcher_Tests
         [TestMethod]
         public void T_KeepsTheCaseOfTheSourceText()
         {
-            // "Later" and "LATER" share one resource entry (resource names are case-insensitive).
             Assert.AreEqual("LATER", L.T("LATER"));
             Assert.AreEqual("Later", L.T("Later"));
         }

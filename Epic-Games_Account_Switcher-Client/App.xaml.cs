@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -13,24 +13,10 @@ using Microsoft.Win32;
 
 namespace Epic_Games_Account_Switcher_Client
 {
-    /// <summary>
-    /// App lifecycle + installer/uninstaller.
-    ///
-    /// INSTALL (two phases, see docs/RELEASING.md):
-    ///   1. User phase (runs as the signed-in user, never elevated): detect existing install, downgrade guard, ask
-    ///      Upgrade/Clean, gracefully close the running app, make + VERIFY a safety backup, then request elevation.
-    ///   2. Machine phase (elevated, started through the bootstrapper which extracts into an admin-only folder under
-    ///      Program Files): stage new files next to the old install, swap with directory renames, write the uninstall
-    ///      entry, roll back on any failure. Only after the machine phase succeeds does the user phase touch user data.
-    /// UNINSTALL: the user decides whether accounts are kept (default) or deleted (with a verified backup first).
-    /// No elevated code is ever executed from, or script files written to, a user-writable folder.
-    /// </summary>
     public partial class App
     {
         public static string StartPage = "";
-        /// <summary>Started by "Start with Windows": stay in the notification area and don't open Epic Games Launcher.</summary>
         public static bool StartedFromWindowsStartup { get; private set; }
-        /// <summary>Started with --dev (isolated dev data); passed on to add-ons.</summary>
         public static bool IsDevMode { get; private set; }
         private static Mutex _appMutex;
         private static EventWaitHandle _shutdownEvent;
@@ -39,7 +25,6 @@ namespace Epic_Games_Account_Switcher_Client
         private const string InstallerMutexName = "Global\\EpicSwitcherSetupMutex";
         private const string MsiMutexName = "Global\\_MSIExecute";
         public const string ShutdownEventName = "Local\\EpicGamesAccountSwitcher.ShutdownRequest";
-        // A second launch sets this so the running instance shows its window, even when it is hidden in the notification area.
         private const string ShowEventName = "Local\\EpicGamesAccountSwitcher.ShowRequest";
         private const string RegPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Epic-Games_Account_Switcher";
         private const string SettingsRegPath = @"Software\Epic-Games_Account_Switcher";
@@ -80,7 +65,6 @@ namespace Epic_Games_Account_Switcher_Client
             {
                 string err = ev.ExceptionObject.ToString();
                 Globals.WriteToLog("[FATAL_CRASH] " + err);
-                // Plain system dialog on purpose: it works from any thread while the app is terminating. Details stay in the log.
                 string logPath = null;
                 try { logPath = Globals.GetLogPath(); } catch { }
                 MessageBox.Show("Something went wrong and Epic Games Account Switcher has to close.\n\nYour saved accounts are not affected. Please restart the app." +
@@ -106,12 +90,9 @@ namespace Epic_Games_Account_Switcher_Client
             }
 
             Globals.WriteToLog("APP_LAUNCH_CONTINUE Mode=" + (isDevMode ? "Dev" : "Normal"));
-            // Follow Windows contrast themes (and keep following while the app runs). --force-high-contrast is a test switch.
             ThemeManager.Initialize(HasArg(e.Args, "--force-high-contrast"));
             Globals.CreateDataFolder(false);
             Directory.SetCurrentDirectory(Globals.UserDataFolder);
-            // Only the single running instance may repair or clean shared data: a second launch during a switch or restore
-            // must not touch folders that are still in use.
             IsRunningAlready(isDevMode);
             AccountService.CleanOrphanedTempFolders();
             StartShowRequestListener(isDevMode);
@@ -119,8 +100,6 @@ namespace Epic_Games_Account_Switcher_Client
             UpdateService.CleanupOldDownloads();
             System.Threading.Tasks.Task.Run(() => EmbeddedLoginWindow.CleanupLeftoverProfiles());
             System.Threading.Tasks.Task.Run(() => AccountService.PruneSavedProfileCaches());
-            // Opening Epic Games Launcher (setting or frame mode) now happens in the background after the window is shown
-            // (MainWindow.StartLauncherAndDetectAsync), so the window appears at once instead of after up to ~16 seconds.
             StartedFromWindowsStartup = HasArg(e.Args, StartupRegistration.TrayArgument);
             try { var window = new MainWindow(); if (StartedFromWindowsStartup) window.StartHiddenInTray(); else window.Show(); } catch (Exception ex) { Globals.WriteToLog("[LAUNCH_ERROR]", ex); if (_appMutex != null) { try { _appMutex.Dispose(); } catch { } _appMutex = null; } Environment.Exit(1); }
         }
@@ -176,7 +155,6 @@ namespace Epic_Games_Account_Switcher_Client
 
         #region Graceful shutdown (setup asks the running app to finish its work and exit)
 
-        /// <summary>Listens for setup's shutdown request. Any in-progress account switch is allowed to finish first.</summary>
         private static void StartShutdownListener(bool devMode)
         {
             try
@@ -207,7 +185,6 @@ namespace Epic_Games_Account_Switcher_Client
             listener.Start();
         }
 
-        /// <summary>Asks a running app instance to close itself cleanly and waits for it (callers hard-stop afterwards as a last resort).</summary>
         private static void RequestRunningAppsToExit(Action<string> log, int timeoutSeconds = 90)
         {
             if (CountOwnedAppProcesses() == 0) { log?.Invoke("SYSTEM: The app is not running."); return; }
@@ -255,7 +232,6 @@ namespace Epic_Games_Account_Switcher_Client
             return count;
         }
 
-        /// <summary>Hard-stops any process running from the install folders (last resort after the graceful request).</summary>
         private static void KillOwnedProcesses(Action<string> log)
         {
             int me = Process.GetCurrentProcess().Id;
@@ -381,10 +357,6 @@ namespace Epic_Games_Account_Switcher_Client
             catch (Exception ex) { log?.Invoke("WARNING: Could not fully remove " + path + ": " + ex.Message); }
         }
 
-        /// <summary>
-        /// Removes a folder after this process exits, without writing any script file (nothing an unprivileged program could tamper with).
-        /// Only our own install / setup folders are accepted.
-        /// </summary>
         private static void ScheduleDirectoryDeleteAfterExit(string path, Action<string> log = null, int waitForPid = 0)
         {
             try
@@ -444,7 +416,6 @@ namespace Epic_Games_Account_Switcher_Client
             return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
         }
 
-        /// <summary>Creates a backup of all accounts and proves it can be read back. Returns null on success, or the failure reason.</summary>
         private static string CreateVerifiedBackup(string path, Action<string> log, out int profileCount)
         {
             profileCount = 0;
@@ -461,12 +432,10 @@ namespace Epic_Games_Account_Switcher_Client
                 try { if (File.Exists(path)) File.Delete(path); } catch { }
                 log?.Invoke("WARNING: Safety backup FAILED: " + ex.Message);
                 Globals.WriteToLog("[SETUP] Safety backup failed", ex);
-                // Shown in a dialog: plain words only; the details are in the log (VIEW LOGS).
                 return UserErrors.DescribeFileError(ex);
             }
         }
 
-        /// <summary>Keeps only the newest few automatic setup backups so the Downloads folder does not fill up.</summary>
         private static void RotateAutomaticBackups(string folder, string pattern, Action<string> log)
         {
             try
@@ -569,7 +538,6 @@ namespace Epic_Games_Account_Switcher_Client
             return list;
         }
 
-        /// <summary>Per-user shortcuts from older versions (now replaced by all-users shortcuts) are removed in the user's own context.</summary>
         private static void RemovePerUserShortcuts(Action<string> log)
         {
             var common = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -671,7 +639,6 @@ namespace Epic_Games_Account_Switcher_Client
             RunWithProgress("Epic Games Account Switcher - Setup", "Epic_Setup", log => RunUserPhase(o, log));
         }
 
-        /// <summary>Phase 1: runs as the signed-in user. Owns every decision and all user data.</summary>
         private static int RunUserPhase(InstallOptions o, Action<string> log)
         {
             var current = Globals.Version;
@@ -782,7 +749,6 @@ namespace Epic_Games_Account_Switcher_Client
             return ExitOk;
         }
 
-        /// <summary>Starts the elevated machine phase through the bootstrapper (which extracts into an admin-only folder).</summary>
         private static int RunElevatedMachinePhase(InstallOptions o, Action<string> log)
         {
             var launcher = !string.IsNullOrWhiteSpace(o.Bootstrapper) && File.Exists(o.Bootstrapper) ? o.Bootstrapper : CurrentProcessPath;
@@ -824,7 +790,6 @@ namespace Epic_Games_Account_Switcher_Client
             return ExitOk;
         }
 
-        /// <summary>Phase 2: elevated. Atomic, staged replacement of the program files with rollback. Never touches user data.</summary>
         private static int RunMachinePhase(InstallOptions o, Action<string> log)
         {
             using (var setupMutex = new Mutex(false, InstallerMutexName))
@@ -887,7 +852,10 @@ namespace Epic_Games_Account_Switcher_Client
                     if (hadPrevious && !TryMoveDirectory(targetDir, previous, log))
                     {
                         SafeDeleteDirectory(staging, null);
-                        throw new IOException("The current installation is locked by another program, so it could not be replaced. Nothing was changed. Close any program using it and try again.");
+                        var holders = FolderLockInfo.FindHolders(targetDir);
+                        throw new IOException("The current installation is locked by another program, so it could not be replaced. Nothing was changed. "
+                            + (holders.Count > 0 ? "Programs using it: " + string.Join(", ", holders) + ". " : "Close any File Explorer window or terminal open in that folder. ")
+                            + "Close any program using it and try again.");
                     }
                     if (!TryMoveDirectory(staging, targetDir, log))
                     {
@@ -961,11 +929,21 @@ namespace Epic_Games_Account_Switcher_Client
                 catch (Exception ex)
                 {
                     log("RETRY: Folder is in use (" + ex.Message + "). Attempt " + (i + 1) + "/6...");
+                    if (i == 0 || i == 5) LogFolderHolders(from, log);
                     KillOwnedProcesses(log);
                     Thread.Sleep(1000);
                 }
             }
             return false;
+        }
+
+        private static IReadOnlyList<string> LogFolderHolders(string folder, Action<string> log)
+        {
+            var holders = FolderLockInfo.FindHolders(folder);
+            log(holders.Count == 0
+                ? "LOCK: Windows reports no program with an open file there (a window or terminal open in that folder can still block it)."
+                : "LOCK: Held by " + string.Join(", ", holders) + ".");
+            return holders;
         }
 
         private static void EnsureFreeSpace(string targetDir, long neededBytes)
@@ -1124,7 +1102,6 @@ namespace Epic_Games_Account_Switcher_Client
             else log("CLEANUP: Saved accounts were kept in " + Globals.UserDataFolder);
             RemovePerUserShortcuts(log);
             try { Registry.CurrentUser.DeleteSubKeyTree(RegPath, false); } catch { }
-            // "Start with Windows" must not point at a removed program.
             if (StartupRegistration.Set(false, "")) log("CLEANUP: Removed the start-with-Windows entry (if any).");
             _progress.UpdateProgress(100);
             log("SUCCESS: Uninstall complete.");
@@ -1136,7 +1113,6 @@ namespace Epic_Games_Account_Switcher_Client
             return ExitOk;
         }
 
-        /// <summary>Elevated: removes program files, the Windows uninstall entry and all-users shortcuts. Never touches user data.</summary>
         private static int RunUninstallMachinePhase(Action<string> log)
         {
             using (var setupMutex = new Mutex(false, InstallerMutexName))
@@ -1163,8 +1139,6 @@ namespace Epic_Games_Account_Switcher_Client
 
                     log("FILESYSTEM: Removing program files...");
                     SafeDeleteDirectory(Globals.LegacyInstallDirectoryX86, log);
-                    // The uninstall window (and this process) may run from the install folder, so the folder is removed only
-                    // after they exit: deleting files earlier could pull assemblies out from under the still-open window.
                     if (IsPathUnder(CurrentProcessPath, Globals.InstallDirectory) || _keepPid != 0)
                         ScheduleDirectoryDeleteAfterExit(Globals.InstallDirectory, log, _keepPid != 0 ? _keepPid : Process.GetCurrentProcess().Id);
                     else SafeDeleteDirectory(Globals.InstallDirectory, log);

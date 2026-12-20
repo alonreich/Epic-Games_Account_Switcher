@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Automation;
@@ -12,7 +12,6 @@ namespace Epic_Games_Account_Switcher_Client
 {
     public partial class ProgressWindow : Window
     {
-        // Setup log lines start with a technical tag such as "CLEANUP:" or "WARNING:"; the friendly status line hides it.
         private static readonly Regex TagPrefix = new Regex(@"^[A-Z0-9_\-\[\] ]{2,24}:\s*", RegexOptions.Compiled);
 
         [DllImport("user32.dll")]
@@ -22,7 +21,6 @@ namespace Epic_Games_Account_Switcher_Client
             InitializeComponent();
             TitleLabel.Text = title.ToUpper();
             Title = title;
-            // Bring setup to the front once when it opens; never steal focus again while it runs.
             Loaded += (s, e) => { try { var h = new WindowInteropHelper(this).Handle; SetForegroundWindow(h); Activate(); } catch { } };
         }
         public void UpdateProgress(int val)

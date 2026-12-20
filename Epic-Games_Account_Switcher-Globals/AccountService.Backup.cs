@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
@@ -11,13 +11,6 @@ using Newtonsoft.Json;
 
 namespace Epic_Games_Account_Switcher_Globals
 {
-    /// <summary>
-    /// Encrypted backup, restore and verification.
-    /// File format "EGASBKP2" (unchanged, so every version can read every backup):
-    ///   magic | mode:int | iterations:int | salt | protectedKey | iv (each int length + bytes) | cipherLen:int | AES-256-CBC(zip) | HMAC-SHA256(all before it)
-    /// Backups are written in ONE streaming pass (files -> zip -> AES -> disk) with no temporary copies, and skip
-    /// throw-away browser cache (<see cref="CacheFilter"/>). Shipped avatars are referenced by name, uploaded photos are included.
-    /// </summary>
     public partial class AccountService
     {
         public enum BackupProtectionMode
@@ -43,12 +36,10 @@ namespace Epic_Games_Account_Switcher_Globals
         private const int BackupHmacBytes = 32;
         private const int BackupPasswordIterations = 150000;
         private const int BackupBufferBytes = 1024 * 1024;
-        /// <summary>Decrypted backups up to this size are handled in memory; larger (old, cache-heavy) ones use a temp file.</summary>
         private const long InMemoryBackupLimit = 64L * 1024 * 1024;
         private const string BackupSkinFolder = "Skin_Icons";
         private const string BackupCustomSkinFolder = "Skin_Icons/Custom";
 
-        /// <summary>The game settings add-on's sets file, and its name inside a backup.</summary>
         internal static string SettingsSetsPath => Path.Combine(Globals.UserDataFolder, "GameSync", "settings-sets.json");
         internal const string SettingsSetsEntry = "gamesync-settings-sets.json";
 
@@ -87,13 +78,11 @@ namespace Epic_Games_Account_Switcher_Globals
                         {
                             var settingsPath = Path.Combine(Globals.UserDataFolder, "appsettings.json");
                             if (AddFileToArchive(archive, settingsPath, "appsettings.json")) fileCount++;
-                            // The game settings add-on's "My settings" sets (user decision 2026-12-07: always in backups).
                             if (AddFileToArchive(archive, SettingsSetsPath, SettingsSetsEntry)) fileCount++;
 
                             foreach (var account in accounts)
                             {
                                 cancellationToken.ThrowIfCancellationRequested();
-                                // An unsafe id would read a folder outside EG into the backup; its list entry is still kept.
                                 if (!TryGetProfileFolder(account.Id, out var profile)) { Globals.WriteToLog("[BACKUP] Skipped the folder of an account with an unsafe id."); continue; }
                                 fileCount += AddFolderToArchive(archive, profile, account.Id, cancellationToken);
                             }
@@ -131,7 +120,6 @@ namespace Epic_Games_Account_Switcher_Globals
         {
             if (!File.Exists(zip)) throw new FileNotFoundException("Backup file not found: " + zip);
             var lockTaken = false;
-            // Staged next to the live folder (same drive), so the final swap is a fast rename instead of a copy.
             var staging = Path.Combine(Globals.UserDataFolder, "EG_restore_" + GetShortId());
             var rb = BaseDataPath + "_rb";
             var rollbackAvailable = false;
@@ -142,7 +130,6 @@ namespace Epic_Games_Account_Switcher_Globals
                     SessionOperationLock.Wait(cancellationToken);
                     lockTaken = true;
                     cancellationToken.ThrowIfCancellationRequested();
-                    // Never delete EG_rb below while it is the only copy of the accounts (an earlier restore was interrupted).
                     RecoverInterruptedRestore();
                     Globals.WriteToLog("[RESTORE] Starting account restore. Zip=" + zip + "; Target=" + BaseDataPath);
                     if (Directory.Exists(staging)) try { Globals.ForceDeleteDirectory(staging); } catch { }
@@ -176,12 +163,9 @@ namespace Epic_Games_Account_Switcher_Globals
                 if (!File.Exists(aJson)) throw new InvalidDataException("Backup is invalid: accounts.json is missing.");
                 var accs = JsonConvert.DeserializeObject<List<Account>>(File.ReadAllText(aJson)) ?? new List<Account>();
                 Globals.WriteToLog("[RESTORE] Backup accounts parsed. Count=" + accs.Count);
-                // Ids become folder paths: refuse the whole backup before anything changes when one is not a plain folder name.
                 if (accs.Any(a => a == null || !IsSafeAccountId(a.Id)))
                     throw new InvalidDataException("Backup is invalid: it contains an account with an unsafe id.");
 
-                // Avatars and settings live outside the account folder: take them out of the staging tree. Photos are only
-                // planned here (free names, never over the user's own photos); they are copied once the swap starts.
                 var skinPlan = PlanBackupSkins(staging);
                 var addedSkins = new List<string>();
                 var skinsInStaging = Path.Combine(staging, BackupSkinFolder);
@@ -203,7 +187,6 @@ namespace Epic_Games_Account_Switcher_Globals
                 foreach (var a in accs)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    // Normalized by SaveAccounts below, once the planned photos exist (a missing photo would fall back to the default).
                     a.ProfileImagePath = ResolveRestoredProfileImagePath(a.ProfileImagePath, staging, skinPlan);
                 }
 
@@ -249,7 +232,6 @@ namespace Epic_Games_Account_Switcher_Globals
                         File.Copy(setsCopy, SettingsSetsPath, true);
                     }
 
-                    // The user chose to replace the account list with the backup, so an unreadable old list may be overwritten.
                     lock (AccountsFileLock) _accountsFileUnreadableAndUnsaved = false;
                     SaveAccounts(accs);
                     Globals.WriteToLog("[RESTORE] Account restore completed. Count=" + accs.Count + "; RollbackAvailable=" + rollbackAvailable);
@@ -257,7 +239,6 @@ namespace Epic_Games_Account_Switcher_Globals
                 catch (Exception ex)
                 {
                     Globals.WriteToLog("[RESTORE] Restore copy/save failed.", ex);
-                    // Photos added for the restored accounts are not used by the accounts that stay: take them out again.
                     foreach (var added in addedSkins) try { File.Delete(added); } catch { }
                     if (rollbackAvailable)
                     {
@@ -292,12 +273,6 @@ namespace Epic_Games_Account_Switcher_Globals
             }
         }
 
-        /// <summary>
-        /// Repairs what an interrupted restore (crash, power loss, killed process) left behind: when the account folder was
-        /// already moved aside to EG_rb but the restored one never took its place, EG_rb is put back as EG. A folder found in
-        /// EG's place without an account list is kept aside as EG_interrupted_&lt;time&gt;, never deleted. Leftover staging folders
-        /// and settings copies are removed. Runs at startup and before every restore. Returns true when accounts came back.
-        /// </summary>
         public static bool RecoverInterruptedRestore()
         {
             var recovered = false;
@@ -334,11 +309,6 @@ namespace Epic_Games_Account_Switcher_Globals
             return recovered;
         }
 
-        /// <summary>
-        /// Proves a backup is usable: the file exists, its HMAC matches (so it is complete and undamaged), the current user
-        /// can decrypt it, and it contains accounts.json. Returns the number of account profiles inside.
-        /// Throws with a readable reason when the backup is not usable. Works in memory for normal-size backups.
-        /// </summary>
         public static int VerifyBackupFile(string path, string password = null)
         {
             if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) throw new FileNotFoundException("Backup file was not created: " + path);
@@ -369,7 +339,6 @@ namespace Epic_Games_Account_Switcher_Globals
             catch { return false; }
         }
 
-        /// <summary>Returns a seekable stream with the backup's plain ZIP (decrypted and authenticated when encrypted).</summary>
         private static Stream OpenBackupArchiveStream(string path, string password, CancellationToken cancellationToken)
         {
             if (!IsEncryptedBackup(path))
@@ -393,7 +362,6 @@ namespace Epic_Games_Account_Switcher_Globals
             }
         }
 
-        /// <summary>Writes header, encrypted content and HMAC. <paramref name="writePlain"/> streams the plain ZIP into the cipher.</summary>
         private static void WriteEncryptedBackup(FileStream output, string password, BackupProtectionMode protectionMode, Action<Stream> writePlain, CancellationToken cancellationToken)
         {
             var mode = protectionMode == BackupProtectionMode.Password ? EncryptedBackupPasswordMode : EncryptedBackupCurrentUserMode;
@@ -424,7 +392,7 @@ namespace Epic_Games_Account_Switcher_Globals
                     WriteLengthPrefixed(writer, protectedKey);
                     WriteLengthPrefixed(writer, iv);
                     cipherLenPosition = output.Position;
-                    writer.Write(0); // patched below once the cipher length is known
+                    writer.Write(0);
                 }
                 var cipherStart = output.Position;
 
@@ -449,7 +417,6 @@ namespace Epic_Games_Account_Switcher_Globals
                 output.Position = cipherLenPosition;
                 output.Write(lenBytes, 0, 4);
 
-                // HMAC over header + cipher, read back from disk (the header changed after the cipher was written).
                 var bodyLength = cipherStart + cipherLen;
                 output.Position = 0;
                 var hash = ComputeHmac(output, keyMaterial, bodyLength, cancellationToken);
@@ -463,7 +430,6 @@ namespace Epic_Games_Account_Switcher_Globals
             }
         }
 
-        /// <summary>Authenticates the whole file first, then decrypts into a stream from <paramref name="createOutput"/> (given the cipher length).</summary>
         private static Stream DecryptBackup(string encryptedPath, string password, Func<long, Stream> createOutput, CancellationToken cancellationToken)
         {
             byte[] keyMaterial = null;
@@ -593,7 +559,7 @@ namespace Epic_Games_Account_Switcher_Globals
             public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
             public override void SetLength(long value) => throw new NotSupportedException();
             public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-            protected override void Dispose(bool disposing) { } // never closes the underlying file
+            protected override void Dispose(bool disposing) { }
         }
 
         private static byte[] DeriveBackupKeyMaterial(string password, byte[] salt, int iterations = BackupPasswordIterations)
@@ -619,7 +585,6 @@ namespace Epic_Games_Account_Switcher_Globals
             return true;
         }
 
-        /// <summary>Adds a folder tree (minus browser cache) under <paramref name="entryPrefix"/>. Returns the number of files added.</summary>
         private static int AddFolderToArchive(ZipArchive archive, string folder, string entryPrefix, CancellationToken cancellationToken)
         {
             if (!Directory.Exists(folder)) return 0;
@@ -643,7 +608,6 @@ namespace Epic_Games_Account_Switcher_Globals
                     }
                     catch (IOException ex)
                     {
-                        // A file Epic keeps locked (rare: Epic is normally closed) must not sink the whole backup.
                         Globals.WriteToLog("[BACKUP] Skipped unreadable file: " + file + " (" + ex.Message + ")");
                     }
                 }
@@ -656,7 +620,6 @@ namespace Epic_Games_Account_Switcher_Globals
             try { return list(); } catch { return Array.Empty<string>(); }
         }
 
-        /// <summary>Adds every uploaded photo, so photos not in use by any profile also come back after a restore.</summary>
         private static int AddCustomSkinsToArchive(ZipArchive archive, Dictionary<string, string> included, CancellationToken cancellationToken)
         {
             var count = 0;
@@ -674,10 +637,6 @@ namespace Epic_Games_Account_Switcher_Globals
             return count;
         }
 
-        /// <summary>
-        /// Makes an account's avatar portable: shipped avatars are stored by name only (every install has them);
-        /// any other image is put into the backup under Skin_Icons/Custom.
-        /// </summary>
         private static string MakePortableProfileImagePath(ZipArchive archive, Account account, Dictionary<string, string> included, Action<string> log)
         {
             var imagePath = account?.ProfileImagePath;
@@ -708,7 +667,6 @@ namespace Epic_Games_Account_Switcher_Globals
             return imagePath;
         }
 
-        /// <summary>One avatar of an extracted backup: where it goes in the user's avatar folder and whether it must be copied.</summary>
         private sealed class SkinRestore
         {
             public string Source { get; set; }
@@ -716,12 +674,6 @@ namespace Epic_Games_Account_Switcher_Globals
             public bool Copy { get; set; }
         }
 
-        /// <summary>
-        /// Plans where the avatars of an extracted backup go, keyed by their path below Skin_Icons. Nothing is copied here
-        /// and the user's own photos are never overwritten: the same picture already in the library is reused, a different
-        /// picture with the same name gets a free name ("Photo_2.jpg"). Copies of shipped avatars (older backups carried
-        /// all of them) are skipped: the installed app already has them.
-        /// </summary>
         private static Dictionary<string, SkinRestore> PlanBackupSkins(string extractedRoot)
         {
             var plan = new Dictionary<string, SkinRestore>(StringComparer.OrdinalIgnoreCase);
@@ -768,7 +720,6 @@ namespace Epic_Games_Account_Switcher_Globals
             catch { return false; }
         }
 
-        /// <summary>Copies the planned avatars (never over an existing file) and returns the files it added.</summary>
         private static List<string> CopyPlannedSkins(IEnumerable<SkinRestore> plan)
         {
             var added = new List<string>();
@@ -785,7 +736,6 @@ namespace Epic_Games_Account_Switcher_Globals
             return added;
         }
 
-        /// <summary>The part of an avatar path below "Skin_Icons\" (relative or absolute), or null.</summary>
         private static string SkinRelativePath(string imagePath)
         {
             var path = imagePath.Replace('/', '\\');
@@ -801,7 +751,6 @@ namespace Epic_Games_Account_Switcher_Globals
 
             try
             {
-                // The backup's own photo, wherever the plan put it (it may have a new name next to the user's photo).
                 var rel = SkinRelativePath(imagePath);
                 if (rel != null && skinPlan != null && skinPlan.TryGetValue(rel, out var planned)) return Path.GetFullPath(planned.Target);
 

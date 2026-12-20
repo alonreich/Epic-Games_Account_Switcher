@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -19,7 +19,6 @@ namespace Epic_Games_Account_Switcher_Client
             public string Name { get; set; }
             public string FullPath { get; set; }
             public bool IsCustom { get; set; }
-            /// <summary>Loaded into memory (small decode) so the file is never locked and can be removed.</summary>
             public BitmapImage Image { get; set; }
             public string AccessibleName => IsCustom ? L.T("Your photo {0}", Name) : L.T("Avatar {0}", Name);
             public string ToolTipText => IsCustom ? L.T("{0} (your photo — right-click or press Delete to remove it)", Name) : Name;
@@ -114,7 +113,6 @@ namespace Epic_Games_Account_Switcher_Client
 
         private void SkinTile_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
-            // Only uploaded photos have a menu (Remove); shipped avatars cannot be removed.
             var skin = (sender as FrameworkElement)?.DataContext as SkinItem;
             if (skin == null || !skin.IsCustom) e.Handled = true;
         }

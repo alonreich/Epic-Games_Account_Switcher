@@ -6,9 +6,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <Platforms>x64</Platforms>
     <PlatformTarget>x64</PlatformTarget>
-    <!-- UI Automation (System.Windows.Automation) for the end-to-end smoke test. -->
     <UseWPF>true</UseWPF>
-    <!-- The app is referenced only so it is built before the tests run (the smoke test starts its exe). -->
     <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
   </PropertyGroup>
 
@@ -19,7 +17,10 @@
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
 
-  <!-- Game settings add-on: its pure logic is compiled in here, so the tests never load the large OCR libraries. -->
+  <ItemGroup>
+    <Compile Include="..\Epic-Games_Account_Switcher-Client\BrowserSignInSurface.cs" Link="ClientShared\BrowserSignInSurface.cs" />
+  </ItemGroup>
+
   <ItemGroup Condition="Exists('..\Epic-Games_Account_Switcher-GameSync\Core')">
     <Compile Include="..\Epic-Games_Account_Switcher-GameSync\Core\*.cs" Link="GameSyncCore\%(Filename)%(Extension)" />
   </ItemGroup>

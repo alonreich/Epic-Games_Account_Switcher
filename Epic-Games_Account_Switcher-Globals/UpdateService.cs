@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -39,37 +39,21 @@ namespace Epic_Games_Account_Switcher_Globals
         public string Message { get; set; }
     }
 
-    /// <summary>
-    /// GitHub Releases based updater.
-    /// - Check: one small JSON request (~5 KB), 10 s timeout, silent when offline / DNS fails.
-    /// - Download: only when the user clicks "Update now"; reuses an already verified download instead of re-downloading.
-    /// - Verify: SHA-256 from the release's .sha256 asset AND (when a signing thumbprint is pinned at build time)
-    ///   an intact Authenticode signature made by exactly that certificate.
-    /// - Install: only on explicit user action; the installer runs in --update mode and keeps all account data.
-    /// </summary>
     public static class UpdateService
     {
-        /// <summary>An update problem described for the user (localized). Any other error is logged and shown generically.</summary>
         public sealed class UpdateProblemException : Exception
         {
             public UpdateProblemException(string message) : base(message) { }
         }
 
-        /// <summary>
-        /// GitHub owner of the release repository. Not in the source (personal data): embedded at build time by
-        /// Directory.Build.props from GITHUB_REPOSITORY_OWNER (GitHub Actions) or the private vault file
-        /// repository-owner.txt (docs\SENSITIVE_DATA.md). Empty in a build without it: update checks are then off.
-        /// </summary>
         public static string RepositoryOwner => BuildMetadata("RepositoryOwner");
         public const string RepositoryName = "Epic-Games_Account_Switcher";
         public const string InstallerAssetName = "Epic-Games_Account_Switcher.exe";
         public const string ChecksumAssetName = "Epic-Games_Account_Switcher.exe.sha256";
         private static string LatestReleaseApi => "https://api.github.com/repos/" + RepositoryOwner + "/" + RepositoryName + "/releases/latest";
 
-        /// <summary>True when this build knows where its releases are published.</summary>
         public static bool HasUpdateSource => !string.IsNullOrWhiteSpace(RepositoryOwner);
 
-        /// <summary>The repository's web page, or null when this build has no update source.</summary>
         public static string RepositoryUrl => HasUpdateSource ? "https://github.com/" + RepositoryOwner + "/" + RepositoryName : null;
 
         private static string BuildMetadata(string key)
@@ -86,7 +70,6 @@ namespace Epic_Games_Account_Switcher_Globals
 
         public static string UpdatesFolder => Path.Combine(Globals.UserDataFolder, "Updates");
 
-        /// <summary>Signer thumbprints pinned at build time (thumbprint.txt + optional trusted-thumbprints.txt). Empty = not pinned.</summary>
         public static IReadOnlyList<string> PinnedSigningThumbprints
         {
             get
@@ -101,7 +84,6 @@ namespace Epic_Games_Account_Switcher_Globals
             }
         }
 
-        /// <summary>Splits "A;B" (or whitespace-separated) into upper-case 40-hex-digit thumbprints; anything else is ignored.</summary>
         public static IReadOnlyList<string> ParseThumbprints(string value)
         {
             if (string.IsNullOrWhiteSpace(value)) return Array.Empty<string>();
@@ -179,7 +161,6 @@ namespace Epic_Games_Account_Switcher_Globals
             }
         }
 
-        /// <summary>Downloads (or reuses) the installer for the given release and verifies hash and signature. Returns the verified path.</summary>
         public static async Task<string> DownloadAndVerifyAsync(UpdateInfo info, IProgress<double> progress, CancellationToken cancellationToken)
         {
             if (info == null) throw new ArgumentNullException(nameof(info));
@@ -253,7 +234,6 @@ namespace Epic_Games_Account_Switcher_Globals
             return finalPath;
         }
 
-        /// <summary>Starts the verified installer in update mode (keeps account data, no setup questions).</summary>
         public static void LaunchInstaller(string verifiedInstallerPath)
         {
             Process.Start(new ProcessStartInfo
@@ -283,7 +263,6 @@ namespace Epic_Games_Account_Switcher_Globals
 
         private static async Task<string> DownloadChecksumAsync(HttpClient client, string url, CancellationToken cancellationToken)
         {
-            // The token goes into the request itself: Cancel must stop a stalled connection now, not after the 10-minute timeout.
             var text = await client.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             var match = Regex.Match(text ?? "", "\\b[0-9a-fA-F]{64}\\b");
@@ -315,10 +294,6 @@ namespace Epic_Games_Account_Switcher_Globals
 
         private static void TryDelete(string path) { try { if (File.Exists(path)) File.Delete(path); } catch { } }
 
-        /// <summary>
-        /// When signing thumbprints are pinned, the file must carry an intact Authenticode signature from one of those exact certificates.
-        /// A self-signed (untrusted-root) chain is accepted because the certificate itself is pinned; a modified file is always rejected.
-        /// </summary>
         public static bool VerifySignature(string path, out string problem)
         {
             problem = null;
@@ -338,7 +313,7 @@ namespace Epic_Games_Account_Switcher_Globals
 
             try
             {
-#pragma warning disable SYSLIB0057 // X509CertificateLoader cannot read the Authenticode signer out of a signed EXE; this API still can.
+#pragma warning disable SYSLIB0057
                 var signer = new X509Certificate2(X509Certificate.CreateFromSignedFile(path));
 #pragma warning restore SYSLIB0057
                 if (!pinned.Contains(signer.Thumbprint, StringComparer.OrdinalIgnoreCase))

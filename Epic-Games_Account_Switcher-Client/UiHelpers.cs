@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
@@ -10,7 +10,6 @@ using Epic_Games_Account_Switcher_Globals;
 
 namespace Epic_Games_Account_Switcher_Client
 {
-    /// <summary>XAML side of <see cref="L"/>: Text="{local:T 'Select an account'}". The English text is the lookup key.</summary>
     [MarkupExtensionReturnType(typeof(string))]
     public class TExtension : MarkupExtension
     {
@@ -20,14 +19,9 @@ namespace Epic_Games_Account_Switcher_Client
         [ConstructorArgument("text")]
         public string Text { get; set; }
 
-        public override object ProvideValue(IServiceProvider serviceProvider) => L.T(Text ?? ""); // extractor: passthrough
+        public override object ProvideValue(IServiceProvider serviceProvider) => L.Lookup(Text);
     }
 
-    /// <summary>
-    /// Follows Windows contrast themes: while one is active, every brush token of App.xaml is replaced by the matching
-    /// system colour (window, text, highlight), so text, outlines and focus rings use the colours the user picked.
-    /// The normal palette comes back when the contrast theme is turned off.
-    /// </summary>
     internal static class ThemeManager
     {
         private enum Role { Window, Text, Highlight, HighlightText, Gray, Overlay }
@@ -60,10 +54,8 @@ namespace Epic_Games_Account_Switcher_Client
 
         public static bool IsHighContrast => _forced || SystemParameters.HighContrast;
 
-        /// <summary>Raised on the UI thread after the palette changed (contrast theme turned on or off).</summary>
         public static event Action ThemeApplied;
 
-        /// <summary>Applies the right palette now and keeps following the Windows setting. <paramref name="force"/> is a test switch.</summary>
         public static void Initialize(bool force)
         {
             _forced = force;
@@ -125,10 +117,6 @@ namespace Epic_Games_Account_Switcher_Client
         }
     }
 
-    /// <summary>
-    /// Plain-language reasons for file and backup problems. The exception itself (its text and stack) goes to the log; the
-    /// user sees only these sentences, and error dialogs offer VIEW LOGS for the details.
-    /// </summary>
     internal static class UserErrors
     {
         public static string DescribeFileError(Exception ex)
@@ -146,10 +134,6 @@ namespace Epic_Games_Account_Switcher_Client
     {
         private static DispatcherTimer _clearTimer;
 
-        /// <summary>
-        /// Copies a secret so that it stays out of the Windows clipboard history and cloud clipboard, and removes it again
-        /// after <paramref name="clearAfterSeconds"/> (or when the app closes) unless something else was copied meanwhile.
-        /// </summary>
         public static bool CopySensitive(string text, int clearAfterSeconds = 30)
         {
             if (string.IsNullOrEmpty(text)) return false;

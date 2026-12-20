@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -16,13 +16,6 @@ using Newtonsoft.Json;
 
 namespace Epic_Games_Account_Switcher_Tests
 {
-    /// <summary>
-    /// QA audit 2026-12-05. Its own numbering (QA #1-#7), separate from the 2026-12-04 audit in QaRegressionTests.
-    /// Each defect (all fixed) has a regression test that guards its fix. Plus coverage for workflows without tests
-    /// (start-up cleanup of an intact profile, rejected update download).
-    /// Everything runs in disposable temp folders with invented ids: no real Epic data, registry writes or process kills.
-    /// The update tests talk only to a socket on 127.0.0.1 that the test itself opens (no external network).
-    /// </summary>
     [TestClass]
     public class QaAuditTests
     {
@@ -48,23 +41,16 @@ namespace Epic_Games_Account_Switcher_Tests
         [TestInitialize]
         public void TestInitialize()
         {
-            // Set per test: other test classes also point the shared static at their own temp folder.
             _user = Path.Combine(_root, "user_" + Short());
             Globals.UserDataFolderOverride = _user;
             Globals.LogFolderOverride = Path.Combine(_root, "logs");
             Directory.CreateDirectory(_user);
-            AccountService.TakeAccountsLoadProblem(); // clear state left by earlier tests
+            AccountService.TakeAccountsLoadProblem();
         }
 
         private string Eg => Path.Combine(_user, "EG");
 
-        // ------------------------------------------------------------ QA #1 account list overwritten with old data
 
-        /// <summary>
-        /// QA #1: the window keeps the list it loaded and saves that whole list on every edit, reorder or undo. A switch made
-        /// meanwhile (by the add-on in its own process, or one that failed after refreshing the current account's saved
-        /// sign-in) saved newer data for another account; the window's next save puts the old data back.
-        /// </summary>
         [TestMethod]
         public void StaleWindowListNeverOverwritesNewerAccountData()
         {
@@ -73,13 +59,13 @@ namespace Epic_Games_Account_Switcher_Tests
                 new Account("acc1", "Main") { RememberMeData = "sign-in before the switch" },
                 new Account("acc2", "Alt")
             });
-            var window = AccountService.GetAccounts();      // MainViewModel.LoadAccountsAsync
+            var window = AccountService.GetAccounts();
 
-            var switcher = AccountService.GetAccounts();    // AccountService.SwitchToAccount (add-on process)
+            var switcher = AccountService.GetAccounts();
             switcher[0].RememberMeData = "sign-in refreshed by the switch";
-            AccountService.SaveAccounts(switcher);          // RefreshSnapshotOfCurrentSavedAccount / end of the switch
+            AccountService.SaveAccounts(switcher);
 
-            window[1].Name = "Alt renamed";                 // MainViewModel.EditAccount saves the whole in-memory list
+            window[1].Name = "Alt renamed";
             AccountService.SaveAccounts(window.ToList());
 
             var final = AccountService.GetAccounts();
@@ -88,9 +74,7 @@ namespace Epic_Games_Account_Switcher_Tests
                 "Renaming 'Alt' put back the sign-in data 'Main' had before the switch: the data the switch saved is lost.");
         }
 
-        // ------------------------------------------------------------ QA #2 incomplete copies reported as success
 
-        /// <summary>QA #2: a file that cannot be read (held open by Epic, an antivirus scan, a backup tool) is skipped silently and the copy still reports success.</summary>
         [TestMethod]
         public void FolderCopyReportsFailureWhenAFileIsSkipped()
         {
@@ -105,7 +89,6 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.IsTrue(copied || !ok, "CopyFilesRecursive returned true (success) although Config\\locked.ini was not copied.");
         }
 
-        /// <summary>QA #2: saving, refreshing and switching copy profile folders with CopyDirectoryStrictAsync, which only throws when the copy reports failure, so a profile is saved incomplete without an error.</summary>
         [TestMethod]
         public void StrictProfileCopyThrowsWhenAFileIsSkipped()
         {
@@ -126,14 +109,7 @@ namespace Epic_Games_Account_Switcher_Tests
                 "CopyDirectoryStrictAsync finished without an error although Config\\locked.ini was not copied: the saved profile is incomplete and nobody is told.");
         }
 
-        // ------------------------------------------------------------ QA #3 start-up cleanup deletes the only copy of a profile
 
-        /// <summary>
-        /// QA #3: every switch refreshes the current account's saved profile by moving EG\&lt;id&gt; to EG\&lt;id&gt;_rollback_xxxxxxxx
-        /// and the new copy into its place (ReplacePathWithRollbackAsync). If the app stops between the two moves (crash,
-        /// power loss, killed), the next start-up cleanup deletes the rollback folder, the only copy left. A renamed folder
-        /// keeps its old creation time, so the "older than 1 hour" guard does not protect it.
-        /// </summary>
         [TestMethod]
         public void StartupCleanupNeverDeletesTheOnlyCopyOfAProfile()
         {
@@ -141,9 +117,9 @@ namespace Epic_Games_Account_Switcher_Tests
             var aside = Path.Combine(Eg, ProfileId + "_rollback_1a2b3c4d");
             Directory.CreateDirectory(Path.Combine(aside, "Config"));
             File.WriteAllText(Path.Combine(aside, "Config", "GameUserSettings.ini"), "[saved sign-in]");
-            AgeFolder(aside, TimeSpan.FromDays(30)); // the profile was made a month ago; the rename keeps that time
+            AgeFolder(aside, TimeSpan.FromDays(30));
 
-            AccountService.CleanOrphanedTempFolders(); // App.OnStartup on the next launch
+            AccountService.CleanOrphanedTempFolders();
 
             var profileFile = Path.Combine(Eg, ProfileId, "Config", "GameUserSettings.ini");
             Assert.IsTrue(File.Exists(profileFile) || File.Exists(Path.Combine(aside, "Config", "GameUserSettings.ini")),
@@ -151,7 +127,6 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.IsTrue(File.Exists(profileFile), "The interrupted profile refresh is undone: the saved profile is back in EG\\" + ProfileId + ".");
         }
 
-        /// <summary>Coverage (guards the QA #3 fix): a rollback leftover next to an intact profile is still cleaned up.</summary>
         [TestMethod]
         public void StartupCleanup_RemovesARollbackLeftoverWhenTheProfileIsIntact()
         {
@@ -171,14 +146,7 @@ namespace Epic_Games_Account_Switcher_Tests
             Assert.AreEqual("[current]", File.ReadAllText(Path.Combine(profile, "Config", "GameUserSettings.ini")), "The profile itself is untouched.");
         }
 
-        // ------------------------------------------------------------ QA #4 switcher acts while the add-on automates
 
-        /// <summary>
-        /// QA #4: while the add-on holds ExternalAutomation it switches accounts and restarts Epic in its own process, and the
-        /// switcher must not start its own Epic changes (docs\GAME_SYNC_FLOW.md: "no own switches"). Only the switch button
-        /// checks it; add account / sign in to another, update sign-in, delete and restore change the same Epic files and
-        /// accounts.json without checking. Source check: the Client is not referenced by the test project.
-        /// </summary>
         [TestMethod]
         public void EveryAccountChangingActionWaitsForTheAddOnsAutomation()
         {
@@ -192,19 +160,13 @@ namespace Epic_Games_Account_Switcher_Tests
                 "These MainViewModel actions change Epic's sign-in files or accounts.json without checking ExternalAutomation.IsRunning: " + string.Join(", ", unguarded));
         }
 
-        // ------------------------------------------------------------ QA #5 restore overwrites uploaded photos
 
-        /// <summary>
-        /// QA #5: restoring a backup copies its avatars over the user's own uploaded photos of the same file name (uploads
-        /// are named "Photo.jpg", "Photo_2.jpg", ... on every PC). It happens before the account swap, so a restore that is
-        /// cancelled or fails later has already replaced the photos.
-        /// </summary>
         [TestMethod]
         public void RestoreNeverOverwritesAnUploadedPhotoWithTheSameName()
         {
             var mine = Encoding.ASCII.GetBytes("MY OWN PHOTO");
             var theirs = Encoding.ASCII.GetBytes("PHOTO FROM THE BACKUP");
-            var myPhoto = SkinLibrary.SaveCustom(mine, "Photo"); // Skin_Icons\Custom\Photo.jpg
+            var myPhoto = SkinLibrary.SaveCustom(mine, "Photo");
             var name = Path.GetFileName(myPhoto);
             AccountService.SaveAccounts(new List<Account> { new Account("acc1", "Main") { ProfileImagePath = myPhoto } });
 
@@ -227,13 +189,7 @@ namespace Epic_Games_Account_Switcher_Tests
                 "Restoring the backup replaced the user's own uploaded photo Skin_Icons\\Custom\\" + name + " with the backup's photo of the same name.");
         }
 
-        // ------------------------------------------------------------ QA #6 switch closes other games' processes
 
-        /// <summary>
-        /// QA #6: closing Epic before a switch also kills every CrashReportClient.exe and UnrealCEFSubProcess.exe by name
-        /// (taskkill /IM, Stop-Process -Name). Any Unreal Engine game uses these names; docs\index.md principle 3
-        /// says Epic processes are identified by install path. Source check only: running it would close real processes.
-        /// </summary>
         [TestMethod]
         public void SwitchClosesOnlyEpicsOwnProcesses()
         {
@@ -246,21 +202,19 @@ namespace Epic_Games_Account_Switcher_Tests
                 "Processes of every Unreal Engine game (CrashReportClient, UnrealCEFSubProcess) are closed by name, whatever program they belong to: " + string.Join(", ", byName));
         }
 
-        // ------------------------------------------------------------ QA #7 update cancel ignored
 
-        /// <summary>QA #7: Cancel during an update download is ignored while the checksum file is fetched: that request does not get the cancellation token and only gives up after the 10-minute HTTP timeout.</summary>
         [TestMethod]
         public void UpdateDownloadStopsPromptlyWhenCancelledWhileFetchingTheChecksum()
         {
-            using (var server = new LoopbackHttp(path => null)) // accepts the request and never answers (stalled connection)
+            using (var server = new LoopbackHttp(path => null))
             using (var cts = new CancellationTokenSource())
             {
                 var info = new UpdateInfo { Version = "99.0.0", InstallerUrl = server.Url("/installer.exe"), ChecksumUrl = server.Url("/installer.exe.sha256"), InstallerSize = 1 };
                 var download = UpdateService.DownloadAndVerifyAsync(info, null, cts.Token);
                 Thread.Sleep(1000);
-                cts.Cancel(); // MainViewModel.Updates: CancelUpdateDownloadCommand
+                cts.Cancel();
                 var stopped = Task.WhenAny(download, Task.Delay(10000)).GetAwaiter().GetResult() == download;
-                server.Dispose(); // ends the stalled request so nothing keeps running after the test
+                server.Dispose();
                 try { download.Wait(15000); } catch { }
 
                 Assert.IsTrue(stopped, "The update download was still waiting for the checksum 10 seconds after Cancel.");
@@ -269,7 +223,6 @@ namespace Epic_Games_Account_Switcher_Tests
             }
         }
 
-        /// <summary>Coverage: a downloaded installer that does not match the published checksum is rejected and nothing is left to install.</summary>
         [TestMethod]
         public void UpdateDownload_ChecksumMismatchIsRejectedAndNothingIsKept()
         {
@@ -290,11 +243,9 @@ namespace Epic_Games_Account_Switcher_Tests
             }
         }
 
-        // ------------------------------------------------------------ helpers
 
         private static string Short() => Guid.NewGuid().ToString("N").Substring(0, 8);
 
-        /// <summary>A small profile-like tree: Config\ok.ini and Config\locked.ini.</summary>
         private static string MakeTree(string prefix)
         {
             var root = Path.Combine(_root, prefix + "_" + Short());
@@ -304,7 +255,6 @@ namespace Epic_Games_Account_Switcher_Tests
             return root;
         }
 
-        /// <summary>Holds a file open without sharing, like a process that has it open for writing.</summary>
         private static FileStream HoldOpen(string path) => new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
 
         private static void AgeFolder(string path, TimeSpan age)
@@ -314,7 +264,6 @@ namespace Epic_Games_Account_Switcher_Tests
             Directory.SetLastWriteTimeUtc(path, then);
         }
 
-        /// <summary>The source text of a method's body (from its first "{" to the matching "}"), or null.</summary>
         private static string MethodBody(string source, string method)
         {
             var m = Regex.Match(source, @"\b(private|public|internal|protected)\b[^\r\n;=]*?\b" + Regex.Escape(method) + @"\s*\(");
@@ -330,7 +279,6 @@ namespace Epic_Games_Account_Switcher_Tests
             return null;
         }
 
-        /// <summary>True when the method, or a helper it calls directly, checks ExternalAutomation.IsRunning.</summary>
         private static bool ChecksAutomation(string source, string method)
         {
             var body = MethodBody(source, method);
@@ -356,10 +304,6 @@ namespace Epic_Games_Account_Switcher_Tests
             catch { }
         }
 
-        /// <summary>
-        /// Minimal HTTP/1.1 responder bound to 127.0.0.1 only (no external network). respond(path) returns the body, or
-        /// null to accept the request and never answer.
-        /// </summary>
         private sealed class LoopbackHttp : IDisposable
         {
             private readonly TcpListener _listener = new TcpListener(IPAddress.Loopback, 0);
@@ -402,7 +346,7 @@ namespace Epic_Games_Account_Switcher_Tests
                     }
                     var path = request.ToString().Split(' ').ElementAtOrDefault(1) ?? "/";
                     var body = _respond(path);
-                    if (body == null) return; // stall: the connection stays open until Dispose
+                    if (body == null) return;
                     var head = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: " + body.Length + "\r\nConnection: close\r\n\r\n");
                     stream.Write(head, 0, head.Length);
                     stream.Write(body, 0, body.Length);

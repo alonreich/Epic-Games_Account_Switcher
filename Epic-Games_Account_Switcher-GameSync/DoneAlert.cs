@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Media;
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
@@ -7,10 +7,6 @@ using Forms = System.Windows.Forms;
 
 namespace Epic_Games_Account_Switcher_GameSync
 {
-    /// <summary>
-    /// Tells the user a long run has finished or needs them (user decision 2026-12-05): a short Windows sound, a Windows
-    /// notification and a flashing taskbar button (until the window is brought to the front).
-    /// </summary>
     public static class DoneAlert
     {
         [StructLayout(LayoutKind.Sequential)]
@@ -41,7 +37,6 @@ namespace Epic_Games_Account_Switcher_GameSync
                 }
                 _icon.Visible = true;
                 _icon.ShowBalloonTip(8000, title, message, problem ? Forms.ToolTipIcon.Warning : Forms.ToolTipIcon.Info);
-                // The icon is only there to carry the notification: take it away again afterwards.
                 _hide?.Stop();
                 _hide = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
                 _hide.Tick += (s, e) => { _hide.Stop(); if (_icon != null) _icon.Visible = false; };

@@ -36,6 +36,7 @@ Both models are Apache-2.0, taken from `Sdcb.PaddleOCR.Models.LocalV5` (only det
 - Scales (screen = file × scale): MouseSensitivityX/Y × 400, TargetingSlow / ScopedSlow × 100 (`InGameFix` seeds; others learned).
 
 ## Lessons from the live runs (2026-12-04 unless a line gives its own date)
+- 2026-12-09 (2560x1440, December season): once the list scrolls, a row can cover the tab title (OCR read "AUDI^" under "Picture In Picture"). Only another tab title means the tab changed (`SettingsNavigator.EnsureTab`). Setting names may contain deny-list words ("Turbo Delete In Creative Mode" on GAME): whole setting names go to `InGameFix.KnownSettingNames`, never into a smaller deny list.
 - The launcher's "current account" can differ from the account the game is signed in to: always take the game's account from its log (`FortniteLog.Parse().AccountId`). The fixer refuses otherwise.
 - A save that was requested before APPLY can finish after it and still hold the old values: only a "settings save was requested" at/after APPLY followed by "finished saving" counts (`SaveFinishedAfter`), then wait for the file's write time.
 - A blind click where the gear "should" be once hit the menu that quits the game: always confirm the side menu by its text and find the gear by picture.

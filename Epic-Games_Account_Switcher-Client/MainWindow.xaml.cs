@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -49,18 +49,13 @@ namespace Epic_Games_Account_Switcher_Client
         private LauncherFrameController _launcherFrame;
         private DateTime _busyEndedAt = DateTime.MinValue;
 
-        /// <summary>
-        /// True while an account operation runs and for a short time after it: a switch closes and reopens the launcher, and
-        /// the frame should wait for it to come back instead of collapsing to the normal layout in between.
-        /// </summary>
-        public bool IsLauncherRestartExpected => (ViewModel != null && ViewModel.IsBusy)
-            || DateTime.UtcNow - _busyEndedAt < TimeSpan.FromSeconds(12)
+        internal bool IsLauncherRestartExpected(bool userRequestedClose) => (ViewModel != null && ViewModel.IsBusy)
             || AccountService.SessionOperationLock.CurrentCount == 0
             || EmbeddedLoginWindow.IsAnyOpen
             || ExternalAutomation.IsRunning(App.IsDevMode)
-            || DateTime.UtcNow < _launcherStartExpectedUntil;
+            || (!userRequestedClose && (DateTime.UtcNow < _launcherStartExpectedUntil
+                || DateTime.UtcNow - _busyEndedAt < TimeSpan.FromSeconds(12)));
 
-        /// <summary>Set while the app itself is starting Epic Games Launcher (a slow start must not look like "closed").</summary>
         private DateTime _launcherStartExpectedUntil = DateTime.MinValue;
         private DispatcherTimer _activeAccountTimer;
         private bool _initialized;
@@ -81,7 +76,6 @@ namespace Epic_Games_Account_Switcher_Client
                 new[] { new CustomPopupPlacement(new Point(targetSize.Width - popupSize.Width, targetSize.Height), PopupPrimaryAxis.Horizontal) };
             Activated += (s, e) => _launcherFrame?.OnActivated();
             Loaded += MainWindow_Loaded;
-            // Frame mode: stay invisible until the launcher window is there, so both appear together (see LauncherFrameController).
             if (AppSettings.Instance.ExperimentalLauncherFrame && !App.StartedFromWindowsStartup) Opacity = 0;
             SizeChanged += (s, e) => UpdateZoomFitLimit();
             if (!ApplySavedWindowPlacement(AppSettings.Instance)) WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -91,7 +85,6 @@ namespace Epic_Games_Account_Switcher_Client
 
         private const int WM_GETMINMAXINFO = 0x0024;
         private const uint MONITOR_DEFAULTTONEAREST = 2;
-        // Smallest dashboard (in unzoomed units) in which the header, one row of cards and the toolbar are all usable.
         private const double MinDashboardWidth = 700;
         private const double MinDashboardHeight = 460;
         private const double TitleBarHeight = 40;
@@ -113,15 +106,10 @@ namespace Epic_Games_Account_Switcher_Client
 
         private IntPtr ChromeWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
-            // Not marked handled: WPF still applies MinWidth/MinHeight to the same message.
             if (msg == WM_GETMINMAXINFO) ConstrainMaximizedBounds(hwnd, lParam);
             return IntPtr.Zero;
         }
 
-        /// <summary>
-        /// A borderless window maximizes to the full monitor plus its resize border, which hides the bottom toolbar behind
-        /// the taskbar. This pins the maximized bounds to the work area of the monitor the window is on.
-        /// </summary>
         private static void ConstrainMaximizedBounds(IntPtr hwnd, IntPtr lParam)
         {
             try
@@ -154,7 +142,6 @@ namespace Epic_Games_Account_Switcher_Client
             WindowResizeGrip.Visibility = maximized ? Visibility.Collapsed : Visibility.Visible;
         }
 
-        /// <summary>Tells the view model how far the dashboard can be zoomed before it stops fitting this window.</summary>
         private void UpdateZoomFitLimit()
         {
             if (ViewModel == null || ActualWidth <= 0 || ActualHeight <= TitleBarHeight) return;
@@ -162,7 +149,6 @@ namespace Epic_Games_Account_Switcher_Client
             ViewModel.ZoomFitLimit = Math.Floor(fit * 100) / 100;
         }
 
-        /// <summary>Card menus follow the zoom like the Settings popup and dialogs (never below 100%).</summary>
         private static void ApplyMenuZoom(ContextMenu menu)
         {
             if (menu == null) return;
@@ -179,10 +165,6 @@ namespace Epic_Games_Account_Switcher_Client
 
         #region Keyboard: arrow keys move from card to card
 
-        /// <summary>
-        /// The card list is one tab stop. Inside it Left/Right/Up/Down/Home/End move between account cards in reading order,
-        /// whichever part of a card (the card or its "more options" button) has the focus.
-        /// </summary>
         private void AccountsList_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             if (Keyboard.Modifiers != ModifierKeys.None) return;
@@ -202,7 +184,6 @@ namespace Epic_Games_Account_Switcher_Client
                 case Key.End: target = count - 1; break;
                 default: target = FindCardInNextRow(index, e.Key == Key.Up ? -1 : 1); break;
             }
-            // Handled also at the edges, so focus never jumps to an unrelated control.
             e.Handled = true;
             if (target < 0 || target >= count || target == index) return;
             FocusCard(target);
@@ -217,7 +198,6 @@ namespace Epic_Games_Account_Switcher_Client
             return card.Focus();
         }
 
-        /// <summary>Index of the card in the row above (-1) or below (+1) that is horizontally closest to the given card.</summary>
         private int FindCardInNextRow(int index, int direction)
         {
             var current = AccountsList.ItemContainerGenerator.ContainerFromIndex(index) as ListBoxItem;
@@ -246,7 +226,6 @@ namespace Epic_Games_Account_Switcher_Client
 
         #endregion
 
-        /// <summary>Says something to the user wherever they are: a toast in the window, or a tray notification while it is hidden.</summary>
         private void Notify(string title, string text, Forms.ToolTipIcon icon)
         {
             if (!IsVisible && _notifyIcon != null) ShowTrayNotice(title, text, icon);
@@ -279,7 +258,6 @@ namespace Epic_Games_Account_Switcher_Client
             }
         }
 
-        /// <summary>Tells screen readers that a polite live region changed (WPF does not raise this by itself).</summary>
         private void AnnounceLiveRegion(UIElement element)
         {
             Dispatcher.BeginInvoke(new Action(() =>
@@ -293,12 +271,12 @@ namespace Epic_Games_Account_Switcher_Client
             }), DispatcherPriority.Background);
         }
 
-        /// <summary>Moves keyboard focus into the busy overlay while an operation runs and back afterwards; exits if the user asked to close during it.</summary>
         private void OnBusyChanged(bool busy)
         {
             if (!busy) _busyEndedAt = DateTime.UtcNow;
             if (busy)
             {
+                _launcherFrame?.RememberLauncherBounds();
                 _focusBeforeBusy = Keyboard.FocusedElement;
                 Dispatcher.BeginInvoke(new Action(() => { if (ViewModel.IsBusy) BusyCancelButton.Focus(); }), DispatcherPriority.Input);
                 return;
@@ -319,11 +297,15 @@ namespace Epic_Games_Account_Switcher_Client
             }), DispatcherPriority.Input);
         }
 
-        private void ViewModel_SwitchCompleted(Account account, bool success)
+        private void ViewModel_SwitchCompleted(Account account, MainViewModel.SwitchResult result)
         {
             UpdateTrayToolTip();
             if (IsVisible || _notifyIcon == null || account == null) return;
-            if (success) ShowTrayNotice(L.T("Switched account"), L.T("Epic Games Launcher is now signed in as {0}.", account.Name), Forms.ToolTipIcon.Info);
+            if (result == MainViewModel.SwitchResult.Unconfirmed)
+                ShowTrayNotice(L.T("Sign-in unconfirmed"), L.T("Check which account Epic Games Launcher shows."), Forms.ToolTipIcon.Warning);
+            else if (result == MainViewModel.SwitchResult.SignInNeeded)
+                ShowTrayNotice(L.T("Epic needs a sign-in"), L.T("Finish signing in to '{0}' in your browser. The app saves it for next time.", account.Name), Forms.ToolTipIcon.Info);
+            else if (result == MainViewModel.SwitchResult.Confirmed) ShowTrayNotice(L.T("Switched account"), L.T("Epic Games Launcher is now signed in as {0}.", account.Name), Forms.ToolTipIcon.Info);
             else ShowTrayNotice(L.T("Switch failed"), L.T("Could not switch to {0}. Open the app for details.", account.Name), Forms.ToolTipIcon.Warning);
         }
 
@@ -345,7 +327,6 @@ namespace Epic_Games_Account_Switcher_Client
         {
             var item = FindAncestor<ListBoxItem>(sender as DependencyObject);
             var card = item?.Template?.FindName("CardButton", item) as Button;
-            // Compact (frame layout) cards: the card button sits next to the ⋯ button in the same panel.
             if (card == null && (sender as FrameworkElement)?.Parent is Panel panel)
                 card = panel.Children.OfType<Button>().FirstOrDefault(b => b.ContextMenu != null);
             if (card?.ContextMenu == null) return;
@@ -355,7 +336,6 @@ namespace Epic_Games_Account_Switcher_Client
             card.ContextMenu.IsOpen = true;
         }
 
-        /// <summary>The default avatar is drawn in theme colours: redraw it (and the cards that show it) when the theme changes.</summary>
         private void OnThemeApplied()
         {
             ProfileImageConverter.ResetDefaultAvatar();
@@ -374,9 +354,7 @@ namespace Epic_Games_Account_Switcher_Client
 
         private void Settings_Click(object sender, RoutedEventArgs e)
         {
-            // A click on the button while the popup is open first closes it (light dismiss); don't reopen it straight away.
             if (DateTime.UtcNow - _settingsClosedAt < TimeSpan.FromMilliseconds(250)) return;
-            // One gear in the title bar serves both the normal and the frame layout.
             _settingsOpenedFrom = SettingsButton;
             SettingsPopup.PlacementTarget = SettingsButton;
             SettingsPopup.Placement = PlacementMode.Custom;
@@ -395,7 +373,6 @@ namespace Epic_Games_Account_Switcher_Client
             if (ViewModel.RestoreCommand.CanExecute(null)) ViewModel.RestoreCommand.Execute(null);
         }
 
-        /// <summary>Starts the game settings add-on with the same data and log folders (and dev mode) as this app.</summary>
         private void OpenGameSync_Click(object sender, RoutedEventArgs e)
         {
             SettingsPopup.IsOpen = false;
@@ -413,21 +390,18 @@ namespace Epic_Games_Account_Switcher_Client
 
         private void SettingsPopup_Opened(object sender, EventArgs e)
         {
-            // At high zoom the panel can be taller than the screen: cap it to the work area (in unzoomed units) so it scrolls instead.
             var zoom = Math.Max(1.0, DialogWindowHelper.PopupZoom);
             var available = SystemParameters.WorkArea.Height - 60;
             try
             {
-                // Room between the gear button (the panel opens below it) and the bottom of that monitor's work area, in DIPs.
                 var target = SettingsPopup.PlacementTarget as FrameworkElement ?? SettingsButton;
                 var bottomPx = target.PointToScreen(new Point(0, target.ActualHeight)).Y;
                 var screen = Forms.Screen.FromHandle(new WindowInteropHelper(this).Handle);
                 available = (screen.WorkingArea.Bottom - bottomPx) / VisualTreeHelper.GetDpi(this).DpiScaleY;
             }
             catch (Exception ex) { Globals.WriteToLog("[UI] Could not measure the room for Settings", ex); }
-            // Outside the scroll area: border margin 14 (not zoomed), padding 36 + border 2 (zoomed), 12 to spare.
             SettingsScroll.MaxHeight = Math.Max(200, (available - 26) / zoom - 38);
-            Dispatcher.BeginInvoke(new Action(() => FirstSettingCheckBox.Focus()), DispatcherPriority.Input);
+            Dispatcher.BeginInvoke(new Action(() => AfterSwitchPicker.Focus()), DispatcherPriority.Input);
         }
 
         private void SettingsPopup_Closed(object sender, EventArgs e)
@@ -469,7 +443,6 @@ namespace Epic_Games_Account_Switcher_Client
         }
         private async void MainWindow_Loaded(object sender, RoutedEventArgs e) => await InitializeAsync();
 
-        /// <summary>One-time startup work. Runs on first show, or right away when the app starts hidden ("Start with Windows").</summary>
         private async Task InitializeAsync()
         {
             if (_initialized) return;
@@ -480,7 +453,6 @@ namespace Epic_Games_Account_Switcher_Client
                 UpdateTrayIconVisibility();
                 var frame = AppSettings.Instance.ExperimentalLauncherFrame;
                 ApplyLauncherFrameSetting(frame);
-                // Frame mode ties the two windows together, so opening the switcher opens the launcher too.
                 var openLauncher = !App.StartedFromWindowsStartup && (AppSettings.Instance.OpenEpicLauncherOnStartup || frame);
                 if (frame && !App.StartedFromWindowsStartup) _launcherFrame.BeginStartupGate();
                 if (openLauncher) _ = StartLauncherAndDetectAsync();
@@ -495,10 +467,6 @@ namespace Epic_Games_Account_Switcher_Client
             }
         }
 
-        /// <summary>
-        /// Opens Epic Games Launcher in the background and, once it has signed in, moves the SIGNED IN badge to the right
-        /// card. Never blocks the window (it used to wait up to ~16 seconds before the window even appeared).
-        /// </summary>
         private async Task StartLauncherAndDetectAsync()
         {
             _launcherStartExpectedUntil = DateTime.UtcNow.AddSeconds(45);
@@ -512,12 +480,10 @@ namespace Epic_Games_Account_Switcher_Client
             finally { _launcherStartExpectedUntil = DateTime.MinValue; }
         }
 
-        /// <summary>"Start with Windows": no window, only the notification area icon (frame mode shows the window with the launcher).</summary>
         public void StartHiddenInTray()
         {
             if (!AppSettings.Instance.MinimizeToTray)
             {
-                // Without the tray icon a hidden window could never be reached: start minimized instead.
                 WindowState = WindowState.Minimized;
                 Show();
                 return;
@@ -526,7 +492,6 @@ namespace Epic_Games_Account_Switcher_Client
             _ = InitializeAsync();
         }
 
-        /// <summary>Frame mode: the launcher appeared or was restored, so the switcher shows with it (without stealing focus).</summary>
         public void ShowWithLauncher()
         {
             var activated = ShowActivated;
@@ -536,28 +501,11 @@ namespace Epic_Games_Account_Switcher_Client
             ShowActivated = activated;
         }
 
-        /// <summary>Frame mode: the launcher was minimized, so the switcher follows.</summary>
         public void MinimizeWithLauncher()
         {
             if (WindowState != WindowState.Minimized) WindowState = WindowState.Minimized;
         }
 
-        /// <summary>Frame mode: the launcher window was hidden (or the frame was closed): hide the switcher too.</summary>
-        public void HideWithLauncher()
-        {
-            SettingsPopup.IsOpen = false;
-            if (AppSettings.Instance.MinimizeToTray && _notifyIcon != null) HideToTray();
-            else if (WindowState != WindowState.Minimized) WindowState = WindowState.Minimized;
-        }
-
-        /// <summary>Frame mode: the user closed Epic Games Launcher, so the switcher closes too (never during a switch).</summary>
-        public void ExitBecauseLauncherClosed()
-        {
-            if (IsLauncherRestartExpected) return;
-            ExitApplication();
-        }
-
-        /// <summary>Frame mode startup: the launcher didn't open in time, so the normal dashboard is shown instead.</summary>
         public void OnLauncherDidNotOpen()
         {
             Opacity = 1;
@@ -578,8 +526,6 @@ namespace Epic_Games_Account_Switcher_Client
             };
             _unsavedLoginTimer.Start();
 
-            // Who is signed in can change at any time (the launcher finishes signing in late, or the user signs in to
-            // another account inside it): re-check every few seconds so SIGNED IN never stays on the wrong card.
             _activeAccountTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
             _activeAccountTimer.Tick += async (s, args) =>
             {
@@ -603,7 +549,6 @@ namespace Epic_Games_Account_Switcher_Client
                 if (captureWin.ShowDialog() != true) return false;
                 var outcome = await ExecuteCapture(captureWin);
                 if (outcome != CaptureOutcome.Failed) return outcome == CaptureOutcome.Saved;
-                // Keep what the user typed so a retry doesn't start from scratch.
                 name = captureWin.AccountName;
                 description = captureWin.AccountDescription;
                 email = captureWin.AccountEmail;
@@ -611,11 +556,17 @@ namespace Epic_Games_Account_Switcher_Client
                 password = captureWin.AccountPassword;
             }
         }
+        internal void ApplyAfterSwitch(AfterSwitchAction action)
+        {
+            if (ViewModel.IsFrameActive) return;
+            if (action == AfterSwitchAction.Minimize && IsVisible) WindowState = WindowState.Minimized;
+            else if (action == AfterSwitchAction.Close) ExitApplication();
+        }
+
         protected override void OnStateChanged(EventArgs e)
         {
             base.OnStateChanged(e);
             UpdateMaximizeButton();
-            // Frame mode: the two windows minimize and restore together.
             if (WindowState == WindowState.Minimized) _launcherFrame?.OnSwitcherMinimized();
             else _launcherFrame?.OnSwitcherRestored();
             if (WindowState == WindowState.Minimized && AppSettings.Instance.MinimizeToTray)
@@ -624,7 +575,12 @@ namespace Epic_Games_Account_Switcher_Client
             }
         }
 
-        /// <summary>Hides the window to the notification area; the first time, explains that the app is still running.</summary>
+        internal void ParkInTray()
+        {
+            UpdateTrayIconVisibility();
+            HideToTray();
+        }
+
         private void HideToTray()
         {
             Hide();
@@ -634,29 +590,24 @@ namespace Epic_Games_Account_Switcher_Client
             settings.TrayHintShown = true;
             AppSettings.SaveSettings();
         }
-        /// <summary>Turns the experimental launcher frame on or off.</summary>
         public void ApplyLauncherFrameSetting(bool enabled)
         {
             if (_launcherFrame == null) _launcherFrame = new LauncherFrameController(this);
             _launcherFrame.SetEnabled(enabled);
         }
 
-        /// <summary>Called by LauncherFrameController: swaps between the normal card grid and the compact frame layout.</summary>
         public void SetFrameLayout(bool frame)
         {
             ViewModel?.RefreshFrameAccounts();
             if (ViewModel != null) ViewModel.IsFrameActive = frame;
             FrameContent.Visibility = frame ? Visibility.Visible : Visibility.Collapsed;
             NormalContent.Visibility = frame ? Visibility.Collapsed : Visibility.Visible;
-            // The frame takes its size from the launcher, so maximizing it makes no sense.
             MaximizeButton.Visibility = frame ? Visibility.Collapsed : Visibility.Visible;
         }
 
-        /// <summary>False when Windows "Show animations" is off (reduced motion): frame transitions then switch instantly.</summary>
         public static bool AnimationsEnabled => SystemParameters.ClientAreaAnimation;
         public static readonly TimeSpan FadeInDuration = TimeSpan.FromMilliseconds(220);
 
-        /// <summary>Fades the whole window (it is layered, so Opacity applies to the top-level window).</summary>
         public void FadeWindow(double to, TimeSpan duration, Action completed)
         {
             var animation = new DoubleAnimation(to, duration) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
@@ -669,7 +620,6 @@ namespace Epic_Games_Account_Switcher_Client
             BeginAnimation(OpacityProperty, animation);
         }
 
-        /// <summary>Frame-mode entrance: the window fades in while the side cards slide in from the edges and the glow appears.</summary>
         public void PlayFrameEnter()
         {
             if (!AnimationsEnabled) { Opacity = 1; return; }
@@ -685,7 +635,6 @@ namespace Epic_Games_Account_Switcher_Client
             var transform = panel.RenderTransform as TranslateTransform;
             if (transform == null) { transform = new TranslateTransform(); panel.RenderTransform = transform; }
             var duration = TimeSpan.FromMilliseconds(260);
-            // Start values as base values, so a delayed panel doesn't flash at its final place before it starts moving.
             transform.X = fromX;
             panel.Opacity = 0;
             var slide = new DoubleAnimation(0, duration) { BeginTime = delay, EasingFunction = easing };
@@ -696,7 +645,6 @@ namespace Epic_Games_Account_Switcher_Client
             panel.BeginAnimation(OpacityProperty, fade);
         }
 
-        /// <summary>Closes the app for real (bypasses minimize-to-tray). Used by the tray Exit item, setup's graceful-close request and the updater.</summary>
         public void ExitApplication()
         {
             _isExplicitExit = true;
@@ -707,14 +655,8 @@ namespace Epic_Games_Account_Switcher_Client
 
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
-            // Frame mode: the close button hides both windows. Nothing is closed, so downloads and games keep running.
-            if (!_isExplicitExit && _launcherFrame != null && _launcherFrame.IsActive)
-            {
-                e.Cancel = true;
-                _launcherFrame.HideBoth();
-                return;
-            }
-            if (AppSettings.Instance.MinimizeToTray && !_isExplicitExit)
+            bool attached = _launcherFrame?.IsActive == true;
+            if (!attached && AppSettings.Instance.MinimizeToTray && !_isExplicitExit)
             {
                 e.Cancel = true;
                 HideToTray();
@@ -737,6 +679,12 @@ namespace Epic_Games_Account_Switcher_Client
                 }
                 return;
             }
+            if (!_isExplicitExit && attached && _launcherFrame.RequestPairClose())
+            {
+                e.Cancel = true;
+                _isExplicitExit = false;
+                return;
+            }
             if (_notifyIcon != null) { _notifyIcon.Visible = false; _notifyIcon.Dispose(); _notifyIcon = null; }
             try { _launcherFrame?.Dispose(); _launcherFrame = null; } catch { }
             try { ViewModel.Shutdown(); } catch { }
@@ -750,7 +698,7 @@ namespace Epic_Games_Account_Switcher_Client
         public void UpdateTrayIconVisibility()
         {
             if (ViewModel == null) return;
-            var enableTray = AppSettings.Instance.MinimizeToTray;
+            var enableTray = AppSettings.Instance.MinimizeToTray || AppSettings.Instance.ExperimentalLauncherFrame;
             if (enableTray)
             {
                 if (_notifyIcon == null)
@@ -816,13 +764,11 @@ namespace Epic_Games_Account_Switcher_Client
             {
                 var itemText = acc.Name;
                 if (acc.IsActive) itemText = L.T("{0} (signed in)", acc.Name);
-                // Enabled like the card: clicking the signed-in account opens Epic Games Launcher if it is closed.
                 var item = new Forms.ToolStripMenuItem(itemText);
                 item.Click += (s, e) =>
                 {
                     if (ViewModel.IsBusy)
                     {
-                        // The window may be hidden in the notification area: a toast inside it would never be seen.
                         Notify(L.T("Please wait"), L.T("Another operation is still running. Try again when it has finished."), Forms.ToolTipIcon.Warning);
                         return;
                     }
@@ -862,20 +808,18 @@ namespace Epic_Games_Account_Switcher_Client
             _notifyIcon.ContextMenuStrip = menu;
             if (oldMenu != null) oldMenu.Dispose();
         }
-        /// <summary>Called when the app is launched again while running: brings this window back, also from the notification area.</summary>
         public void ShowFromOtherInstance()
         {
             RestoreFromTray();
-            // Briefly topmost so Windows lets the window come to the front over the app the user launched from.
-            Topmost = true;
-            Topmost = false;
+            if (_launcherFrame?.IsActive == true) _launcherFrame.OnActivated();
+            else { Topmost = true; Topmost = false; }
         }
 
         private void RestoreFromTray()
         {
             Show();
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-            else _launcherFrame?.OnSwitcherRestored(); // state didn't change (hidden while Normal): bring the launcher back too
+            else _launcherFrame?.OnSwitcherRestored();
             Activate();
             Focus();
         }
@@ -945,7 +889,6 @@ namespace Epic_Games_Account_Switcher_Client
         private void ShowLogs_Click(object sender, RoutedEventArgs e)
         {
             SettingsPopup.IsOpen = false;
-            // VIEW LOGS: the log folder in File Explorer with the log file already selected.
             if (Globals.ShowLogFileInExplorer()) return;
             string logPath = null;
             try { logPath = Globals.GetLogPath(); } catch { }
@@ -1066,7 +1009,6 @@ namespace Epic_Games_Account_Switcher_Client
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             if (ViewModel == null) return;
-            // F2 edits and Delete removes the focused account card (same as its menu), in both layouts.
             if (Keyboard.Modifiers == ModifierKeys.None && (e.Key == Key.F2 || e.Key == Key.Delete)
                 && Keyboard.FocusedElement is FrameworkElement focused && !(focused is TextBoxBase)
                 && focused.DataContext is Account focusedAccount)
@@ -1077,14 +1019,13 @@ namespace Epic_Games_Account_Switcher_Client
                 return;
             }
             if (Keyboard.Modifiers != ModifierKeys.Control) return;
-            if (e.Key == Key.Z && ViewModel.UndoReorderCommand.CanExecute(null))
+            if (e.Key == Key.Z && ViewModel.UndoToastCommand.CanExecute(null))
             {
-                ViewModel.UndoReorderCommand.Execute(null);
+                ViewModel.UndoToastCommand.Execute(null);
                 e.Handled = true;
                 return;
             }
 
-            // Keyboard zoom, matching Ctrl + mouse wheel. Only the normal layout zooms.
             if (NormalContent.Visibility != Visibility.Visible) return;
             ICommand zoom = null;
             if (e.Key == Key.OemPlus || e.Key == Key.Add) zoom = ViewModel.ZoomInCommand;
@@ -1096,7 +1037,6 @@ namespace Epic_Games_Account_Switcher_Client
         }
         private void Window_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
         {
-            // Zoom only applies to the normal layout; the compact frame layout has a fixed size.
             if (Keyboard.Modifiers == ModifierKeys.Control && NormalContent.Visibility == Visibility.Visible)
             {
                 if (e.Delta > 0)
@@ -1177,7 +1117,6 @@ namespace Epic_Games_Account_Switcher_Client
         protected override Size ArrangeOverride(Size finalSize)
         {
             var arrangedSize = base.ArrangeOverride(finalSize);
-            // Respect Windows "Show animations" (reduced motion): cards jump to their new place without sliding.
             var animate = SystemParameters.ClientAreaAnimation;
             var currentSlots = new Dictionary<UIElement, Rect>();
             foreach (UIElement child in InternalChildren)
@@ -1226,7 +1165,6 @@ namespace Epic_Games_Account_Switcher_Client
     public class ProfileImageConverter : IValueConverter
     {
         private static BitmapSource _defaultAvatar;
-        /// <summary>Forgets the cached default avatar so the next use draws it in the current theme colours.</summary>
         public static void ResetDefaultAvatar() => _defaultAvatar = null;
         private static BitmapSource GetDefaultAvatar()
         {

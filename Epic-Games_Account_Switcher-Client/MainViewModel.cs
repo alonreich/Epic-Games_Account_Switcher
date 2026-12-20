@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
@@ -26,7 +26,17 @@ namespace Epic_Games_Account_Switcher_Client
         public delegate Task<bool> RequestCaptureEventHandler(AccountMetadata metadata);
         public event RequestCaptureEventHandler RequestCapture;
 
+        public enum SwitchResult { Confirmed, Unconfirmed, SignInNeeded, Failed }
+
         private CancellationTokenSource _operationCancellation;
+        private bool _checkingSignIn;
+        private void SetCheckingSignIn(bool value)
+        {
+            _checkingSignIn = value;
+            OnPropertyChanged(nameof(BusyCancelLabel));
+        }
+
+        public string BusyCancelLabel => _checkingSignIn ? L.T("Skip sign-in check") : L.T("Cancel");
         private int _toastGeneration;
         private NotifyCollectionChangedEventHandler _accountsChangedHandler;
         private ObservableCollection<Account> _accounts = new ObservableCollection<Account>();
@@ -71,12 +81,8 @@ namespace Epic_Games_Account_Switcher_Client
             set { _isToastVisible = value; OnPropertyChanged(); }
         }
 
-        private bool _canUndoReorder;
-        public bool CanUndoReorder
-        {
-            get => _canUndoReorder;
-            set { _canUndoReorder = value; OnPropertyChanged(); CommandManager.InvalidateRequerySuggested(); }
-        }
+        private Func<Task> _undoToast;
+        public bool CanUndoToast => _undoToast != null;
 
         private string _toastMessage;
         public string ToastMessage
@@ -109,14 +115,12 @@ namespace Epic_Games_Account_Switcher_Client
 
         public bool HasUnsavedLoginSuggestion => UnsavedLoginSuggestion != null;
         public bool HasNoUnsavedLoginSuggestion => UnsavedLoginSuggestion == null;
-        /// <summary>The banner is only shown next to existing accounts; with no accounts the empty state offers the same action.</summary>
         public bool ShowUnsavedLoginBanner => HasUnsavedLoginSuggestion && !IsAccountsEmpty;
         public string UnsavedLoginName => DetectedValue(UnsavedLoginSuggestion?.Name) ?? L.T("Signed-in Epic account");
         public string UnsavedLoginEmail => DetectedValue(UnsavedLoginSuggestion?.Email) ?? L.T("Email not detected yet");
         public string UnsavedLoginHint => L.T("Save it once, then switch to it with one click.");
         public string UnsavedLoginToolTip => L.T("{0} is signed in to Epic Games Launcher but not saved here yet.", UnsavedLoginName);
 
-        /// <summary>Detection reports unknown values as empty or "N/A"; never show those to the user.</summary>
         private static string DetectedValue(string value)
         {
             if (string.IsNullOrWhiteSpace(value)) return null;
@@ -157,7 +161,6 @@ namespace Epic_Games_Account_Switcher_Client
                     return L.T("{0}. Click an account to switch to it.", countText);
 
                 var usesText = totalUses == 1 ? L.T("1 switch") : L.T("{0} switches", totalUses);
-                // The signed-in account is in use now; "Last used ... (2 days ago)" would contradict its SIGNED IN card.
                 if (active != null) return L.T("{0} · {1} · Signed in: {2}", countText, usesText, active.Name);
                 return L.T("{0} · {1} · Last used: {2} ({3})", countText, usesText, recent.Name, recent.LastPlayedDisplay);
             }
@@ -165,25 +168,19 @@ namespace Epic_Games_Account_Switcher_Client
 
         public bool HasAccounts => !IsAccountsEmpty;
 
-        public string CloseButtonToolTip => IsFrameActive ? L.T("Hide (Epic Games Launcher keeps running)")
+        public string CloseButtonToolTip => IsFrameActive ? L.T("Close both windows")
             : AppSettings.Instance.MinimizeToTray ? L.T("Close (keeps running in the notification area)") : L.T("Close");
 
         private bool _isFrameActive;
-        /// <summary>True while the window is wrapped around Epic Games Launcher (set by the view).</summary>
         public bool IsFrameActive
         {
             get => _isFrameActive;
             set { if (_isFrameActive == value) return; _isFrameActive = value; OnPropertyChanged(); OnPropertyChanged(nameof(CloseButtonToolTip)); }
         }
 
-        /// <summary>Raised when the signed-in account changed (cards, summary and tray follow it).</summary>
         public event Action ActiveAccountChanged;
         private bool _isRefreshingActive;
 
-        /// <summary>
-        /// Re-checks who is signed in to Epic Games Launcher and moves the SIGNED IN badge if it changed (the launcher may
-        /// finish signing in seconds after the app started, or the user may sign in to another account inside it).
-        /// </summary>
         public async Task RefreshActiveAccountAsync()
         {
             if (_isRefreshingActive || IsBusy || Accounts == null || Accounts.Count == 0) return;
@@ -209,16 +206,14 @@ namespace Epic_Games_Account_Switcher_Client
             finally { _isRefreshingActive = false; }
         }
 
-        /// <summary>Set by the view while the pointer or keyboard focus is on the toast, so it stays visible.</summary>
         public bool IsToastHeld { get; set; }
 
-        /// <summary>Raised after every switch attempt (true = switched). Used for tray notifications.</summary>
-        public event Action<Account, bool> SwitchCompleted;
+        public event Action<Account, SwitchResult> SwitchCompleted;
 
-        public bool CloseOnceLaunchedSetting
+        public AfterSwitchAction AfterSwitchSetting
         {
-            get => AppSettings.Instance.CloseOnceLaunched;
-            set { AppSettings.Instance.CloseOnceLaunched = value; AppSettings.SaveSettings(); OnPropertyChanged(); }
+            get => AppSettings.Instance.AfterSwitch;
+            set { AppSettings.Instance.AfterSwitch = value; AppSettings.SaveSettings(); OnPropertyChanged(); }
         }
 
         public bool PromptOnUnsavedLoginSetting
@@ -254,14 +249,12 @@ namespace Epic_Games_Account_Switcher_Client
         }
 
 
-
         public bool KeepLauncherWindowPlacementSetting
         {
             get => AppSettings.Instance.KeepLauncherWindowPlacement;
             set { AppSettings.Instance.KeepLauncherWindowPlacement = value; AppSettings.SaveSettings(); OnPropertyChanged(); }
         }
 
-        /// <summary>"Start with Windows": the real state is the Run value, so it is read from and written to the registry.</summary>
         public bool StartWithWindowsSetting
         {
             get => StartupRegistration.IsEnabled();
@@ -274,7 +267,6 @@ namespace Epic_Games_Account_Switcher_Client
             }
         }
 
-        /// <summary>Game settings add-on: AddOns\GameSync next to the app (installed with it). Settings shows it only when it is there.</summary>
         public static string GameSyncExePath => System.IO.Path.Combine(AppContext.BaseDirectory, "AddOns", "GameSync", "Epic-Games_Account_Switcher-GameSync.exe");
         public bool IsGameSyncAvailable => System.IO.File.Exists(GameSyncExePath);
 
@@ -286,7 +278,6 @@ namespace Epic_Games_Account_Switcher_Client
         private const double MaxZoom = 1.75;
         private const double ZoomStep = 0.05;
 
-        /// <summary>The zoom the user chose. What is shown is <see cref="EffectiveZoom"/>, which also respects the window size.</summary>
         public double ZoomFactor
         {
             get => Math.Max(MinZoom, Math.Min(MaxZoom, AppSettings.Instance.ZoomFactor));
@@ -303,10 +294,6 @@ namespace Epic_Games_Account_Switcher_Client
         }
 
         private double _zoomFitLimit = MaxZoom;
-        /// <summary>
-        /// Largest zoom at which the dashboard still fits the current window (set by the view whenever the window is resized).
-        /// A zoomed layout that no longer fits would push every control, including the zoom buttons, out of view.
-        /// </summary>
         public double ZoomFitLimit
         {
             get => _zoomFitLimit;
@@ -320,10 +307,8 @@ namespace Epic_Games_Account_Switcher_Client
             }
         }
 
-        /// <summary>The zoom actually applied to the dashboard: the user's choice, reduced while the window is too small for it.</summary>
         public double EffectiveZoom => Math.Max(MinZoom, Math.Min(ZoomFactor, ZoomFitLimit));
 
-        /// <summary>Zoom of the Settings popup (same rule as dialogs and menus: follows the zoom, never below 100%).</summary>
         public double PopupZoom => DialogWindowHelper.PopupZoom;
 
         public string ZoomDisplayLabel => Math.Round(EffectiveZoom * 100) + "%";
@@ -354,7 +339,6 @@ namespace Epic_Games_Account_Switcher_Client
             ZoomFactor = Math.Round(EffectiveZoom + ZoomStep, 2);
         }
 
-        // Steps down from what is shown, so the first click is visible even while the window size limits the zoom.
         private void ZoomOut() => ZoomFactor = Math.Round(EffectiveZoom - ZoomStep, 2);
 
         public event Action OnAccountsChanged;
@@ -370,7 +354,7 @@ namespace Epic_Games_Account_Switcher_Client
         public ICommand BackupCommand { get; }
         public ICommand RestoreCommand { get; }
         public ICommand CancelBusyCommand { get; }
-        public ICommand UndoReorderCommand { get; }
+        public ICommand UndoToastCommand { get; }
         public ICommand CaptureUnsavedLoginCommand { get; }
         public ICommand DismissUnsavedLoginCommand { get; }
         public ICommand ZoomInCommand { get; }
@@ -380,7 +364,6 @@ namespace Epic_Games_Account_Switcher_Client
         public ICommand ReloadSignInCommand { get; }
 
         public bool IsAccountsEmpty => Accounts == null || Accounts.Count == 0;
-        private List<Account> _undoAccountOrder;
 
         public MainViewModel()
         {
@@ -394,10 +377,10 @@ namespace Epic_Games_Account_Switcher_Client
             SaveCurrentProfileCommand = new AsyncRelayCommand<Account>(RecaptureAccount, acc => acc != null && !IsBusy);
             MoveAccountEarlierCommand = new RelayCommand<Account>(MoveAccountEarlier, acc => CanMoveAccount(acc, -1));
             MoveAccountLaterCommand = new RelayCommand<Account>(MoveAccountLater, acc => CanMoveAccount(acc, 1));
-            BackupCommand = new AsyncRelayCommand(PerformBackup, () => !IsBusy && HasAccounts);
+            BackupCommand = new AsyncRelayCommand(() => PerformBackup(), () => !IsBusy && HasAccounts);
             RestoreCommand = new AsyncRelayCommand(PerformRestore, () => !IsBusy);
             CancelBusyCommand = new RelayCommand(() => CancelCurrentOperation(), () => IsBusy && _operationCancellation != null && !_operationCancellation.IsCancellationRequested);
-            UndoReorderCommand = new RelayCommand(UndoAccountOrder, () => CanUndoReorder && !IsBusy);
+            UndoToastCommand = new AsyncRelayCommand(() => _undoToast?.Invoke() ?? Task.CompletedTask, () => CanUndoToast && !IsBusy);
             CaptureUnsavedLoginCommand = new AsyncRelayCommand(CaptureSuggestedLogin, () => HasUnsavedLoginSuggestion && !IsBusy);
             DismissUnsavedLoginCommand = new RelayCommand(DismissSuggestedLogin, () => HasUnsavedLoginSuggestion && !IsBusy);
             ZoomInCommand = new RelayCommand(ZoomIn, () => CanZoomIn);
@@ -408,7 +391,6 @@ namespace Epic_Games_Account_Switcher_Client
             DialogWindowHelper.UiZoom = ZoomFactor;
         }
 
-        /// <summary>Copies an account's saved password so it can be pasted when Epic Games asks to sign in again.</summary>
         private void CopyPassword(Account acc)
         {
             if (acc == null) return;
@@ -425,7 +407,6 @@ namespace Epic_Games_Account_Switcher_Client
                 : L.T("The password could not be copied. Try again."));
         }
 
-        /// <summary>Called every minute by the window so relative times on cards and in the summary stay current.</summary>
         public void RefreshRelativeTimes()
         {
             if (Accounts == null) return;
@@ -436,13 +417,13 @@ namespace Epic_Games_Account_Switcher_Client
         public void Shutdown()
         {
             CancelCurrentOperation();
+            CancelSignInRecovery();
             try { _pendingAccountWrite.Wait(TimeSpan.FromSeconds(5)); } catch { }
         }
 
         private Task _pendingAccountWrite = Task.FromResult(true);
         private readonly object _accountWriteLock = new object();
 
-        /// <summary>Runs account file writes off the UI thread, one at a time and in order. Returns false (after logging) on failure.</summary>
         private Task<bool> QueueAccountWrite(Action write, bool reportFailure = true)
         {
             lock (_accountWriteLock)
@@ -507,6 +488,7 @@ namespace Epic_Games_Account_Switcher_Client
 
         private void EndBusyOperation()
         {
+            SetCheckingSignIn(false);
             var cts = _operationCancellation;
             _operationCancellation = null;
             if (cts != null) cts.Dispose();
@@ -520,7 +502,7 @@ namespace Epic_Games_Account_Switcher_Client
             {
                 if (_operationCancellation != null && !_operationCancellation.IsCancellationRequested)
                 {
-                    BusyStatus = L.T("Cancelling…");
+                    BusyStatus = _checkingSignIn ? L.T("Skipping sign-in check…") : L.T("Cancelling…");
                     _operationCancellation.Cancel();
                     CommandManager.InvalidateRequerySuggested();
                 }
@@ -530,7 +512,9 @@ namespace Epic_Games_Account_Switcher_Client
 
         public CancellationToken BeginExternalBusyOperation(string status)
         {
-            return BeginBusyOperation(status);
+            var token = BeginBusyOperation(status);
+            CancelSignInRecovery();
+            return token;
         }
 
         public void EndExternalBusyOperation()
@@ -544,10 +528,16 @@ namespace Epic_Games_Account_Switcher_Client
             try
             {
                 await _pendingAccountWrite;
-                var list = await Task.Run(() => AccountService.GetAccounts());
+                var list = await Task.Run(() =>
+                {
+                    var accounts = AccountService.GetAccounts();
+                    foreach (var account in accounts) account.MayNeedSignIn = AccountService.NeedsNewLauncherSignIn(account.Id);
+                    return accounts;
+                });
                 Application.Current.Dispatcher.Invoke(new Action(() => {
                     Accounts.Clear();
                     foreach (var acc in list) Accounts.Add(acc);
+                    ApplySignInStatus();
                     if (UnsavedLoginSuggestion != null && Accounts.Any(a => string.Equals(a.Id, UnsavedLoginSuggestion.Id, StringComparison.OrdinalIgnoreCase)))
                         UnsavedLoginSuggestion = null;
                     NotifyAccountCollectionStateChanged();
@@ -561,7 +551,6 @@ namespace Epic_Games_Account_Switcher_Client
             }
         }
 
-        /// <summary>An unreadable account list must never look like "no accounts yet": say so and offer a restore.</summary>
         private void ShowAccountsLoadProblem(string preservedCopy)
         {
             var kept = string.IsNullOrEmpty(preservedCopy)
@@ -653,7 +642,8 @@ namespace Epic_Games_Account_Switcher_Client
 
         private void DismissSuggestedLogin()
         {
-            if (!string.IsNullOrWhiteSpace(UnsavedLoginSuggestion?.Id))
+            var accountId = UnsavedLoginSuggestion?.Id;
+            if (!string.IsNullOrWhiteSpace(accountId))
             {
                 var settings = AppSettings.Instance;
                 if (settings.DismissedUnsavedLoginIds == null) settings.DismissedUnsavedLoginIds = new List<string>();
@@ -664,7 +654,12 @@ namespace Epic_Games_Account_Switcher_Client
                 }
             }
             UnsavedLoginSuggestion = null;
-            ShowToast(L.T("Won't offer this account again. Use ADD ACCOUNT to save it."));
+            ShowToast(L.T("Won't offer this account again. Use ADD ACCOUNT to save it."), async () =>
+            {
+                RemoveDismissedLoginId(accountId);
+                ShowToast(L.T("Save suggestion enabled again."));
+                await PromptForUnsavedLoginIfNeeded();
+            });
         }
 
         private static bool IsDismissedLoginId(string accountId)
@@ -683,15 +678,16 @@ namespace Epic_Games_Account_Switcher_Client
             if (removed > 0) AppSettings.SaveSettings();
         }
 
-        /// <summary>
-        /// Card / tray click. The account that is already signed in must not cost a launcher restart: it only brings the
-        /// launcher up. The full restore stays available on the active card's menu (FIX SIGN-IN).
-        /// </summary>
         private async Task SwitchToAccount(Account account)
         {
             if (account == null || IsBusy) return;
+            if (IsSignInWaitingFor(account))
+            {
+                ShowToast(L.T("Still waiting for the sign-in of '{0}'. Use Cancel on its card to start over.", account.Name));
+                return;
+            }
             string liveId = null;
-            try { liveId = await Task.Run(() => AccountService.GetCurrentAccountId()); }
+            try { liveId = await Task.Run(() => AccountService.IsWaitingForSignIn(account.Id) ? null : AccountService.GetCurrentAccountId()); }
             catch (Exception ex) { Globals.WriteToLog("Could not read the signed-in account before switching", ex); }
 
             if (!string.IsNullOrWhiteSpace(liveId) && string.Equals(liveId, account.Id, StringComparison.OrdinalIgnoreCase))
@@ -730,40 +726,57 @@ namespace Epic_Games_Account_Switcher_Client
                 return;
             }
             var cancellationToken = BeginBusyOperation(L.T("Switching to {0}…", account.Name));
+            var attempt = BeginSignInAttempt(account);
+            SignInRecovery recovery = null;
             var switched = false;
             try
             {
-                if (await AccountService.SwitchToAccount(account.Id, (s) => Application.Current.Dispatcher.Invoke(new Action(() => BusyStatus = s)), cancellationToken))
+                if (await AccountService.SwitchToAccount(account.Id, (s) => Application.Current.Dispatcher.Invoke(new Action(() => BusyStatus = s)), cancellationToken, true))
                 {
+                    SetCheckingSignIn(true);
                     BusyStatus = L.T("Verifying Epic sign-in…");
                     bool verified = false;
+                    var run = new LauncherRun(attempt.StartedUtc);
+                    Func<bool> signInRequired = null;
+                    if (EpicLauncherV2.IsInstalled) signInRequired = () => run.ReadEvidence().RequiresSignIn(DateTime.UtcNow);
                     try
                     {
-                        verified = await AccountService.WaitForLaunchedAccountAsync(account.Id, (s) => Application.Current.Dispatcher.Invoke(new Action(() => BusyStatus = s)), 45000, cancellationToken);
+                        verified = await AccountService.WaitForLaunchedAccountAsync(account.Id, (s) => Application.Current.Dispatcher.Invoke(new Action(() => BusyStatus = s)), EpicLauncherV2.IsInstalled ? 10000 : 45000, cancellationToken, signInRequired);
                     }
                     catch (OperationCanceledException)
                     {
                         await LoadAccountsAsync();
-                        ShowToast(L.T("Switched to {0}. The sign-in check was skipped, so confirm the account in Epic Games Launcher.", account.Name));
-                        SwitchCompleted?.Invoke(account, true);
+                        ShowToast(L.T("Sign-in unconfirmed. Check which account Epic Games Launcher shows."));
+                        SwitchCompleted?.Invoke(account, SwitchResult.Unconfirmed);
                         return;
                     }
+                    finally { SetCheckingSignIn(false); }
                     await LoadAccountsAsync();
 
                     if (!verified)
                     {
-                        SwitchCompleted?.Invoke(account, false);
-                        new CustomMessageBox(L.T("Switch Not Confirmed"), L.T("The saved sign-in for '{0}' was restored, but Epic Games Launcher didn't confirm that account within 45 seconds.\n\nCheck which account Epic Games Launcher shows. The app stays open so you can switch again if needed.", account.Name)).ShowDialog();
+                        if (signInRequired != null)
+                            recovery = new SignInRecovery(attempt, run, new BrowserSignInSurface(), () => AccountService.ReadSignInSecret(attempt.AccountId),
+                                progress => Application.Current?.Dispatcher.BeginInvoke(new Action(() => ShowSignInProgress(attempt, progress))),
+                                () => ExternalAutomation.IsRunning(App.IsDevMode));
+                        if (signInRequired != null && signInRequired())
+                        {
+                            SetSignInStatus(account.Id, L.T("Opening Epic's sign-in…"), true);
+                            SwitchCompleted?.Invoke(account, SwitchResult.SignInNeeded);
+                            return;
+                        }
+                        SwitchCompleted?.Invoke(account, SwitchResult.Unconfirmed);
+                        ShowToast(L.T("Sign-in unconfirmed. Check which account Epic Games Launcher shows."));
                         return;
                     }
 
-                    SwitchCompleted?.Invoke(account, true);
+                    SwitchCompleted?.Invoke(account, SwitchResult.Confirmed);
                     switched = true;
                 }
                 else
                 {
                     var detail = AccountService.LastSwitchFailureMessage;
-                    SwitchCompleted?.Invoke(account, false);
+                    SwitchCompleted?.Invoke(account, SwitchResult.Failed);
                     new CustomMessageBox(L.T("Switch Failed"), (string.IsNullOrWhiteSpace(detail)
                         ? L.T("Couldn't switch to '{0}'.\n\nTry again. If it keeps failing, click VIEW LOGS and include the log when reporting the problem.", account.Name)
                         : L.T("Couldn't switch to '{0}'.\n\nReason: {1}\n\nTry again. If it keeps failing, click VIEW LOGS and include the log when reporting the problem.", account.Name, detail)), MessageBoxVisualStyle.Error).ShowDialog();
@@ -776,34 +789,20 @@ namespace Epic_Games_Account_Switcher_Client
             catch (Exception ex)
             {
                 Globals.WriteToLog("CRITICAL UI SWITCH ERROR", ex);
-                SwitchCompleted?.Invoke(account, false);
+                SwitchCompleted?.Invoke(account, SwitchResult.Failed);
                 new CustomMessageBox(L.T("Switch Failed"), L.T("Something unexpected stopped the switch to '{0}'.\n\nTry again. If it keeps happening, click VIEW LOGS for details.", account.Name), MessageBoxVisualStyle.Error).ShowDialog();
             }
             finally
             {
                 EndBusyOperation();
+                if (recovery != null) _ = FollowSignInAsync(account, attempt, recovery);
+                else if (ReferenceEquals(attempt, _signInAttempt)) CancelSignInRecovery();
             }
 
             if (!switched) return;
-            // Show the result before the window gets out of the way, so the user knows the switch worked.
-            ShowToast(L.T("Switched to {0}. Epic Games Launcher is signed in.", account.Name));
-            await Task.Delay(1500);
-            if (IsBusy) return;
-            var mainWindow = Application.Current.MainWindow;
-            if (mainWindow == null) return;
-            // In frame mode the window stays: it is the frame around the launcher that is about to reopen.
-            if (mainWindow.IsVisible && !AppSettings.Instance.ExperimentalLauncherFrame) mainWindow.WindowState = WindowState.Minimized;
-            if (AppSettings.Instance.CloseOnceLaunched) mainWindow.Close();
+            await FinishSwitchAsync(L.T("Switched to {0}. Epic Games Launcher is signed in.", account.Name));
         }
 
-        /// <summary>
-        /// Sign in to another account in the secure sign-in window. A new account then opens in the details dialog so it
-        /// can be named and given an avatar; an account that is already saved is only overwritten after a confirmation.
-        /// </summary>
-        /// <summary>
-        /// True (and tells the user) while the game settings add-on holds ExternalAutomation: it switches accounts and
-        /// restarts Epic in its own process, so this window must not change Epic's sign-in files or the account list then.
-        /// </summary>
         private bool IsBlockedByAddOnRun()
         {
             if (!ExternalAutomation.IsRunning(App.IsDevMode)) return false;
@@ -814,6 +813,11 @@ namespace Epic_Games_Account_Switcher_Client
         private void StartFastLogin()
         {
             if (IsBlockedByAddOnRun()) return;
+            if (EpicLauncherV2.IsInstalled)
+            {
+                _ = StartLauncherSignInAsync();
+                return;
+            }
             Application.Current.Dispatcher.Invoke(() =>
             {
                 var idsBefore = new HashSet<string>((Accounts ?? new ObservableCollection<Account>()).Select(a => a.Id), StringComparer.OrdinalIgnoreCase);
@@ -829,14 +833,57 @@ namespace Epic_Games_Account_Switcher_Client
             });
         }
 
+        private async Task StartLauncherSignInAsync()
+        {
+            if (IsBusy) return;
+            var choice = new CustomMessageBox(L.T("Sign In to Another Account"),
+                L.T("Epic Games Launcher restarts and shows its sign-in page. Sign in there to the account you want to add; the app saves it as soon as you are signed in.\n\nThe sign-in of a saved account that is signed in now stays saved. Click Cancel while waiting to put it back."),
+                L.T("Continue"), L.T("Cancel")).ShowDialog();
+            if (choice != true || IsBusy) return;
+
+            CancelSignInRecovery();
+            var idsBefore = new HashSet<string>((Accounts ?? new ObservableCollection<Account>()).Select(a => a.Id), StringComparer.OrdinalIgnoreCase);
+            var cancellationToken = BeginBusyOperation(L.T("Sign in to the account you want to add in Epic Games Launcher…"));
+            Tuple<bool, string> result = null;
+            try
+            {
+                result = await AccountService.SignInAnotherAccountInLauncherAsync(
+                    (s) => Application.Current.Dispatcher.Invoke(new Action(() => BusyStatus = s)),
+                    existingName => Task.FromResult(Application.Current.Dispatcher.Invoke(() =>
+                        new CustomMessageBox(L.T("Account Already Saved"),
+                            L.T("'{0}' is already saved.\n\nReplace its saved sign-in with this one? Its name, email, avatar and notes are kept.", existingName),
+                            L.T("Replace"), L.T("Keep Saved One"), null, MessageBoxVisualStyle.Danger).ShowDialog() == true)),
+                    cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                ShowToast(L.T("Cancelled. The previous sign-in was put back."));
+                return;
+            }
+            catch (Exception ex)
+            {
+                Globals.WriteToLog("Launcher sign-in for a new account failed", ex);
+                new CustomMessageBox(L.T("Account Not Saved"), L.T("Something unexpected stopped the account from being saved. Please try again.\n\nIf it keeps happening, click VIEW LOGS for details."), MessageBoxVisualStyle.Error).ShowDialog();
+                return;
+            }
+            finally
+            {
+                EndBusyOperation();
+            }
+
+            if (result.Item1) { await FinishFastLoginAsync(idsBefore); return; }
+            await LoadAccountsAsync();
+            if (result.Item2 == null) ShowToast(L.T("Not saved. Epic Games Launcher is now signed in to that account."));
+            else new CustomMessageBox(L.T("Account Not Saved"), result.Item2, MessageBoxVisualStyle.Error).ShowDialog();
+        }
+
         private async Task FinishFastLoginAsync(HashSet<string> idsBefore)
         {
             await LoadAccountsAsync();
-            var id = AccountService.LastExchangeCapturedAccountId;
+            var id = AccountService.LastSignInCapturedAccountId;
             var added = Accounts.FirstOrDefault(a => string.Equals(a.Id, id, StringComparison.OrdinalIgnoreCase));
             if (added != null && !idsBefore.Contains(added.Id))
             {
-                // New account: let the user check the detected name/email and pick an avatar right away.
                 ShowToast(L.T("Account saved. Check its name and avatar."));
                 await EditAccount(added);
                 return;
@@ -844,10 +891,6 @@ namespace Epic_Games_Account_Switcher_Client
             ShowToast(L.T("Account saved. Click its card to switch to it."));
         }
 
-        /// <summary>
-        /// The one ADD ACCOUNT button. An unsaved account signed in to Epic Games Launcher → save it or sign in to another;
-        /// a saved one → offer to sign in to another; none → straight to the sign-in window.
-        /// </summary>
         private async Task StartCapture()
         {
             if (IsBusy || IsBlockedByAddOnRun()) return;
@@ -880,7 +923,6 @@ namespace Epic_Games_Account_Switcher_Client
             var saved = Accounts.FirstOrDefault(a => string.Equals(a.Id, detectedId, StringComparison.OrdinalIgnoreCase));
             if (saved != null)
             {
-                // Already saved: the only useful next step is signing in to another account, so go there directly.
                 ShowToast(L.T("'{0}' is already saved. Sign in to the account you want to add.", saved.Name));
                 StartFastLogin();
                 return;
@@ -905,7 +947,6 @@ namespace Epic_Games_Account_Switcher_Client
         {
             if (acc == null || IsBusy || IsBlockedByAddOnRun()) return;
             string signedIn = null;
-            // Detection can take a few seconds: show it as a (cancellable) busy step so the click has visible feedback.
             var detectToken = BeginBusyOperation(L.T("Looking for the account signed in to Epic Games Launcher…"));
             try
             {
@@ -932,6 +973,7 @@ namespace Epic_Games_Account_Switcher_Client
                 L.T("Replace"), L.T("Cancel"), null, MessageBoxVisualStyle.Danger).ShowDialog();
             if (choice != true || IsBusy) return;
 
+            CancelSignInRecovery();
             var cancellationToken = BeginBusyOperation(L.T("Replacing the saved sign-in of {0}…", acc.Name));
             try
             {
@@ -973,7 +1015,6 @@ namespace Epic_Games_Account_Switcher_Client
             acc.ProfileImagePath = win.ProfileImagePath;
             acc.Password = win.AccountPassword;
             var snapshot = Accounts.ToList();
-            // Only confirm once the file is really written; on failure the card shows the stored values again.
             if (await QueueAccountWrite(() => AccountService.SaveAccounts(snapshot), false))
             {
                 ShowToast(L.T("Changes to '{0}' saved.", acc.Name));
@@ -995,6 +1036,7 @@ namespace Epic_Games_Account_Switcher_Client
                 L.T("Delete"), L.T("Cancel"), null, MessageBoxVisualStyle.Danger);
             if (confirm.ShowDialog() != true || IsBusy) return;
 
+            if (string.Equals(_signInAttempt?.AccountId, acc.Id, StringComparison.OrdinalIgnoreCase)) CancelSignInRecovery();
             BeginBusyOperation(L.T("Deleting {0}…", acc.Name), false);
             try
             {
@@ -1040,20 +1082,23 @@ namespace Epic_Games_Account_Switcher_Client
             var currentOrder = Accounts == null ? new List<Account>() : Accounts.ToList();
             if (!HasAccountOrderChanged(previousOrder, currentOrder)) return false;
 
-            _undoAccountOrder = previousOrder == null ? null : previousOrder.ToList();
+            var previousIds = previousOrder.Select(a => a.Id).ToList();
             QueueAccountWrite(() => AccountService.SaveAccounts(currentOrder));
-            ShowToast(L.T("Account order updated."), _undoAccountOrder != null);
+            ShowToast(L.T("Account order updated."), () =>
+            {
+                UndoAccountOrder(previousIds);
+                return Task.CompletedTask;
+            });
             return true;
         }
 
-        private void UndoAccountOrder()
+        private void UndoAccountOrder(List<string> previousIds)
         {
-            if (!CanUndoReorder || _undoAccountOrder == null || Accounts == null) return;
-            var restoreOrder = _undoAccountOrder.ToList();
+            var current = Accounts.ToDictionary(a => a.Id, StringComparer.OrdinalIgnoreCase);
+            if (current.Count != previousIds.Count || !previousIds.All(current.ContainsKey)) return;
             Accounts.Clear();
-            foreach (var account in restoreOrder) Accounts.Add(account);
+            foreach (var id in previousIds) Accounts.Add(current[id]);
             QueueSaveAccounts();
-            _undoAccountOrder = null;
             ShowToast(L.T("Account order restored."));
         }
 
@@ -1089,16 +1134,14 @@ namespace Epic_Games_Account_Switcher_Client
             catch (Exception ex) { Globals.WriteToLog("Could not remember the backup folder", ex); }
         }
 
-        /// <summary>Plain-language reason for a backup/restore failure (technical details go to the log).</summary>
         private static string DescribeBackupError(Exception ex) => UserErrors.DescribeFileError(ex);
 
-        private async Task PerformBackup()
+        private async Task<bool> PerformBackup(string restoreSource = null)
         {
-            // An empty backup would wipe the account list if it were restored later.
             if (!HasAccounts)
             {
                 ShowToast(L.T("Nothing to back up yet. Add an account first."));
-                return;
+                return false;
             }
 
             var sfd = new Microsoft.Win32.SaveFileDialog
@@ -1108,6 +1151,16 @@ namespace Epic_Games_Account_Switcher_Client
                 InitialDirectory = GetBackupStartFolder()
             };
 
+            if (restoreSource != null)
+            {
+                sfd.FileOk += (_, e) =>
+                {
+                    if (!string.Equals(System.IO.Path.GetFullPath(sfd.FileName), System.IO.Path.GetFullPath(restoreSource), StringComparison.OrdinalIgnoreCase)) return;
+                    e.Cancel = true;
+                    new CustomMessageBox(L.T("Choose Another File"), L.T("Choose a different file so the backup you want to restore stays safe.")).ShowDialog();
+                };
+            }
+
             if (sfd.ShowDialog() == true)
             {
                 RememberBackupFolder(sfd.FileName);
@@ -1116,7 +1169,7 @@ namespace Epic_Games_Account_Switcher_Client
                     L.T("Choose a password for this backup (at least 8 characters). You'll need it to restore these accounts on any PC, and it can't be recovered if you forget it."),
                     true,
                     8) { Owner = Application.Current.MainWindow };
-                if (passwordWindow.ShowDialog() != true) return;
+                if (passwordWindow.ShowDialog() != true) return false;
 
                 var cancellationToken = BeginBusyOperation(L.T("Creating backup…"));
                 var succeeded = false;
@@ -1124,7 +1177,6 @@ namespace Epic_Games_Account_Switcher_Client
                 try
                 {
                     await Task.Run(() => AccountService.BackupAccounts(sfd.FileName, passwordWindow.EnteredPassword, null, cancellationToken), cancellationToken);
-                    // Never report a backup that cannot be read back (project rule 4.6).
                     verifiedCount = await Task.Run(() => AccountService.VerifyBackupFile(sfd.FileName, passwordWindow.EnteredPassword), cancellationToken);
                     succeeded = true;
                 }
@@ -1142,7 +1194,8 @@ namespace Epic_Games_Account_Switcher_Client
                     EndBusyOperation();
                 }
 
-                if (!succeeded) return;
+                if (!succeeded) return false;
+                if (restoreSource != null) return true;
                 var count = verifiedCount;
                 var done = new CustomMessageBox(L.T("Backup Saved"),
                     (count == 1
@@ -1155,7 +1208,9 @@ namespace Epic_Games_Account_Switcher_Client
                     try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + sfd.FileName + "\""); }
                     catch (Exception ex) { Globals.WriteToLog("Could not open the backup folder", ex); }
                 }
+                return true;
             }
+            return false;
         }
 
         private async Task PerformRestore()
@@ -1170,16 +1225,23 @@ namespace Epic_Games_Account_Switcher_Client
             if (ofd.ShowDialog() != true) return;
             RememberBackupFolder(ofd.FileName);
 
-            var currentCount = Accounts == null ? 0 : Accounts.Count;
-            if (currentCount > 0)
+            var safetyBackupVerified = false;
+            while (HasAccounts)
             {
-                var savedText = currentCount == 1 ? L.T("1 saved account") : L.T("{0} saved accounts", currentCount);
+                var savedText = Accounts.Count == 1 ? L.T("1 saved account") : L.T("{0} saved accounts", Accounts.Count);
+                var warning = L.T("Restoring replaces {0} on this PC with the accounts in {1}. Accounts added or changed since that backup will be lost.", savedText, System.IO.Path.GetFileName(ofd.FileName));
                 var confirm = new CustomMessageBox(L.T("Replace Saved Accounts?"),
-                    L.T("Restoring replaces all your accounts on this PC ({0}) with the accounts in:\n{1}\n\nAccounts you added or changed after this backup was made will be lost. Click BACKUP first if you want to keep them.", savedText, System.IO.Path.GetFileName(ofd.FileName)),
-                    L.T("Replace My Accounts"), L.T("Cancel"), null, MessageBoxVisualStyle.Danger);
-                if (confirm.ShowDialog() != true) return;
+                    safetyBackupVerified ? warning + "\n\n" + L.T("Your current accounts have been backed up and verified.") : warning,
+                    L.T("Replace My Accounts"), safetyBackupVerified ? L.T("Cancel") : L.T("Back up first"),
+                    safetyBackupVerified ? null : L.T("Cancel"), MessageBoxVisualStyle.Danger);
+                confirm.ShowDialog();
+                if (confirm.Result == CustomDialogResult.Primary) break;
+                if (safetyBackupVerified || confirm.Result != CustomDialogResult.Secondary) return;
+                if (!await PerformBackup(ofd.FileName) || IsBusy || IsBlockedByAddOnRun()) return;
+                safetyBackupVerified = true;
             }
 
+            CancelSignInRecovery();
             var cancellationToken = BeginBusyOperation(L.T("Restoring backup…"));
             try
             {
@@ -1224,15 +1286,15 @@ namespace Epic_Games_Account_Switcher_Client
             }
         }
 
-        public void ShowToast(string message, bool canUndoReorder = false)
+        public void ShowToast(string message, Func<Task> undo = null)
         {
-            if (!canUndoReorder) _undoAccountOrder = null;
-            CanUndoReorder = canUndoReorder && _undoAccountOrder != null;
+            _undoToast = undo;
+            OnPropertyChanged(nameof(CanUndoToast));
+            CommandManager.InvalidateRequerySuggested();
             var generation = Interlocked.Increment(ref _toastGeneration);
             ToastMessage = message;
             IsToastVisible = true;
-            // Long enough to read (and to reach UNDO); grows with the message length.
-            var durationMs = CanUndoReorder ? 8000 : Math.Min(10000, 4000 + (message ?? "").Length * 50);
+            var durationMs = CanUndoToast ? 8000 : Math.Min(10000, 4000 + (message ?? "").Length * 50);
             _ = HideToastLaterAsync(generation, durationMs);
         }
 

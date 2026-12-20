@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
@@ -14,15 +14,48 @@ namespace Epic_Games_Account_Switcher_Globals
     {
         public string Id { get; set; }
 
-        /// <summary>
-        /// This object's values as its owner last read or wrote them (set by AccountService.GetAccounts / SaveAccounts).
-        /// A save only writes the values the owner changed since then, so newer data saved meanwhile by someone else
-        /// (a switch, the add-on's process) is kept.
-        /// </summary>
+        private bool _mayNeedSignIn;
+        [Newtonsoft.Json.JsonIgnore]
+        public bool MayNeedSignIn
+        {
+            get => _mayNeedSignIn;
+            set { _mayNeedSignIn = value; OnPropertyChanged(); OnPropertyChanged(nameof(ShowMayNeedSignIn)); }
+        }
+
+        [Newtonsoft.Json.JsonIgnore]
+        public bool ShowMayNeedSignIn => MayNeedSignIn && !HasSignInStatus;
+
+        private string _signInStatus;
+        private bool _isSignInWaiting;
+        private bool _signInNeedsPassword;
+
+        [Newtonsoft.Json.JsonIgnore]
+        public string SignInStatus => _signInStatus;
+
+        [Newtonsoft.Json.JsonIgnore]
+        public bool HasSignInStatus => !string.IsNullOrEmpty(_signInStatus);
+
+        [Newtonsoft.Json.JsonIgnore]
+        public bool SignInNeedsPassword => _signInNeedsPassword;
+
+        [Newtonsoft.Json.JsonIgnore]
+        public string SignInActionLabel => _isSignInWaiting ? L.T("Cancel") : L.T("Dismiss");
+
+        public void SetSignInStatus(string status, bool waiting = false, bool needsPassword = false)
+        {
+            _signInStatus = status;
+            _isSignInWaiting = waiting;
+            _signInNeedsPassword = needsPassword;
+            OnPropertyChanged(nameof(SignInStatus));
+            OnPropertyChanged(nameof(HasSignInStatus));
+            OnPropertyChanged(nameof(SignInNeedsPassword));
+            OnPropertyChanged(nameof(SignInActionLabel));
+            OnPropertyChanged(nameof(ShowMayNeedSignIn));
+        }
+
         [Newtonsoft.Json.JsonIgnore]
         internal Newtonsoft.Json.Linq.JObject KnownState { get; set; }
 
-        /// <summary>The account ids of the list this object was read or saved with (an id missing from a later save was removed on purpose).</summary>
         [Newtonsoft.Json.JsonIgnore]
         internal HashSet<string> KnownListIds { get; set; }
 
@@ -40,7 +73,6 @@ namespace Epic_Games_Account_Switcher_Globals
             }
         }
 
-        /// <summary>What screen readers announce for this account's list item.</summary>
         [Newtonsoft.Json.JsonIgnore]
         public string AccessibleName => IsActive ? L.T("{0}, signed in", Name) : (Name ?? "");
 
@@ -73,7 +105,6 @@ namespace Epic_Games_Account_Switcher_Globals
             set { _profileImagePath = value; OnPropertyChanged(); }
         }
 
-        /// <summary>Makes bound avatars reload (e.g. the default avatar was redrawn for a new theme).</summary>
         public void RefreshProfileImage() => OnPropertyChanged(nameof(ProfileImagePath));
 
         private string _accentColor = "#7AA2F7";
@@ -108,6 +139,8 @@ namespace Epic_Games_Account_Switcher_Globals
         public Dictionary<string, string> RegistryData { get; set; } = new Dictionary<string, string>();
 
         public string EncryptedPassword { get; set; }
+
+        public string SavedSessionId { get; set; }
 
         private DateTime _lastPlayed;
         public DateTime LastPlayed
@@ -149,15 +182,12 @@ namespace Epic_Games_Account_Switcher_Globals
         {
             get
             {
-                // The signed-in account is in use right now; its last switch time ("2 days ago") would read as stale.
-                // One wording everywhere: "signed in" (badge SIGNED IN, tray "(signed in)", summary "Signed in:").
                 if (IsActive) return L.T("Signed in now");
                 if (!HasUsageHistory) return L.T("Not used yet");
                 var now = DateTime.Now;
                 var span = now - LastPlayed;
                 if (span.TotalMinutes < 1) return L.T("Just now");
                 if (span.TotalHours < 1) return L.T("{0} min ago", (int)span.TotalMinutes);
-                // "t" / "d" follow the user's Windows regional format.
                 if (LastPlayed.Date == now.Date) return L.T("Today at {0}", LastPlayed.ToString("t"));
                 if (LastPlayed.Date == now.Date.AddDays(-1)) return L.T("Yesterday at {0}", LastPlayed.ToString("t"));
                 if (span.TotalDays < 7) return L.T("{0} days ago", (int)span.TotalDays);
@@ -165,11 +195,9 @@ namespace Epic_Games_Account_Switcher_Globals
             }
         }
 
-        /// <summary>The "last used" line of a card. Always has text, so every card has the same height.</summary>
         [Newtonsoft.Json.JsonIgnore]
         public string LastUsedLine => IsActive ? L.T("Signed in now") : HasUsageHistory ? L.T("Last used: {0}", LastPlayedDisplay) : L.T("Not used yet");
 
-        /// <summary>Re-evaluates the time-relative labels ("5 min ago", RECENT) so they don't go stale while the app stays open.</summary>
         public void RefreshTimeLabels()
         {
             OnPropertyChanged(nameof(LastPlayedDisplay));
@@ -183,7 +211,6 @@ namespace Epic_Games_Account_Switcher_Globals
         {
             get
             {
-                // No badge for unused accounts: the card already says "Not used yet".
                 if (IsActive) return L.T("SIGNED IN");
                 if (IsRecentlyUsed) return L.T("RECENT");
                 return "";
@@ -201,7 +228,6 @@ namespace Epic_Games_Account_Switcher_Globals
             }
         }
 
-        /// <summary>True when a password is stored for this account (it can then be copied from the card menu).</summary>
         [Newtonsoft.Json.JsonIgnore]
         public bool HasSavedPassword => !string.IsNullOrEmpty(EncryptedPassword);
 

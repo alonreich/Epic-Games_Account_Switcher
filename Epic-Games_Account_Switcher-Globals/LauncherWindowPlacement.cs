@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -7,11 +7,6 @@ using System.Text.RegularExpressions;
 
 namespace Epic_Games_Account_Switcher_Globals
 {
-    /// <summary>
-    /// Where the Epic Games Launcher window really is on screen, and how to write that into the launcher's
-    /// "[WindowSettings] MainLauncherWindow" value. A switch force-stops the launcher, so the launcher itself never gets
-    /// the chance to save its window position; the switcher reads it from the live window just before stopping it.
-    /// </summary>
     public static class LauncherWindowPlacement
     {
         public sealed class Snapshot
@@ -20,7 +15,6 @@ namespace Epic_Games_Account_Switcher_Globals
             public bool Maximized;
         }
 
-        /// <summary>The launcher's main window rectangle in screen pixels, or null when it has no usable window (closed, hidden in the notification area, minimized).</summary>
         public static Snapshot Capture()
         {
             try
@@ -50,7 +44,6 @@ namespace Epic_Games_Account_Switcher_Globals
                     return true;
                 }, IntPtr.Zero);
 
-                // Smaller than any real launcher window: a splash screen or helper, not something to remember.
                 if (found == IntPtr.Zero || bestRect.Right - bestRect.Left < 400 || bestRect.Bottom - bestRect.Top < 300) return null;
                 return new Snapshot { Left = bestRect.Left, Top = bestRect.Top, Right = bestRect.Right, Bottom = bestRect.Bottom, Maximized = IsZoomed(found) };
             }
@@ -61,11 +54,19 @@ namespace Epic_Games_Account_Switcher_Globals
             }
         }
 
-        /// <summary>
-        /// Returns <paramref name="storedValue"/> with its window rectangle replaced by the live one. The stored value is
-        /// returned unchanged when it has an unknown shape or was saved on a scaled display (its units are then not
-        /// plain screen pixels), so an uncertain rectangle is never written.
-        /// </summary>
+        public static Snapshot CaptureOuterBounds(IntPtr window)
+        {
+            if (window == IntPtr.Zero || IsIconic(window) || !GetWindowRect(window, out RECT rect)) return null;
+            return new Snapshot { Left = rect.Left, Top = rect.Top, Right = rect.Right, Bottom = rect.Bottom };
+        }
+
+        public static bool RestoreOuterBounds(IntPtr window, Snapshot bounds)
+        {
+            if (bounds == null || bounds.Right <= bounds.Left || bounds.Bottom <= bounds.Top) return false;
+            return SetWindowPos(window, IntPtr.Zero, bounds.Left, bounds.Top, bounds.Right - bounds.Left, bounds.Bottom - bounds.Top,
+                SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOZORDER | SWP_ASYNCWINDOWPOS);
+        }
+
         public static string Apply(string storedValue, Snapshot live)
         {
             if (string.IsNullOrWhiteSpace(storedValue) || live == null) return storedValue;
@@ -78,7 +79,6 @@ namespace Epic_Games_Account_Switcher_Globals
             var result = storedValue;
             if (live.Maximized)
             {
-                // Keep the stored rectangle as the size to restore to; only remember that the window was maximized.
                 result = SetFlag(result, "IsMaximised", true);
             }
             else
@@ -90,6 +90,25 @@ namespace Epic_Games_Account_Switcher_Globals
                 result = SetFlag(result, "IsMaximised", false);
             }
             return SetFlag(result, "IsMinimised", false);
+        }
+
+        public static void PlaceFrame(IntPtr frame, IntPtr launcher, IntPtr foreground, bool entering, int[] current, int[] target)
+        {
+            bool pairInFront = foreground == launcher || foreground == frame;
+            if (foreground == frame && GetWindow(launcher, GW_HWNDNEXT) != frame)
+            {
+                var aboveFrame = GetWindow(frame, GW_HWNDPREV);
+                if (aboveFrame != IntPtr.Zero && (GetWindowLong(aboveFrame, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0)
+                    aboveFrame = IntPtr.Zero;
+                SetWindowPos(launcher, aboveFrame, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+            }
+            bool restack = (foreground == launcher || (entering && !pairInFront)) && GetWindow(launcher, GW_HWNDNEXT) != frame;
+            if (LauncherFrameLifecycle.NeedsPlacement(current, target, !restack))
+            {
+                var flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+                if (!restack) flags |= SWP_NOZORDER;
+                SetWindowPos(frame, launcher, target[0], target[1], target[2], target[3], flags);
+            }
         }
 
         private static readonly Regex WindowRectPattern = new Regex("WindowRect=\"Left=[-0-9.]+ Top=[-0-9.]+ Right=[-0-9.]+ Bottom=[-0-9.]+\"", RegexOptions.Compiled);
@@ -111,10 +130,13 @@ namespace Epic_Games_Account_Switcher_Globals
         private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
         private const int GWL_EXSTYLE = -20;
         private const int WS_EX_TOOLWINDOW = 0x00000080;
-        private const uint GW_OWNER = 4;
+        private const int WS_EX_TOPMOST = 0x00000008;
+        private const uint GW_OWNER = 4, GW_HWNDNEXT = 2, GW_HWNDPREV = 3;
+        private const uint SWP_ASYNCWINDOWPOS = 0x4000, SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010, SWP_NOOWNERZORDER = 0x0200;
         private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
 
         [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+        [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
         [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
         [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
         [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr hWnd);

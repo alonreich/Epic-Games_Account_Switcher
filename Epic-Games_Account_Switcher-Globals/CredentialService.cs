@@ -33,6 +33,56 @@ namespace Epic_Games_Account_Switcher_Globals
             public uint Type { get; set; }
             public string AccountId { get; set; }
             public DateTime CapturedAtUtc { get; set; }
+            public DateTime? LastWrittenUtc { get; set; }
+        }
+
+        public sealed class CredentialStamp
+        {
+            public string TargetName { get; set; }
+            public DateTime LastWrittenUtc { get; set; }
+        }
+
+        public static List<CredentialStamp> ListEpicCredentials()
+        {
+            var list = new List<CredentialStamp>();
+            ForEachEpicCredential(cred =>
+            {
+                list.Add(new CredentialStamp { TargetName = cred.TargetName, LastWrittenUtc = ToUtc(cred.LastWritten) });
+                return true;
+            });
+            return list;
+        }
+
+        private static DateTime ToUtc(System.Runtime.InteropServices.ComTypes.FILETIME ft)
+        {
+            try
+            {
+                long ticks = ((long)(uint)ft.dwHighDateTime << 32) | (uint)ft.dwLowDateTime;
+                return ticks <= 0 ? DateTime.MinValue : DateTime.FromFileTimeUtc(ticks);
+            }
+            catch { return DateTime.MinValue; }
+        }
+
+        public static void SaveProtected(List<SavedCredential> credentials, string path)
+        {
+            var json = Newtonsoft.Json.JsonConvert.SerializeObject(credentials ?? new List<SavedCredential>());
+            var sealedBytes = System.Security.Cryptography.ProtectedData.Protect(System.Text.Encoding.UTF8.GetBytes(json), null, System.Security.Cryptography.DataProtectionScope.CurrentUser);
+            System.IO.File.WriteAllBytes(path, sealedBytes);
+        }
+
+        public static List<SavedCredential> LoadProtected(string path)
+        {
+            try
+            {
+                if (!System.IO.File.Exists(path)) return null;
+                var plain = System.Security.Cryptography.ProtectedData.Unprotect(System.IO.File.ReadAllBytes(path), null, System.Security.Cryptography.DataProtectionScope.CurrentUser);
+                return Newtonsoft.Json.JsonConvert.DeserializeObject<List<SavedCredential>>(System.Text.Encoding.UTF8.GetString(plain));
+            }
+            catch (Exception ex)
+            {
+                Globals.WriteToLog("[CRED] Could not read set-aside credentials.", ex);
+                return null;
+            }
         }
 
         [DllImport("Advapi32.dll", EntryPoint = "CredWriteW", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -66,7 +116,8 @@ namespace Epic_Games_Account_Switcher_Globals
                         Type = cred.Type,
                         Blob = new byte[cred.CredentialBlobSize],
                         AccountId = accountId,
-                        CapturedAtUtc = DateTime.UtcNow
+                        CapturedAtUtc = DateTime.UtcNow,
+                        LastWrittenUtc = ToUtc(cred.LastWritten)
                     };
                     if (cred.CredentialBlob != IntPtr.Zero && cred.CredentialBlobSize > 0) Marshal.Copy(cred.CredentialBlob, saved.Blob, 0, (int)cred.CredentialBlobSize);
                     if (!results.Any(r => string.Equals(r.TargetName, saved.TargetName, StringComparison.OrdinalIgnoreCase))) results.Add(saved);
