@@ -33,7 +33,7 @@ Epic replaced its launcher in December 2026 (studied 2026-12-09 on version 0.131
 When Epic changes the launcher again: check the folders above, the log categories in `LauncherLog`, and `auth.json`'s layout in `EpicLauncherV2.ParseAuth`; `NewLauncherTests` pins today's formats.
 
 ## 2) PROJECT STATUS (version: see Directory.Build.props)
-- Versioning: SemVer, single source of truth = Directory.Build.props (VersionPrefix). Legacy calendar versions (2026.x) compare as older.
+- Versioning: date version YY.M.D (YY.M.D.N for a second release that day), single source of truth = Directory.Build.props (VersionPrefix). It compares above every 3.x version; old 4-digit-year versions (2026.x) compare as older, so never use them.
 - Release pipeline: build.cmd (preflight, tests, signing, payload hash, SHA-256, notes promotion, GitHub release). Details: docs\RELEASING.md section 3.
 - Installer: two-phase, staged swap + rollback (details: docs\RELEASING.md section 5; rules: section 4 items 5-7).
 - Updates: in-app GitHub Releases updater (daily quiet check, Update/Later/Skip banner, SHA-256 + pinned signature verification).

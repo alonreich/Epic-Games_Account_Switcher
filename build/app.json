@@ -3,7 +3,7 @@
   "name": "Epic Games Account Switcher",
   "orchestrator": "build/RepoBuild/RepoBuild.csproj",
   "version": {
-    "scheme": "patch",
+    "scheme": "day",
     "files": [
       { "path": "Directory.Build.props", "xml": ["VersionPrefix"] }
     ]

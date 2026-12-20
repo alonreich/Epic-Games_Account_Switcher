@@ -1,7 +1,7 @@
 # Build, Version, Release & Update Workflow
 
 ## 1. Version (single source of truth)
-- `Directory.Build.props` -> `<VersionPrefix>MAJOR.MINOR.PATCH</VersionPrefix>` (SemVer). Every project inherits it; the app reads it at runtime (`Globals.Version` = `AppVersion.Current`).
+- `Directory.Build.props` -> `<VersionPrefix>YY.M.D</VersionPrefix>` (date version; a second release on the same date gets a 4th number, YY.M.D.N). Every project inherits it; the app reads it at runtime (`Globals.Version` = `AppVersion.Current`).
 - Never hard-code a version anywhere else. `build.cmd` bumps the patch number automatically on every release.
 - MAJOR = breaking change or data-format change, MINOR = new feature, PATCH = fixes only.
 - Legacy calendar versions (`2026.x.y.z`) always compare as older than 3.0.0.
@@ -21,7 +21,7 @@ Every change must add an entry to `docs\changes.md` -> `## [Unreleased]` (rules 
 Runtime facts (.NET 10 self-contained, net48 bootstrapper, no NativeAOT): see `docs\index.md` section 1. Installer ≈ 260 MB (v3.1.3; most of it is the game add-on's OCR engine and the two .NET runtimes).
 
 ## 3. Release (build.cmd)
-1. Bumps the patch number in `VersionPrefix`.
+1. Writes the next date version into `VersionPrefix` (YY.M.D, or YY.M.D.N for another release that day).
 2. Full preflight, including green CI and a leak scan. Any failure stops the release with a red RELEASE BLOCKED banner.
 3. Validates `docs\changes.md` [Unreleased] (`developer_tools\Release-Notes.ps1 -Check`): entries exist, every user-facing entry has a jargon-free `Public:` line.
 4. Tests, then publish self-contained + ReadyToRun for win-x64 (no .pdb) -> sign -> pack (+payload SHA-256) -> installer -> sign -> `compiled\*.exe.sha256`.

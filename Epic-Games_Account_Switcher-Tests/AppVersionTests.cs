@@ -29,6 +29,16 @@ namespace Epic_Games_Account_Switcher_Tests
         }
 
         [TestMethod]
+        public void DateVersions_AreNewerThanEveryInstalledThreeX_AndASecondReleaseThatDayIsNewerStill()
+        {
+            Assert.IsTrue(AppVersion.IsNewer("26.12.20", "3.1.3"));
+            Assert.IsTrue(AppVersion.IsNewer("26.12.20.1", "26.12.20"));
+            Assert.IsTrue(AppVersion.IsNewer("26.12.20.2", "26.12.20.1"));
+            Assert.IsTrue(AppVersion.IsNewer("26.12.21", "26.12.20.2"));
+            Assert.IsTrue(AppVersion.IsNewer("27.1.1", "26.12.31.3"));
+        }
+
+        [TestMethod]
         public void CurrentVersion_IsValidSemVer()
         {
             Assert.IsTrue(AppVersion.IsValid(Globals.Version), "Globals.Version must come from Directory.Build.props: " + Globals.Version);
