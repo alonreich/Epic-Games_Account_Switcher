@@ -31,6 +31,21 @@ namespace Epic_Games_Account_Switcher_Tests
         }
 
         [TestMethod]
+        public void NewLauncherUsesItsOwnLoggingSettings()
+        {
+            var inherited = Environment.GetEnvironmentVariable("RUST_LOG");
+            try
+            {
+                Environment.SetEnvironmentVariable("RUST_LOG", "warn");
+                var start = EpicLauncherV2.CreateLaunchStartInfo("EpicGamesLauncher.exe");
+                Assert.IsFalse(start.UseShellExecute);
+                Assert.IsFalse(start.Environment.ContainsKey("RUST_LOG"));
+                Assert.AreEqual("warn", Environment.GetEnvironmentVariable("RUST_LOG"));
+            }
+            finally { Environment.SetEnvironmentVariable("RUST_LOG", inherited); }
+        }
+
+        [TestMethod]
         public void Parse_RestoredSessionNamesTheFullId()
         {
             var state = LauncherLog.Parse(new[]

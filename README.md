@@ -64,7 +64,7 @@ Use Windows *Settings → Apps*. By default your saved accounts are **kept**, so
 
 Epic replaced its launcher with a new one that keeps its sign-in in a different place and can no longer take a sign-in from outside. The app supports it:
 
-- **Accounts saved before the new launcher need one sign-in each.** The new launcher can't use sign-ins saved for the old one. Click the account's card: Epic Games Launcher opens its sign-in page, you sign in to that account once, and the app saves it. From then on, switching to it needs no sign-in.
+- **Accounts saved before the new launcher need one sign-in each.** The new launcher can't use sign-ins saved for the old one. Click the account's card: Epic opens its sign-in page in your browser, the app enters the e-mail and password saved on the card (Chrome and Edge), you complete Epic's verification, and the app saves the new sign-in by itself. The same happens when Epic ends a saved sign-in later. The app never asks for your 2FA code.
 - **ADD ACCOUNT → Sign In to Another** restarts Epic Games Launcher on its sign-in page; sign in there and the app saves the account. Cancel puts the previous sign-in back.
 - **Avoid "Sign out" inside Epic Games Launcher** for a saved account: signing out can end that sign-in at Epic, and then its saved copy stops working too. Switch with the app instead.
 

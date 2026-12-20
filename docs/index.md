@@ -32,6 +32,15 @@ Epic replaced its launcher in December 2026 (studied 2026-12-09 on version 0.131
 | Old saved sign-ins | — | imported only by its one-time first-run migration ("v1 carry-over", `v1Migrated` in `settings\app-settings.json`). Accounts saved before it need ONE sign-in in the new launcher (`AccountService.NeedsNewLauncherSignIn`). |
 When Epic changes the launcher again: check the folders above, the log categories in `LauncherLog`, and `auth.json`'s layout in `EpicLauncherV2.ParseAuth`; `NewLauncherTests` pins today's formats.
 
+### 1.2 Sign-in recovery (new launcher)
+
+1. A healthy switch never touches the browser. A sign-in is needed only when this run's log has `Auth.Restore.NoToken`, `CredentialRejected` or `AccountRejected`, then `Auth.SignInSurfaceShown`, and no signed-in event. Slow, offline or locked is not enough.
+2. The launcher opens its sign-in in the user's default browser and logs a one-time callback port (`Auth.Sisu.AwaitingCallback`). Only a page at `https://www.epicgames.com/id/login` that carries this port belongs to the attempt. Two matches, another host, a frame or another port: nothing is filled.
+3. The address is checked again right before every fill and press. Each step is sent once per attempt. The 2FA code is always the user's own: never ask for it, read it or store it.
+4. Success is `Auth.SignInTokensReceived` with the same full account id, a live session and its Credential Manager entry. A closed page proves nothing. Then the session is saved, the launcher restarted and checked.
+5. Other browsers, or a page that cannot be recognised: the user fills it in, the rest works the same. Chrome shows its page to the app only after its window was visible once.
+6. Tests: `SignInRecoveryTests` (rules, time is simulated), `ProfileSaveTests` (interrupted saves), `BrowserSignInFixtureTests` (real Chrome or Edge in a throwaway profile against local pages; category Smoke).
+
 ## 2) PROJECT STATUS (version: see Directory.Build.props)
 - Versioning: date version YY.M.D (YY.M.D.N for a second release that day), single source of truth = Directory.Build.props (VersionPrefix). It compares above every 3.x version; old 4-digit-year versions (2026.x) compare as older, so never use them.
 - Release pipeline: build.cmd (preflight, tests, signing, payload hash, SHA-256, notes promotion, GitHub release). Details: docs\RELEASING.md section 3.
@@ -85,7 +94,10 @@ When Epic changes the launcher again: check the folders above, the log categorie
 | `Epic-Games_Account_Switcher-Globals\` | **Core Logic Layer**. |
 | `  - AccountService.cs` | Critical engine (partial class). This file: account list, avatar paths, shared paths/helpers, `PruneSavedProfileCaches`. `SessionOperationLock` serializes session work. |
 | `  - AccountService.Session.cs` | Session/token validation (old launcher files, new launcher `EGLv2_Data` copies, `ValidateLiveSession`), launcher INI values, current-account detection (`GetCurrentAccountId`: new launcher first). |
-| `  - AccountService.Switch.cs` | Epic process control, safe moves/copies, session capture, `SwitchToAccount` with rollback (also swaps the new launcher's `auth` + `EBWebView`), new-launcher sign-in flows (`SignInAnotherAccountInLauncherAsync`, `SaveFirstNewLauncherSignInAsync`, `WaitForLauncherSignInAsync`). |
+| `  - AccountService.Switch.cs` | Epic process control, safe moves/copies, session capture, `SwitchToAccount` with rollback (also swaps the new launcher's `auth` + `EBWebView`), new-launcher sign-in flows (`SignInAnotherAccountInLauncherAsync`, `WaitForLauncherSignInAsync`). |
+| `  - AccountService.SignInRecovery.cs` | Saves a renewed sign-in (`SaveRenewedSignInAsync`) and the all-or-nothing profile save (`CommitProfileAsync`, undone at the next start by `UndoUnfinishedProfileSave`). |
+| `  - SignInRecovery.cs`, `SignInAttempt.cs` | Follows one sign-in from the click to its proof; one current attempt, each credential step and the save at most once (section 1.2). |
+| `  - LauncherSignInEvidence.cs`, `EpicSignInPage.cs` | Pure rules: what this launcher run's log proves, and which browser address may receive the saved sign-in. |
 | `  - EpicLauncherV2.cs` | The new Epic Games Launcher (section 1.1): paths, program lookup, `auth.json` reading (never the sealed tokens), saved-copy owner file, the switcher's session record and the pure rule `ResolveSessionOwner` (whose sign-in the auth folder holds). |
 | `  - AccountService.Registry.cs` | Registry identity capture, switch and rollback. |
 | `  - AccountService.Backup.cs` | One-pass streaming encrypted backups (EGASBKP2), restore via staging-folder rename, `VerifyBackupFile`. |
@@ -137,6 +149,7 @@ When Epic changes the launcher again: check the folders above, the log categorie
 - `EG\<Id>\EGLv2_Data\`: the new launcher's `auth\` + `EBWebView\` (cache excluded) and `owner.json` (which account it belongs to). A profile without it was saved with the old launcher and needs one sign-in (section 1.1).
 - `EG\_signin_hold\`: the previous new-launcher sign-in (and its Credential Manager entry, `credentials.sealed`, sealed for the Windows user) set aside while ADD ACCOUNT waits for a sign-in in the launcher; put back on cancel or at the next start (`RecoverInterruptedSignIn`).
 - `%LOCALAPPDATA%\EpicAccountSwitcher\launcher-session.json`: which account the switcher last put into the new launcher's `auth\` folder (and whether it still waits for its one sign-in).
+- `EG\<Id>\save.id`: number of the last finished save, the same as the account's `SavedSessionId` in accounts.json. Different while a `_rollback_` copy exists = the save was interrupted, and the copy is put back at the next start.
 - `EG\accounts.json.unreadable_<time>`: safety copy made when accounts.json can't be parsed (never auto-deleted).
 - `EG_rb\` (restore rollback), `EG_restore_<id>\` (staging): exist only during a restore; after an interruption `AccountService.RecoverInterruptedRestore` puts `EG_rb` back at the next start. `EG_interrupted_<time>\`: a half-restored folder kept aside then (never auto-deleted).
 - Account ids are folder names under `EG` and must pass `AccountService.IsSafeAccountId` before any path use.

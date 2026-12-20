@@ -18,7 +18,6 @@ namespace Epic_Games_Account_Switcher_Globals
 {
     public partial class AccountService
     {
-        public static bool LastSwitchNeedsSignIn { get; private set; }
 
         private static void SetLastSwitchFailure(string message)
         {
@@ -676,10 +675,15 @@ namespace Epic_Games_Account_Switcher_Globals
                 .GroupBy(x => x.match.Groups["id"].Value, StringComparer.OrdinalIgnoreCase);
             foreach (var group in groups)
             {
-                if (!TryGetProfileFolder(group.Key, out var profile) || Directory.Exists(profile) || File.Exists(profile)) continue;
+                if (!TryGetProfileFolder(group.Key, out var profile) || File.Exists(profile)) continue;
                 var newest = group.OrderByDescending(x => Directory.GetLastWriteTimeUtc(x.dir)).First().dir;
                 try
                 {
+                    if (Directory.Exists(profile))
+                    {
+                        UndoUnfinishedProfileSave(profile, newest);
+                        continue;
+                    }
                     Directory.Move(newest, profile);
                     Globals.WriteToLog("[CLEANUP] Interrupted profile refresh undone: " + Path.GetFileName(newest) + " put back.");
                 }
@@ -687,59 +691,14 @@ namespace Epic_Games_Account_Switcher_Globals
             }
         }
 
-        private static async Task ReplacePathWithRollbackAsync(string source, string target, CancellationToken cancellationToken = default(CancellationToken))
-        {
-            if (!Directory.Exists(source) && !File.Exists(source)) return;
-
-            var rollback = target + "_rollback_" + GetShortId();
-            var rollbackPrepared = false;
-            try
-            {
-                if (Directory.Exists(rollback)) await SafeDeleteDirectoryAsync(rollback, 10, cancellationToken);
-                if (File.Exists(rollback)) File.Delete(rollback);
-
-                if (Directory.Exists(target) || File.Exists(target))
-                {
-                    await SafeMovePathAsync(target, rollback, cancellationToken);
-                    rollbackPrepared = true;
-                }
-
-                await SafeMovePathAsync(source, target, cancellationToken);
-
-                if (rollbackPrepared)
-                {
-                    try
-                    {
-                        if (Directory.Exists(rollback)) await SafeDeleteDirectoryAsync(rollback, 3, cancellationToken);
-                        else if (File.Exists(rollback)) File.Delete(rollback);
-                    }
-                    catch { }
-                }
-            }
-            catch
-            {
-                try
-                {
-                    if (!Directory.Exists(target) && !File.Exists(target) && rollbackPrepared && (Directory.Exists(rollback) || File.Exists(rollback)))
-                    {
-                        await SafeMovePathAsync(rollback, target, CancellationToken.None);
-                    }
-                }
-                catch (Exception rollbackEx)
-                {
-                    Globals.WriteToLog("[IO] Failed to restore rollback after replacement failure. Target=" + target, rollbackEx);
-                }
-                throw;
-            }
-        }
-
-        public static async Task<Tuple<bool, string>> CaptureCurrentAccount(string nameOverride = null, string emailOverride = null, string imagePathOverride = null, string descriptionOverride = null, string passwordOverride = null, Action<string> progress = null, Func<string, Task<bool>> confirmOverwrite = null, bool forceOverwrite = false, CancellationToken cancellationToken = default(CancellationToken), string expectedAccountId = null)
+        public static async Task<Tuple<bool, string>> CaptureCurrentAccount(string nameOverride = null, string emailOverride = null, string imagePathOverride = null, string descriptionOverride = null, string passwordOverride = null, Action<string> progress = null, Func<string, Task<bool>> confirmOverwrite = null, bool forceOverwrite = false, CancellationToken cancellationToken = default(CancellationToken), string expectedAccountId = null, Func<bool> stillWanted = null)
         {
             await SessionOperationLock.WaitAsync(cancellationToken);
             string tmp = null;
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (stillWanted != null && !stillWanted()) throw new OperationCanceledException();
                 _lastDetected = new Tuple<string, string, string>(null, "N/A", "N/A");
                 var det = await GetDetectedMetadataAsync();
                 if (string.IsNullOrWhiteSpace(det.Item1)) return new Tuple<bool, string>(false, L.T("No account is signed in to Epic Games Launcher. Sign in there first, then try again."));
@@ -769,7 +728,7 @@ namespace Epic_Games_Account_Switcher_Globals
                 if (!string.IsNullOrWhiteSpace(imagePathOverride)) acc.ProfileImagePath = imagePathOverride;
                 acc.ProfileImagePath = NormalizeProfileImagePath(acc.ProfileImagePath);
                 acc.AccentColor = GetDeterministicColor(acc.Name ?? acc.Id);
-                StampAccountUsage(acc, true);
+                StampAccountUsage(acc, stillWanted == null);
                 progress?.Invoke(L.T("Capturing session..."));
                 var target = GetProfileFolder(acc.Id);
                 tmp = target + "_n" + GetShortId();
@@ -787,9 +746,15 @@ namespace Epic_Games_Account_Switcher_Globals
                 acc.RememberMeData = acc.RememberMeDataByPath.Values.FirstOrDefault();
                 acc.LauncherWindowSettingsByPath = GetLauncherWindowSettingsByPath();
                 acc.LauncherWindowSettings = acc.LauncherWindowSettingsByPath.Values.FirstOrDefault();
-                await ReplacePathWithRollbackAsync(tmp, target, cancellationToken);
+                if (!HasRequiredCredentials(tmp, acc.Credentials))
+                {
+                    Globals.WriteToLog("[CAPTURE] The sign-in's Windows Credential Manager entry could not be read; the saved copy was kept.");
+                    await SafeDeleteDirectoryAsync(tmp, 10, cancellationToken);
+                    return new Tuple<bool, string>(false, L.T("The sign-in could not be copied completely. Open Epic Games Launcher, make sure you are signed in, then try again."));
+                }
+                if (stillWanted != null && !stillWanted()) throw new OperationCanceledException();
                 if (existing == null) accounts.Add(acc);
-                SaveAccounts(accounts);
+                await CommitProfileAsync(tmp, target, accounts, acc, cancellationToken);
                 if (EpicLauncherV2.IsInstalled) EpicLauncherV2.WriteSessionRecord(acc.Id, false);
                 return new Tuple<bool, string>(true, null);
             }
@@ -836,8 +801,13 @@ namespace Epic_Games_Account_Switcher_Globals
                     await SafeDeleteDirectoryAsync(tmp, 10, cancellationToken);
                     return;
                 }
-                await ReplacePathWithRollbackAsync(tmp, target, cancellationToken);
-                SaveAccounts(accounts);
+                if (!HasRequiredCredentials(tmp, acc.Credentials))
+                {
+                    Globals.WriteToLog("[SNAPSHOT] The sign-in's Windows Credential Manager entry could not be read; the saved copy of " + Globals.SafeLogId(acc.Id) + " was kept.");
+                    await SafeDeleteDirectoryAsync(tmp, 10, cancellationToken);
+                    return;
+                }
+                await CommitProfileAsync(tmp, target, accounts, acc, cancellationToken);
             }
             catch (OperationCanceledException)
             {
@@ -1047,21 +1017,6 @@ namespace Epic_Games_Account_Switcher_Globals
             return captureResult;
         }
 
-        public static async Task<Tuple<bool, string>> SaveFirstNewLauncherSignInAsync(string accountId, Action<string> progress, CancellationToken cancellationToken, int timeoutMs = 600000)
-        {
-            var acc = GetAccounts().FirstOrDefault(a => string.Equals(a.Id, accountId, StringComparison.OrdinalIgnoreCase));
-            if (acc == null) return new Tuple<bool, string>(false, L.T("Target account is not saved."));
-            if (!Globals.IsProcessRunning("EpicGamesLauncher")) AutoLaunchEpicLauncher(false);
-            var signedInId = await WaitForLauncherSignInAsync(timeoutMs, progress, cancellationToken);
-            if (string.IsNullOrWhiteSpace(signedInId))
-                return new Tuple<bool, string>(false, L.T("No account was signed in to Epic Games Launcher, so nothing was saved."));
-            if (!string.Equals(signedInId, acc.Id, StringComparison.OrdinalIgnoreCase))
-                return new Tuple<bool, string>(false, L.T("A different account was signed in to Epic Games Launcher, so the sign-in of '{0}' was not saved. Sign out there, sign in to '{0}', then switch to it again.", acc.Name));
-            var result = await CaptureCurrentAccount(acc.Name, acc.Email, acc.ProfileImagePath, acc.Description, acc.Password, progress, null, true, cancellationToken, acc.Id);
-            AutoLaunchEpicLauncher(false);
-            return result;
-        }
-
         private static async Task PutBackHeldSignInAsync(string hold, string recordBefore, Dictionary<string, string> rememberMeBefore, string previousId)
         {
             try
@@ -1085,9 +1040,8 @@ namespace Epic_Games_Account_Switcher_Globals
             catch (Exception ex) { Globals.WriteToLog("[SIGNIN] Could not put the previous sign-in back. It stays in " + hold, ex); }
         }
 
-        private static bool LauncherConfirms(string expectedAccountId, long elapsedMs)
+        private static bool LauncherConfirms(LauncherLog.State live, string expectedAccountId, long elapsedMs)
         {
-            var live = LauncherLog.ReadLive();
             if (live != null && live.HasIdentity) return live.LoggedIn == true && live.Names(expectedAccountId);
             if (EpicLauncherV2.IsInstalled || (live != null && live.IsNewLauncherLog)) return false;
             return elapsedMs >= 20000;
@@ -1163,7 +1117,10 @@ namespace Epic_Games_Account_Switcher_Globals
                 {
                     var args = minimized && !EpicLauncherV2.IsNewLauncherExecutable(exe) ? "-minimized -silent" : "";
                     Globals.WriteToLog("[LAUNCHER] Starting Epic Games Launcher by executable. Exe=" + exe + "; Args=" + (string.IsNullOrWhiteSpace(args) ? "none" : args));
-                    var started = Process.Start(new ProcessStartInfo { FileName = exe, Arguments = args, UseShellExecute = true });
+                    var start = EpicLauncherV2.IsNewLauncherExecutable(exe)
+                        ? EpicLauncherV2.CreateLaunchStartInfo(exe)
+                        : new ProcessStartInfo { FileName = exe, Arguments = args, UseShellExecute = true };
+                    using var started = Process.Start(start);
                     var running = WaitForProcessRunning("EpicGamesLauncher", 8000);
                     Globals.WriteToLog("[LAUNCHER] Executable launch requested. ProcessObject=" + (started != null) + "; RunningAfterWait=" + running);
                     return true;
@@ -1203,7 +1160,7 @@ namespace Epic_Games_Account_Switcher_Globals
             return null;
         }
 
-        public static async Task<bool> WaitForLaunchedAccountAsync(string expectedAccountId, Action<string> progress = null, int timeoutMs = 45000, CancellationToken cancellationToken = default(CancellationToken))
+        public static async Task<bool> WaitForLaunchedAccountAsync(string expectedAccountId, Action<string> progress = null, int timeoutMs = 45000, CancellationToken cancellationToken = default(CancellationToken), Func<bool> signInRequired = null)
         {
             if (string.IsNullOrWhiteSpace(expectedAccountId)) return false;
 
@@ -1240,9 +1197,16 @@ namespace Epic_Games_Account_Switcher_Globals
                     continue;
                 }
 
+                if (signInRequired != null && signInRequired())
+                {
+                    Globals.WriteToLog("[VERIFY] Epic Games Launcher needs a fresh sign-in. Expected=" + Globals.SafeLogId(expectedAccountId) + "; ElapsedMs=" + sw.ElapsedMilliseconds);
+                    return false;
+                }
+
                 var currentId = GetCurrentAccountId();
                 var session = ValidateLiveSession(expectedAccountId);
-                var launcherConfirms = LauncherConfirms(expectedAccountId, sw.ElapsedMilliseconds);
+                var live = LauncherLog.ReadLive();
+                var launcherConfirms = LauncherConfirms(live, expectedAccountId, sw.ElapsedMilliseconds);
                 var status = "LauncherRunning=True; Current=" + Globals.SafeLogId(currentId) + "; LauncherLog=" + launcherConfirms + "; " + ValidationSummary(session);
                 if (!string.Equals(status, lastStatus, StringComparison.Ordinal) || sw.ElapsedMilliseconds - lastStatusLogAt >= 5000)
                 {
@@ -1258,7 +1222,7 @@ namespace Epic_Games_Account_Switcher_Globals
                         healthySince = DateTime.UtcNow;
                     }
 
-                    if (DateTime.UtcNow - healthySince.Value >= TimeSpan.FromSeconds(5))
+                    if (live?.IsNewLauncherLog == true && live.AccountId != null || DateTime.UtcNow - healthySince.Value >= TimeSpan.FromSeconds(5))
                     {
                         Globals.WriteToLog("[VERIFY] Epic launcher is running with expected account: " + Globals.SafeLogId(expectedAccountId) + "; ElapsedMs=" + sw.ElapsedMilliseconds);
                         return true;
@@ -1277,7 +1241,7 @@ namespace Epic_Games_Account_Switcher_Globals
             return false;
         }
 
-        public static async Task<bool> SwitchToAccount(string accId, Action<string> progress = null, CancellationToken cancellationToken = default(CancellationToken))
+        public static async Task<bool> SwitchToAccount(string accId, Action<string> progress = null, CancellationToken cancellationToken = default(CancellationToken), bool allowFreshSignIn = false)
         {
             var operationId = GetShortId();
             var sw = Stopwatch.StartNew();
@@ -1304,22 +1268,28 @@ namespace Epic_Games_Account_Switcher_Globals
                     return false;
                 }
                 LogSwitch(operationId, "Target resolved. Target=" + Globals.SafeLogId(t.Id) + "; SourceState=" + PathStateSummary(src));
-                if (!Directory.Exists(src))
+                var newLauncher = EpicLauncherV2.IsInstalled;
+                var canSignInAgain = newLauncher && allowFreshSignIn;
+                if (!Directory.Exists(src) && !canSignInAgain)
                 {
                     SetLastSwitchFailure(L.T("Saved account session folder is missing."));
                     LogSwitch(operationId, "FAILED Source folder missing. Source=" + src);
                     return false;
                 }
-                var newLauncher = EpicLauncherV2.IsInstalled;
                 var targetHasV2 = ProfileHasV2Session(src);
                 if (newLauncher && targetHasV2 && SavedV2TokensInCredentialManager(src) && !(t.Credentials != null && t.Credentials.Any(c => c != null && c.Blob != null && c.Blob.Length > 0)))
                 {
                     LogSwitch(operationId, "Saved new-launcher sign-in has no saved Credential Manager entry; one sign-in is needed.");
                     targetHasV2 = false;
                 }
-                var needsSignIn = newLauncher && !targetHasV2;
-                LastSwitchNeedsSignIn = needsSignIn;
                 var sourceValidation = ValidateSession(src, t.Id);
+                var savedSignInUnusable = targetHasV2 && !sourceValidation.IsValid && canSignInAgain;
+                if (savedSignInUnusable)
+                {
+                    LogSwitch(operationId, "Saved new-launcher sign-in can't be used; a fresh sign-in is needed. " + ValidationSummary(sourceValidation));
+                    targetHasV2 = false;
+                }
+                var needsSignIn = newLauncher && !targetHasV2;
                 LogSwitch(operationId, "Source validation. NewLauncher=" + newLauncher + "; SavedWithNewLauncher=" + targetHasV2 + "; " + ValidationSummary(sourceValidation));
                 if (!sourceValidation.IsValid && !needsSignIn)
                 {
@@ -1446,7 +1416,7 @@ namespace Epic_Games_Account_Switcher_Globals
                     LogSwitch(operationId, "Registry identity restored. TargetRegistryKeys=" + (t.RegistryData == null ? 0 : t.RegistryData.Count));
                     var deletedCurrentCredentials = CredentialService.DeleteCredentials(credentialRollback);
                     var restoredTargetCredentials = true;
-                    if (t.Credentials != null && t.Credentials.Count > 0) restoredTargetCredentials = CredentialService.RestoreCredentials(t.Credentials);
+                    if (!savedSignInUnusable && t.Credentials != null && t.Credentials.Count > 0) restoredTargetCredentials = CredentialService.RestoreCredentials(t.Credentials);
                     LogSwitch(operationId, "Credentials swapped. DeletedCurrent=" + deletedCurrentCredentials + "; TargetCredentialCount=" + (t.Credentials == null ? 0 : t.Credentials.Count) + "; RestoredTarget=" + restoredTargetCredentials);
                     SetEmailSurgically(t.Email);
                     SetRememberMeDataSurgically(t);

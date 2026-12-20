@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -30,6 +31,13 @@ namespace Epic_Games_Account_Switcher_Globals
         {
             if (string.IsNullOrWhiteSpace(exePath)) return false;
             return exePath.IndexOf(@"\Portal\Binaries\", StringComparison.OrdinalIgnoreCase) < 0;
+        }
+
+        public static ProcessStartInfo CreateLaunchStartInfo(string executable)
+        {
+            var start = new ProcessStartInfo(executable) { UseShellExecute = false };
+            start.Environment.Remove("RUST_LOG");
+            return start;
         }
 
         public static string FindExecutable()

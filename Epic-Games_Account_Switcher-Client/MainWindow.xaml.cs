@@ -276,6 +276,7 @@ namespace Epic_Games_Account_Switcher_Client
             if (!busy) _busyEndedAt = DateTime.UtcNow;
             if (busy)
             {
+                _launcherFrame?.RememberLauncherBounds();
                 _focusBeforeBusy = Keyboard.FocusedElement;
                 Dispatcher.BeginInvoke(new Action(() => { if (ViewModel.IsBusy) BusyCancelButton.Focus(); }), DispatcherPriority.Input);
                 return;
@@ -302,6 +303,8 @@ namespace Epic_Games_Account_Switcher_Client
             if (IsVisible || _notifyIcon == null || account == null) return;
             if (result == MainViewModel.SwitchResult.Unconfirmed)
                 ShowTrayNotice(L.T("Sign-in unconfirmed"), L.T("Check which account Epic Games Launcher shows."), Forms.ToolTipIcon.Warning);
+            else if (result == MainViewModel.SwitchResult.SignInNeeded)
+                ShowTrayNotice(L.T("Epic needs a sign-in"), L.T("Finish signing in to '{0}' in your browser. The app saves it for next time.", account.Name), Forms.ToolTipIcon.Info);
             else if (result == MainViewModel.SwitchResult.Confirmed) ShowTrayNotice(L.T("Switched account"), L.T("Epic Games Launcher is now signed in as {0}.", account.Name), Forms.ToolTipIcon.Info);
             else ShowTrayNotice(L.T("Switch failed"), L.T("Could not switch to {0}. Open the app for details.", account.Name), Forms.ToolTipIcon.Warning);
         }
@@ -572,6 +575,12 @@ namespace Epic_Games_Account_Switcher_Client
             }
         }
 
+        internal void ParkInTray()
+        {
+            UpdateTrayIconVisibility();
+            HideToTray();
+        }
+
         private void HideToTray()
         {
             Hide();
@@ -689,7 +698,7 @@ namespace Epic_Games_Account_Switcher_Client
         public void UpdateTrayIconVisibility()
         {
             if (ViewModel == null) return;
-            var enableTray = AppSettings.Instance.MinimizeToTray;
+            var enableTray = AppSettings.Instance.MinimizeToTray || AppSettings.Instance.ExperimentalLauncherFrame;
             if (enableTray)
             {
                 if (_notifyIcon == null)
@@ -1071,15 +1080,15 @@ namespace Epic_Games_Account_Switcher_Client
             try
             {
                 var result = await AccountService.CaptureCurrentAccount(
-                    captureWin.AccountName, 
-                    captureWin.AccountEmail, 
-                    captureWin.ProfileImagePath, 
+                    captureWin.AccountName,
+                    captureWin.AccountEmail,
+                    captureWin.ProfileImagePath,
                     captureWin.AccountDescription,
                     captureWin.AccountPassword,
-                    new Action<string>((status) => { Dispatcher.Invoke(new Action(() => ViewModel.BusyStatus = status)); }), 
-                    new Func<string, Task<bool>>((existingName) => 
+                    new Action<string>((status) => { Dispatcher.Invoke(new Action(() => ViewModel.BusyStatus = status)); }),
+                    new Func<string, Task<bool>>((existingName) =>
                     {
-                        return Task.FromResult((bool)Dispatcher.Invoke(new Func<bool>(() => 
+                        return Task.FromResult((bool)Dispatcher.Invoke(new Func<bool>(() =>
                         {
                             var r = new CustomMessageBox(L.T("Replace Saved Account?"), L.T("'{0}' is already saved for this Epic account.\n\nReplace its saved sign-in and details with the current login? The old saved sign-in can't be brought back.", existingName), L.T("Replace"), L.T("Cancel"), null, MessageBoxVisualStyle.Danger).ShowDialog();
                             return r == true;
@@ -1172,7 +1181,7 @@ namespace Epic_Games_Account_Switcher_Client
                     dc.DrawRoundedRectangle(background, new Pen(outline, 2), new Rect(0, 0, size, size), 64, 64);
 
                     dc.DrawEllipse(iconBrush, null, new Point(64, 46), 20, 20);
-                    
+
                     var geom = new StreamGeometry();
                     using (var ctx = geom.Open())
                     {

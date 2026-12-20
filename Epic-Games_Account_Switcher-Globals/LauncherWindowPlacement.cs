@@ -54,6 +54,19 @@ namespace Epic_Games_Account_Switcher_Globals
             }
         }
 
+        public static Snapshot CaptureOuterBounds(IntPtr window)
+        {
+            if (window == IntPtr.Zero || IsIconic(window) || !GetWindowRect(window, out RECT rect)) return null;
+            return new Snapshot { Left = rect.Left, Top = rect.Top, Right = rect.Right, Bottom = rect.Bottom };
+        }
+
+        public static bool RestoreOuterBounds(IntPtr window, Snapshot bounds)
+        {
+            if (bounds == null || bounds.Right <= bounds.Left || bounds.Bottom <= bounds.Top) return false;
+            return SetWindowPos(window, IntPtr.Zero, bounds.Left, bounds.Top, bounds.Right - bounds.Left, bounds.Bottom - bounds.Top,
+                SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOZORDER | SWP_ASYNCWINDOWPOS);
+        }
+
         public static string Apply(string storedValue, Snapshot live)
         {
             if (string.IsNullOrWhiteSpace(storedValue) || live == null) return storedValue;
@@ -119,7 +132,7 @@ namespace Epic_Games_Account_Switcher_Globals
         private const int WS_EX_TOOLWINDOW = 0x00000080;
         private const int WS_EX_TOPMOST = 0x00000008;
         private const uint GW_OWNER = 4, GW_HWNDNEXT = 2, GW_HWNDPREV = 3;
-        private const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010, SWP_NOOWNERZORDER = 0x0200;
+        private const uint SWP_ASYNCWINDOWPOS = 0x4000, SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010, SWP_NOOWNERZORDER = 0x0200;
         private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
 
         [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);

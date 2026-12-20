@@ -78,6 +78,15 @@ namespace Epic_Games_Account_Switcher_Tests
         }
 
         [TestMethod]
+        public void RenewedSignIn_IsFollowedOnTheCardWithoutAQuestion()
+        {
+            Assert.AreEqual(2, Regex.Matches(MainXaml, "Command=\"{Binding [^\"]*CancelSignInCommand").Count, "Both card layouts need the sign-in status with its Cancel button.");
+            var code = string.Join("\n", Directory.EnumerateFiles(Repo.Client, "MainViewModel*.cs").Select(Repo.Read));
+            foreach (var gone in new[] { "One Sign-In Needed", "Sign In Now", "CompleteFirstNewLauncherSignIn" })
+                Assert.IsFalse(code.Contains(gone), "'" + gone + "' must not come back.");
+        }
+
+        [TestMethod]
         public void SettingsGear_IsInTheTitleBar_Once()
         {
             var xaml = MainXaml;

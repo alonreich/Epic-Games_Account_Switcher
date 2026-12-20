@@ -157,16 +157,18 @@ namespace Epic_Games_Account_Switcher_Tests
         public void LauncherClosedToTray_ClosesFrameAfterGrace()
         {
             Assert.AreEqual(D.Wait, LauncherFrameLifecycle.Decide(Running(visible: false, goneMs: 100)), "Brief flicker is ignored.");
-            Assert.AreEqual(D.ExitApp, LauncherFrameLifecycle.Decide(Running(visible: false, goneMs: 700)));
+            Assert.AreEqual(D.ParkInTray, LauncherFrameLifecycle.Decide(Running(visible: false, goneMs: 700)));
             Assert.AreEqual(D.Wait, LauncherFrameLifecycle.Decide(Running(visible: false, seen: false, goneMs: 5000)), "Still starting up.");
             Assert.AreEqual(D.HoldForRestart, LauncherFrameLifecycle.Decide(Running(visible: false, restart: true, goneMs: 5000)));
         }
 
         [TestMethod]
-        public void UserClosedLauncher_ExitsSwitcherAfterGrace()
+        public void UserClosedLauncher_ParksSwitcherAfterGrace()
         {
-            Assert.AreEqual(D.Hide, LauncherFrameLifecycle.Decide(Gone(3)), "Epic may restart itself after an update.");
-            Assert.AreEqual(D.ExitApp, LauncherFrameLifecycle.Decide(Gone(10)));
+            Assert.AreEqual(D.ParkInTray, LauncherFrameLifecycle.Decide(Gone(3)), "Epic may restart itself after an update.");
+            Assert.AreEqual(D.ParkInTray, LauncherFrameLifecycle.Decide(Gone(10)));
+            Assert.AreEqual(D.ShowNormal, LauncherFrameLifecycle.Decide(Gone(11, seen: false)));
+            Assert.AreEqual(D.Wrap, LauncherFrameLifecycle.Decide(Running(seen: false)));
         }
 
         [TestMethod]
@@ -186,7 +188,7 @@ namespace Epic_Games_Account_Switcher_Tests
             state.CloseRequested = true;
             Assert.AreEqual(D.Wrap, LauncherFrameLifecycle.Decide(state), "Epic can ask the user first.");
             state.LauncherWindowVisible = false;
-            Assert.AreEqual(D.ExitApp, LauncherFrameLifecycle.Decide(state), "Closing to Epic's tray closes the frame.");
+            Assert.AreEqual(D.ParkInTray, LauncherFrameLifecycle.Decide(state), "Closing to Epic's tray closes the frame.");
             state.RestartExpected = true;
             Assert.AreEqual(D.HoldForRestart, LauncherFrameLifecycle.Decide(state));
         }
@@ -237,6 +239,21 @@ namespace Epic_Games_Account_Switcher_Tests
             PutBehind(frame.Handle, launcher.Handle);
             LauncherWindowPlacement.PlaceFrame(frame.Handle, launcher.Handle, other.Handle, false, bounds, bounds);
             Assert.AreEqual(launcher.Handle, GetWindow(other.Handle, 2), "The pair must leave an unrelated selection in front.");
+        }
+
+        [STATestMethod]
+        public void ReplacementLauncherGetsThePreviousWindowSizeAndPosition()
+        {
+            using var original = HiddenWindow("Original");
+            using var replacement = HiddenWindow("Replacement");
+            Assert.IsTrue(SetWindowPos(original.Handle, IntPtr.Zero, 87, 53, 812, 541, 0x14));
+            var bounds = LauncherWindowPlacement.CaptureOuterBounds(original.Handle);
+            Assert.IsTrue(LauncherWindowPlacement.RestoreOuterBounds(replacement.Handle, bounds));
+            var actual = LauncherWindowPlacement.CaptureOuterBounds(replacement.Handle);
+            Assert.AreEqual(bounds.Left, actual.Left);
+            Assert.AreEqual(bounds.Top, actual.Top);
+            Assert.AreEqual(bounds.Right, actual.Right);
+            Assert.AreEqual(bounds.Bottom, actual.Bottom);
         }
 
         private static HwndSource HiddenWindow(string name) => new HwndSource(new HwndSourceParameters(name)

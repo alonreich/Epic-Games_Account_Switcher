@@ -48,7 +48,15 @@ namespace Epic_Games_Account_Switcher_Client
         private DateTime _windowGoneSince = DateTime.MinValue;
         private DateTime _processGoneSince = DateTime.MinValue;
         private DateTime _gateUntil = DateTime.MinValue;
-        private bool _exiting;
+        private LauncherWindowPlacement.Snapshot _restartBounds;
+        private IntPtr _restartWindow;
+
+        public void RememberLauncherBounds()
+        {
+            _restartBounds = _active && AppSettings.Instance.KeepLauncherWindowPlacement
+                ? LauncherWindowPlacement.CaptureOuterBounds(_launcherHwnd) : null;
+            _restartWindow = _launcherHwnd;
+        }
 
         public bool IsActive => _active;
         public bool IsEnabled => _enabled;
@@ -243,7 +251,7 @@ namespace Epic_Games_Account_Switcher_Client
 
         private void Tick()
         {
-            if (!_enabled || _exiting) return;
+            if (!_enabled) return;
             try
             {
                 if (_transitioning || _userMoving) return;
@@ -261,19 +269,32 @@ namespace Epic_Games_Account_Switcher_Client
                 }
 
                 var closeRequested = _closeRequestedFor != IntPtr.Zero && _closeRequestedFor == _lastLauncherHwnd && now <= _closeRequestedUntil;
+                var restartExpected = _window.IsLauncherRestartExpected(closeRequested);
                 var decision = LauncherFrameLifecycle.Decide(new LauncherFrameLifecycle.Inputs
                 {
                     LauncherProcessRunning = processRunning,
                     LauncherWindowVisible = hwnd != IntPtr.Zero,
                     LauncherMinimized = hwnd != IntPtr.Zero && IsIconic(hwnd),
                     LauncherMaximized = hwnd != IntPtr.Zero && IsZoomed(hwnd),
-                    RestartExpected = _window.IsLauncherRestartExpected(closeRequested),
+                    RestartExpected = restartExpected,
                     LauncherSeen = _launcherSeen,
                     CloseRequested = closeRequested,
                     ProcessGoneFor = _processGoneSince == DateTime.MinValue ? TimeSpan.Zero : now - _processGoneSince,
                     WindowGoneFor = _windowGoneSince == DateTime.MinValue ? TimeSpan.Zero : now - _windowGoneSince
                 });
 
+                if (!restartExpected) _restartBounds = null;
+                if (_restartBounds != null && hwnd != _restartWindow &&
+                    (decision == LauncherFrameLifecycle.Decision.Wrap || decision == LauncherFrameLifecycle.Decision.FitMaximized))
+                {
+                    if (IsZoomed(hwnd)) { ShowWindowAsync(hwnd, SW_RESTORE); return; }
+                    if (LauncherWindowPlacement.RestoreOuterBounds(hwnd, _restartBounds))
+                    {
+                        _restartBounds = null;
+                        QueueTick();
+                        return;
+                    }
+                }
                 switch (decision)
                 {
                     case LauncherFrameLifecycle.Decision.Wrap:
@@ -291,19 +312,15 @@ namespace Epic_Games_Account_Switcher_Client
                         EnsureLauncherHook(hwnd);
                         if (_window.IsVisible && _window.WindowState != WindowState.Minimized) _window.MinimizeWithLauncher();
                         break;
-                    case LauncherFrameLifecycle.Decision.Hide:
-                        if (_window.IsVisible) _window.Hide();
-                        break;
                     case LauncherFrameLifecycle.Decision.HoldForRestart:
                         break;
                     case LauncherFrameLifecycle.Decision.ShowNormal:
                         if (_active) Exit(true);
                         if (_gateUntil != DateTime.MinValue && !processRunning) EndStartupGate(true);
                         break;
-                    case LauncherFrameLifecycle.Decision.ExitApp:
-                        _exiting = true;
-                        Globals.WriteToLog("[FRAME] Epic Games Launcher was closed; closing the switcher with it.");
-                        _window.ExitApplication();
+                    case LauncherFrameLifecycle.Decision.ParkInTray:
+                        Exit(false);
+                        _window.ParkInTray();
                         break;
                 }
             }

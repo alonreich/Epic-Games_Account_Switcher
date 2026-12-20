@@ -4,7 +4,6 @@ namespace Epic_Games_Account_Switcher_Globals
 {
     public static class LauncherFrameLifecycle
     {
-        public static readonly TimeSpan ProcessExitGrace = TimeSpan.FromSeconds(10);
         public static readonly TimeSpan HiddenGrace = TimeSpan.FromMilliseconds(600);
         public static readonly TimeSpan RestartHold = TimeSpan.FromSeconds(120);
 
@@ -14,10 +13,9 @@ namespace Epic_Games_Account_Switcher_Globals
             Wrap,
             FitMaximized,
             Minimize,
-            Hide,
             HoldForRestart,
             ShowNormal,
-            ExitApp
+            ParkInTray
         }
 
         public sealed class Inputs
@@ -37,20 +35,19 @@ namespace Epic_Games_Account_Switcher_Globals
         {
             if (i == null) return Decision.Wait;
 
-            if (i.CloseRequested && !i.RestartExpected && !i.LauncherWindowVisible) return Decision.ExitApp;
+            if (i.CloseRequested && !i.RestartExpected && !i.LauncherWindowVisible) return Decision.ParkInTray;
             if (!i.LauncherProcessRunning)
             {
                 if (i.RestartExpected) return i.ProcessGoneFor < RestartHold ? Decision.HoldForRestart : Decision.ShowNormal;
                 if (!i.LauncherSeen) return Decision.ShowNormal;
-                if (i.ProcessGoneFor >= ProcessExitGrace) return Decision.ExitApp;
-                return i.ProcessGoneFor >= HiddenGrace ? Decision.Hide : Decision.Wait;
+                return i.ProcessGoneFor >= HiddenGrace ? Decision.ParkInTray : Decision.Wait;
             }
 
             if (!i.LauncherWindowVisible)
             {
                 if (i.RestartExpected) return Decision.HoldForRestart;
                 if (!i.LauncherSeen) return Decision.Wait;
-                return i.WindowGoneFor >= HiddenGrace ? Decision.ExitApp : Decision.Wait;
+                return i.WindowGoneFor >= HiddenGrace ? Decision.ParkInTray : Decision.Wait;
             }
 
             if (i.LauncherMinimized) return Decision.Minimize;

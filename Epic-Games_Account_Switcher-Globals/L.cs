@@ -9,7 +9,9 @@ namespace Epic_Games_Account_Switcher_Globals
     {
         private static readonly ResourceManager Resources = new ResourceManager("Epic_Games_Account_Switcher_Globals.Strings", typeof(L).Assembly) { IgnoreCase = true };
 
-        public static string T(string text)
+        public static string T(string text) => Lookup(text);
+
+        public static string Lookup(string text)
         {
             if (string.IsNullOrEmpty(text)) return text ?? "";
             string value;

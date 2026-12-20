@@ -14,8 +14,44 @@ namespace Epic_Games_Account_Switcher_Globals
     {
         public string Id { get; set; }
 
+        private bool _mayNeedSignIn;
         [Newtonsoft.Json.JsonIgnore]
-        public bool MayNeedSignIn { get; set; }
+        public bool MayNeedSignIn
+        {
+            get => _mayNeedSignIn;
+            set { _mayNeedSignIn = value; OnPropertyChanged(); OnPropertyChanged(nameof(ShowMayNeedSignIn)); }
+        }
+
+        [Newtonsoft.Json.JsonIgnore]
+        public bool ShowMayNeedSignIn => MayNeedSignIn && !HasSignInStatus;
+
+        private string _signInStatus;
+        private bool _isSignInWaiting;
+        private bool _signInNeedsPassword;
+
+        [Newtonsoft.Json.JsonIgnore]
+        public string SignInStatus => _signInStatus;
+
+        [Newtonsoft.Json.JsonIgnore]
+        public bool HasSignInStatus => !string.IsNullOrEmpty(_signInStatus);
+
+        [Newtonsoft.Json.JsonIgnore]
+        public bool SignInNeedsPassword => _signInNeedsPassword;
+
+        [Newtonsoft.Json.JsonIgnore]
+        public string SignInActionLabel => _isSignInWaiting ? L.T("Cancel") : L.T("Dismiss");
+
+        public void SetSignInStatus(string status, bool waiting = false, bool needsPassword = false)
+        {
+            _signInStatus = status;
+            _isSignInWaiting = waiting;
+            _signInNeedsPassword = needsPassword;
+            OnPropertyChanged(nameof(SignInStatus));
+            OnPropertyChanged(nameof(HasSignInStatus));
+            OnPropertyChanged(nameof(SignInNeedsPassword));
+            OnPropertyChanged(nameof(SignInActionLabel));
+            OnPropertyChanged(nameof(ShowMayNeedSignIn));
+        }
 
         [Newtonsoft.Json.JsonIgnore]
         internal Newtonsoft.Json.Linq.JObject KnownState { get; set; }
@@ -24,8 +60,8 @@ namespace Epic_Games_Account_Switcher_Globals
         internal HashSet<string> KnownListIds { get; set; }
 
         private string _name;
-        public string Name 
-        { 
+        public string Name
+        {
             get => _name;
             set
             {
@@ -79,9 +115,9 @@ namespace Epic_Games_Account_Switcher_Globals
         }
 
         private bool _isActive;
-        public bool IsActive 
-        { 
-            get => _isActive; 
+        public bool IsActive
+        {
+            get => _isActive;
             set
             {
                 if (_isActive == value) return;
@@ -103,6 +139,8 @@ namespace Epic_Games_Account_Switcher_Globals
         public Dictionary<string, string> RegistryData { get; set; } = new Dictionary<string, string>();
 
         public string EncryptedPassword { get; set; }
+
+        public string SavedSessionId { get; set; }
 
         private DateTime _lastPlayed;
         public DateTime LastPlayed

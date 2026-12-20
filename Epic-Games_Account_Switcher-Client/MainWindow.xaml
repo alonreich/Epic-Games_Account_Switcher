@@ -237,7 +237,14 @@
                                         AutomationProperties.Name="{Binding MenuActionName}"/>
                             </Grid>
                             <TextBlock Text="{local:T 'May need one sign-in'}" Foreground="{DynamicResource AccentTextForeground}" FontSize="12" TextWrapping="Wrap" HorizontalAlignment="Center" Margin="2,4"
-                                       Visibility="{Binding MayNeedSignIn, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                       Visibility="{Binding ShowMayNeedSignIn, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <StackPanel Margin="4,4,4,2" Visibility="{Binding HasSignInStatus, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Text="{Binding SignInStatus}" Foreground="{DynamicResource AccentTextForeground}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+                                <WrapPanel HorizontalAlignment="Center" Margin="0,4,0,0">
+                                    <Button Content="{local:T 'Edit password'}" Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Visibility="{Binding SignInNeedsPassword, Converter={StaticResource BooleanToVisibilityConverter}}" Style="{StaticResource SecondaryButton}" Padding="10,5" FontSize="11" Margin="2"/>
+                                    <Button Content="{Binding SignInActionLabel}" Command="{Binding DataContext.CancelSignInCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource SecondaryButton}" Padding="10,5" FontSize="11" Margin="2"/>
+                                </WrapPanel>
+                            </StackPanel>
                             <TextBlock x:Name="ProfileDesc" Text="{Binding Description}" Foreground="{DynamicResource SubTextForeground}" TextWrapping="Wrap" TextAlignment="Center" TextTrimming="CharacterEllipsis">
                                 <TextBlock.ToolTip>
                                     <ToolTip DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
@@ -330,7 +337,14 @@
                     ToolTip="{local:T 'More options'}"
                     AutomationProperties.Name="{Binding MenuActionName}"/>
             <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{local:T 'May need one sign-in'}" Foreground="{DynamicResource AccentTextForeground}" FontSize="12" TextWrapping="Wrap" HorizontalAlignment="Center" Margin="2,4"
-                                       Visibility="{Binding MayNeedSignIn, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                       Visibility="{Binding ShowMayNeedSignIn, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+            <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="4,4,4,2" Visibility="{Binding HasSignInStatus, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <TextBlock Text="{Binding SignInStatus}" Foreground="{DynamicResource AccentTextForeground}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+                <WrapPanel HorizontalAlignment="Center" Margin="0,4,0,0">
+                    <Button Content="{local:T 'Edit password'}" Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Visibility="{Binding SignInNeedsPassword, Converter={StaticResource BooleanToVisibilityConverter}}" Style="{StaticResource SecondaryButton}" Padding="10,5" FontSize="11" Margin="2"/>
+                    <Button Content="{Binding SignInActionLabel}" Command="{Binding DataContext.CancelSignInCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource SecondaryButton}" Padding="10,5" FontSize="11" Margin="2"/>
+                </WrapPanel>
+            </StackPanel>
             </Grid>
         </DataTemplate>
     </Window.Resources>
@@ -616,7 +630,7 @@
                     <CheckBox IsChecked="{Binding ExperimentalLauncherFrameSetting, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                               Margin="0,0,0,14"
                               AutomationProperties.Name="{local:T 'Attach to launcher'}"
-                              ToolTip="{local:T 'This window wraps around Epic Games Launcher like a frame, with account cards on both sides. They come forward, minimize and close together.'}">
+                              ToolTip="{local:T 'This window wraps around Epic Games Launcher like a frame, with account cards on both sides. They come forward and minimize together. Closing the launcher sends the switcher to the tray.'}">
                         <TextBlock Text="{local:T 'Attach to launcher'}" TextWrapping="Wrap"/>
                     </CheckBox>
 
