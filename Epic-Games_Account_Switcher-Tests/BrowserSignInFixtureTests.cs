@@ -26,6 +26,7 @@ namespace Epic_Games_Account_Switcher_Tests
     {
         private const string Id = "0a1b2c3d4e5f60718293a4b5c6d7e8f9";
         private const int Port = 50123;
+        private const int MostFailedSignIns = 4;
         private const string Email = "player-a1@example.com";
         private const string Password = "invented-Pass-1";
         private const string Form = "<form onsubmit=\"send('submit');return false\"><input id=email type=email aria-label=Email oninput=\"send('typed')\"><input id=password type=password aria-label=Password oninput=\"send('typed')\"><button id=continue type=submit>Continue</button></form>";
@@ -33,6 +34,7 @@ namespace Epic_Games_Account_Switcher_Tests
         private TcpListener _listener;
         private X509Certificate2 _certificate;
         private Process _browser;
+        private int _failedSignIns = -1;
         private string _profile, _chrome;
         private volatile string _next = "";
         private readonly ConcurrentQueue<string> _events = new ConcurrentQueue<string>();
@@ -47,6 +49,10 @@ namespace Epic_Games_Account_Switcher_Tests
                 .FirstOrDefault(File.Exists);
             if (_chrome == null) Assert.Inconclusive("Chrome or Edge is not installed.");
 
+            var failed = FailedWindowsSignIns();
+            if (failed > MostFailedSignIns) Assert.Fail("The browser was not started: Windows already counts " + failed + " failed sign-ins for this user, and more could lock the account.");
+            _failedSignIns = failed;
+
             using (var key = RSA.Create(2048))
             {
                 var request = new CertificateRequest("CN=fixture.invalid", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
@@ -57,6 +63,33 @@ namespace Epic_Games_Account_Switcher_Tests
             _listener.Start();
             _ = AcceptAsync(_listener);
             _profile = Path.Combine(Path.GetTempPath(), "egas_browser_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_profile);
+            File.WriteAllText(Path.Combine(_profile, "Local State"), "{\"password_manager\":{\"os_password_blank\":false,\"os_password_last_changed\":\"" + DateTime.UtcNow.ToFileTimeUtc() / 10 + "\"}}");
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct WindowsUser
+        {
+            public IntPtr Name, Password;
+            public int PasswordAge, Privilege;
+            public IntPtr Home, Comment;
+            public int Flags;
+            public IntPtr Script;
+            public int AuthFlags;
+            public IntPtr FullName, UserComment, Parameters, Workstations;
+            public int LastLogon, LastLogoff, Expires, MaxStorage, UnitsPerWeek;
+            public IntPtr LogonHours;
+            public int FailedSignIns;
+        }
+
+        [DllImport("netapi32.dll", CharSet = CharSet.Unicode)] private static extern int NetUserGetInfo(string server, string user, int level, out IntPtr buffer);
+        [DllImport("netapi32.dll")] private static extern int NetApiBufferFree(IntPtr buffer);
+
+        private static int FailedWindowsSignIns()
+        {
+            if (NetUserGetInfo(null, Environment.UserName, 3, out var buffer) != 0) return 0;
+            try { return Marshal.PtrToStructure<WindowsUser>(buffer).FailedSignIns; }
+            finally { NetApiBufferFree(buffer); }
         }
 
         [TestCleanup]
@@ -67,6 +100,7 @@ namespace Epic_Games_Account_Switcher_Tests
             _certificate?.Dispose();
             for (var i = 0; i < 20 && _profile != null && Directory.Exists(_profile); i++)
                 try { Directory.Delete(_profile, true); } catch { Thread.Sleep(250); }
+            if (_failedSignIns >= 0) Assert.IsTrue(FailedWindowsSignIns() <= _failedSignIns, "The browser added a failed Windows sign-in. Enough of them lock the user's account.");
         }
 
         private void CloseBrowser()

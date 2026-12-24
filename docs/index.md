@@ -39,7 +39,7 @@ When Epic changes the launcher again: check the folders above, the log categorie
 3. The address is checked again right before every fill and press. Each step is sent once per attempt. The 2FA code is always the user's own: never ask for it, read it or store it.
 4. Success is `Auth.SignInTokensReceived` with the same full account id, a live session and its Credential Manager entry. A closed page proves nothing. Then the session is saved, the launcher restarted and checked.
 5. Other browsers, or a page that cannot be recognised: the user fills it in, the rest works the same. Chrome shows its page to the app only after its window was visible once.
-6. Tests: `SignInRecoveryTests` (rules, time is simulated), `ProfileSaveTests` (interrupted saves), `BrowserSignInFixtureTests` (real Chrome or Edge in a throwaway profile against local pages; category Smoke).
+6. Tests: `SignInRecoveryTests` (rules, time is simulated), `ProfileSaveTests` (interrupted saves), `BrowserSignInFixtureTests` (real Chrome or Edge in a throwaway profile against local pages; category Smoke). A new browser profile tries a blank password on the Windows account once, which Windows counts as a failed sign-in and can lock the user out, so `Init` first writes `Local State` with `os_password_blank` = false; never start a browser with a new profile without it.
 
 ## 2) PROJECT STATUS (version: see Directory.Build.props)
 - Versioning: date version YY.M.D (YY.M.D.N for a second release that day), single source of truth = Directory.Build.props (VersionPrefix). It compares above every 3.x version; old 4-digit-year versions (2026.x) compare as older, so never use them.

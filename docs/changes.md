@@ -14,6 +14,7 @@ AGENT / DEVELOPER RULES (mandatory, see docs\index.md section 6)
 
 ## [Unreleased]
 ### Internal
+- `BrowserSignInFixtureTests`: every new Chrome or Edge profile tried a blank password (`LogonUser`) and added a failed Windows sign-in, which could lock the user's account. `Init` now seeds `Local State` (`os_password_blank`, `os_password_last_changed`), stops at 5 failed sign-ins, and `Cleanup` fails if a test added one.
 - 2026-12-20: merged the unfinished `codex/launcher-repair` work (sign-in recovery, all-or-nothing profile save, EGLv2 log filter, launcher size kept across restarts, frame parks in the tray) into main by hand: main kept its newer game add-on, UX audit and backup-name changes; MainViewModel, MainWindow and the docs got the sign-in hooks; Strings.resx regenerated. Merged WITHOUT running the tests (user decision): run `developer_tools\Run_Tests.cmd` first.
 - Release versions are dates (YY.M.D; a second release on the same date gets YY.M.D.N). They rank above every installed 3.x, so updates keep working.
   - Public: Version numbers are now dates.
