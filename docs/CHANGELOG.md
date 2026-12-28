@@ -5,6 +5,11 @@ Download the latest version from the [Releases page](../../../releases/latest).
 
 <!-- releases:start -->
 
+## v26.12.28.1 - December 28, 2026
+
+### Security
+- Updated a component in Sync Fortnite Settings to prevent a specially crafted settings file from crashing the add-on.
+
 ## v26.12.28 - December 28, 2026
 
 ### New
