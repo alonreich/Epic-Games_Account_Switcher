@@ -5,6 +5,50 @@ Download the latest version from the [Releases page](../../../releases/latest).
 
 <!-- releases:start -->
 
+## v26.12.28 - December 28, 2026
+
+### New
+- Sync Fortnite settings across accounts with one FIX button, click a setting for details, and skip recently checked accounts on refresh.
+- The app works with the new Epic Games Launcher again: it shows who is signed in and switches accounts.
+- Accounts saved before the launcher update need one sign-in in Epic Games Launcher; the app guides you and saves it for later switches.
+- Add an account by signing in inside Epic Games Launcher; cancelling puts the previous account back.
+- New "My settings" step: set up the Fortnite settings you want once in the app, then fix every account to them.
+- Choose how fast fixing in the game goes: safer, normal or faster.
+- The add-on remembers each account's last scanned settings even when Fortnite clears its own copy.
+- Fixing can now remove a key from an action and move keys between actions.
+- Backups now include your game settings sets.
+
+### Fixed
+- When Epic asks you to sign in again, the app enters your saved sign-in, waits for your 2FA and saves the new sign-in by itself.
+- If saving a sign-in fails or is interrupted, your previous saved sign-in is kept.
+- Account switching finishes sooner, and a delayed sign-in confirmation no longer interrupts you with a popup.
+- Switching keeps your launcher size, and closing Epic leaves the switcher available in the tray.
+- "Close after switching" now hides the app to the tray when it is set to keep running there, so you can still switch from the tray.
+- In the Fortnite settings window, deleting a set is now shown in red, and the small clear-key buttons are easier to hit.
+- The "After switching" list in Settings now matches the dark look.
+- Adding another account takes one dialog less.
+- The Backup button in Settings is now greyed out, with a hint, when there is nothing to back up.
+- Messages no longer stay on top of other programs, so you can look at Epic Games Launcher while one is open.
+- The app uses one name everywhere, and photos are deleted with the same wording as accounts.
+- Shorter hints in the account form, the avatar picker and the save banner.
+- Account cards load their pictures faster.
+- Fortnite settings compare: a side-by-side table, a per-account choice for each setting, game-style values and units, and a full list of changes before fixing.
+- The Fortnite settings window now follows Windows high contrast, its steps and buttons are easier to understand, and account notes are calmer.
+- Clicking either attached window brings both forward, and closing either one closes both windows.
+- Older accounts show when sign-in may be needed, the menu is easier to click, and skipping a sign-in check shows an unconfirmed result.
+- Back up directly before restoring, undo a dismissed account suggestion, and choose what the dashboard does after a switch.
+- Ignoring every difference now shows how many were ignored, so you can tell when the compared settings really match.
+- When setup cannot replace the app because another program is using it, it now says which program to close.
+- Fixed: accounts signed in with the new Epic Games Launcher asked to sign in again at every switch.
+- Fixed: with the updated Epic Games Launcher the app could not tell who was signed in and could not switch.
+- Fixing settings in the game no longer stops on the Audio and Game tabs of the new season.
+- Fixing keyboard keys in the game works on the new Fortnite season.
+- Fixing finds every keyboard action again, also far down the list.
+- Fixing goes on when Fortnite has gone idle in the meantime.
+- Fixing sliders works at any screen resolution.
+- Fixing sliders such as Targeting Sensitivity in the game works again on the new Fortnite season.
+- Fixing in the game no longer stops at the Apply button on the new season.
+
 ## v3.1.3 - December 6, 2026
 
 ### Fixed

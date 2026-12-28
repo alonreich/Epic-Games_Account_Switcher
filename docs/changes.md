@@ -13,6 +13,8 @@ AGENT / DEVELOPER RULES (mandatory, see docs\index.md section 6)
 -->
 
 ## [Unreleased]
+
+## [26.12.28] - 2026-12-28
 ### Internal
 - BrowserSignInFixtureTests enables Chromium's native UI Automation provider in the temporary profile so Windows can read the local sign-in pages.
 - `BrowserSignInFixtureTests`: every new Chrome or Edge profile tried a blank password (`LogonUser`) and added a failed Windows sign-in, which could lock the user's account. `Init` now seeds `Local State` (`os_password_blank`, `os_password_last_changed`), stops at 5 failed sign-ins, and `Cleanup` fails if a test added one.
