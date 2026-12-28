@@ -121,6 +121,7 @@ namespace Epic_Games_Account_Switcher_Tests
             {
                 "--user-data-dir=" + _profile, "--no-first-run", "--no-default-browser-check", "--disable-sync", "--disable-background-networking",
                 "--ignore-certificate-errors", "--no-proxy-server", "--disable-quic", "--window-size=600,400",
+                "--enable-features=UiaProvider",
                 "--host-resolver-rules=MAP * 127.0.0.1:" + ((IPEndPoint)_listener.LocalEndpoint).Port, "--new-window", url
             }) start.ArgumentList.Add(argument);
             var process = Process.Start(start);
