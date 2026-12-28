@@ -13,6 +13,9 @@ AGENT / DEVELOPER RULES (mandatory, see docs\index.md section 6)
 -->
 
 ## [Unreleased]
+### Security
+- GameSync references YamlDotNet 18.1.2 directly to replace the vulnerable 16.3.0 dependency from Sdcb.PaddleOCR and address CVE-2026-142212.
+  - Public: Updated a component in Sync Fortnite Settings to prevent a specially crafted settings file from crashing the add-on.
 
 ## [26.12.28] - 2026-12-28
 ### Internal
