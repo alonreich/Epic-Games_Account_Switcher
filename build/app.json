@@ -15,7 +15,8 @@
   },
   "checks": [
     { "title": "Strings.resx up to date", "run": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "developer_tools/Extract-Strings.ps1", "-Check"] },
-    { "title": "Unit tests", "run": ["dotnet", "test", "Epic-Games_Account_Switcher-Tests/Epic-Games_Account_Switcher-Tests.csproj", "-c", "Release", "-r", "win-x64", "-v", "minimal", "-p:VersionPrefix={version}"] }
+    { "title": "Unit tests", "run": ["dotnet", "test", "Epic-Games_Account_Switcher-Tests/Epic-Games_Account_Switcher-Tests.csproj", "-c", "Release", "-r", "win-x64", "-v", "minimal", "-p:VersionPrefix={version}"],
+      "windows": { "what": "tests that open the real app, the game settings window and real Chrome or Edge windows", "only": ["--filter", "TestCategory=OpensWindow"], "skip": ["--filter", "TestCategory!=OpensWindow"] } }
   ],
   "clean": ["compiled", "Payload", "SingleFilePacker/payload.zip", "SingleFilePacker/payload.sha256"],
   "outputDir": "compiled",

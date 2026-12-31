@@ -21,7 +21,7 @@ namespace Epic_Games_Account_Switcher_Tests
 {
     [TestClass]
     [DoNotParallelize]
-    [TestCategory("Smoke")]
+    [TestCategory("Smoke"), TestCategory("OpensWindow")]
     public class BrowserSignInFixtureTests
     {
         private const string Id = "0a1b2c3d4e5f60718293a4b5c6d7e8f9";

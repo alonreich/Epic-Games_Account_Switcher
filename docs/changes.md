@@ -13,6 +13,8 @@ AGENT / DEVELOPER RULES (mandatory, see docs\index.md section 6)
 -->
 
 ## [Unreleased]
+### Internal
+- Tests that open real windows (`AppSmokeTests`, `BrowserSignInFixtureTests`, `GameSyncAddOnTests.Window_OpensAndReadsTheSettingsFiles`) have the category `OpensWindow`; `build\app.json` lists them under `"windows"`, so `Run_Tests.cmd` runs them last and leaves them for later while a game is open.
 
 ## [26.12.28.1] - 2026-12-28
 ### Security

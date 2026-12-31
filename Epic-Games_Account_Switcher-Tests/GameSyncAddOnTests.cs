@@ -78,7 +78,7 @@ namespace Epic_Games_Account_Switcher_Tests
         }
 
         [TestMethod]
-        [TestCategory("Smoke")]
+        [TestCategory("Smoke"), TestCategory("OpensWindow")]
         [Timeout(120000)]
         public void Window_OpensAndReadsTheSettingsFiles()
         {

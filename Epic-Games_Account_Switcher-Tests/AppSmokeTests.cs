@@ -16,7 +16,7 @@ namespace Epic_Games_Account_Switcher_Tests
         private const string ShutdownEvent = "Local\\EpicGamesAccountSwitcher.ShutdownRequest.DEV";
 
         [TestMethod]
-        [TestCategory("Smoke")]
+        [TestCategory("Smoke"), TestCategory("OpensWindow")]
         [Timeout(120000)]
         public void App_StartsShowsMainUiAndExitsCleanly()
         {
