@@ -35,7 +35,7 @@
   "outputs": ["compiled/Epic-Games_Account_Switcher.exe", "compiled/Epic-Games_Account_Switcher.exe.sha256"],
   "assets": ["compiled/Epic-Games_Account_Switcher.exe", "compiled/Epic-Games_Account_Switcher.exe.sha256", "compiled/EpicGamesAccountSwitcher-CodeSigning.cer"],
   "sign": { "thumbprintFiles": ["ssl-certificate/thumbprint.txt"] },
-  "release": { "publish": "local", "keep": 10, "files": ["docs/changes.md", "docs/CHANGELOG.md"] },
+  "release": { "publish": "local", "requiredChecks": ["build", "Nothing private in what this push adds"], "keep": 10, "files": ["docs/changes.md", "docs/CHANGELOG.md"] },
   "devRun": {
     "project": "Epic-Games_Account_Switcher-Client/Epic-Games_Account_Switcher-Client.csproj",
     "exe": "Epic-Games_Account_Switcher.exe",

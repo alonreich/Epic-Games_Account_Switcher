@@ -14,6 +14,7 @@ AGENT / DEVELOPER RULES (mandatory, see docs\index.md section 6)
 
 ## [Unreleased]
 ### Internal
+- GitHub: a push that changes only `*.md`, `docs/**/*.md` or `developer_tools/test-window.json` no longer starts the build (`paths-ignore`). `release.requiredChecks` in `build\app.json` names the checks a release needs; after such a push the shared `build\RepoBuild` uses the checks of the last code change. `Run_Tests.cmd github` waits for the checks after a push (`AGENTS.md` step 9).
 - Tests that open real windows (`AppSmokeTests`, `BrowserSignInFixtureTests`, `GameSyncAddOnTests.Window_OpensAndReadsTheSettingsFiles`) have the category `OpensWindow`; `build\app.json` lists them under `"windows"`, so `Run_Tests.cmd` runs them last and leaves them for later while a game is open.
 
 ## [26.12.28.1] - 2026-12-28
