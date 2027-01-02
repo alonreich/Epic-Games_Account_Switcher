@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -62,7 +63,19 @@ namespace Epic_Games_Account_Switcher_GameSync
         public SettingInfo Info { get; }
         public string Key => Info.Key;
         public string Label => Info.Label;
-        public string Section => Info.Section;
+        public int MovementOrder => Key switch
+        {
+            "kbd|ESubGame::Athena|MoveForward" => 0,
+            "kbd|ESubGame::Athena|MoveRight" => 1,
+            "kbd|ESubGame::Athena|MoveForward|rev" => 2,
+            "kbd|ESubGame::Athena|MoveRight|rev" => 3,
+            "kbd|ESubGame::Athena|Jump" => 4,
+            "kbd|ESubGame::Athena|Sprint" => 5,
+            "kbd|ESubGame::Athena|AutoRun" => 6,
+            "kbd|ESubGame::Athena|Crouch" => 7,
+            _ => int.MaxValue
+        };
+        public string Section => MovementOrder < int.MaxValue ? L.T("Movement") : Info.Section;
         public bool HasSection => !string.IsNullOrWhiteSpace(Info.Section);
         public string Kind => Info.Kind.ToString();
         public bool IsViewOnly => Info.Kind == SettingKind.ViewOnly;
@@ -98,6 +111,13 @@ namespace Epic_Games_Account_Switcher_GameSync
             _loading = true;
             Value = value;
             ValueText = Info.Kind == SettingKind.Keys ? KeyText(value) : SetLogic.ToShown(value, Info.Format) ?? value;
+            if (Key.StartsWith("video|", StringComparison.Ordinal) && InGameFix.TryNumber(value, out var number))
+                ValueText = Key switch
+                {
+                    "video|FrameRateLimit" => number == 0 ? L.T("Unlimited") : L.T("{0} FPS", number),
+                    "video|sg.ResolutionQuality" => L.T("{0}%", number),
+                    _ => number.ToString("0.###", CultureInfo.CurrentCulture)
+                };
             IsOn = value == "On";
             NumberText = Info.Kind == SettingKind.Number ? Shown(value) : null;
             ChoiceText = value;
@@ -113,7 +133,7 @@ namespace Epic_Games_Account_Switcher_GameSync
         private string Shown(string value) =>
             Info.Format != null && InGameFix.TryNumber(value, out var v) ? Info.Format.Number(v * Info.Format.Scale) : value;
 
-        private static string KeyText(string value)
+        internal static string KeyText(string value)
         {
             var slots = KeySlots.Parse(value);
             if (slots == null) return value;
@@ -149,12 +169,6 @@ namespace Epic_Games_Account_Switcher_GameSync
         public string Name { get; set; }
         public List<SetRowVm> All { get; } = new List<SetRowVm>();
         public ObservableCollection<SetRowVm> Rows { get; } = new ObservableCollection<SetRowVm>();
-        [ObservableProperty] private bool _isExpanded;
-        public string Header => (IsExpanded ? "▾  " : "▸  ") + Name + "  ·  " + Rows.Count;
-        public string HeaderName => Rows.Count == 1 ? L.T("{0}, 1 setting", Name) : L.T("{0}, {1} settings", Name, Rows.Count);
-        partial void OnIsExpandedChanged(bool value) => OnPropertyChanged(nameof(Header));
-        public void Changed() { OnPropertyChanged(nameof(Header)); OnPropertyChanged(nameof(HeaderName)); }
-        [RelayCommand] private void Toggle() => IsExpanded = !IsExpanded;
     }
 
     public sealed partial class GameSyncViewModel
@@ -217,7 +231,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             RaiseSteps();
             if (value && SetGroups.Count == 0) BuildSetRows();
         }
-
 
         partial void OnEditedSetChanged(SetChoiceVm value)
         {
@@ -294,7 +307,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             OnPropertyChanged(nameof(EditedSetInfo));
             RefreshDiffersTexts();
         }
-
 
         [RelayCommand]
         private void NewSet()
@@ -373,7 +385,6 @@ namespace Epic_Games_Account_Switcher_GameSync
 
         [RelayCommand] private void CancelDeleteSet() => IsConfirmingDelete = false;
 
-
         private string SampleValue(string key)
         {
             foreach (var r in _readings)
@@ -388,7 +399,7 @@ namespace Epic_Games_Account_Switcher_GameSync
         {
             _setRows.Clear();
             var set = CurrentSet;
-            var open = SetGroups.ToDictionary(g => g.Name, g => g.IsExpanded);
+            var previous = ActiveTab?.Name;
             SetGroups.Clear();
             OnPropertyChanged(nameof(HasEditedSet));
             OnPropertyChanged(nameof(EditedSetInfo));
@@ -427,13 +438,16 @@ namespace Epic_Games_Account_Switcher_GameSync
             foreach (var g in rows.GroupBy(r => r.Info.Tab ?? "").OrderBy(g => SettingCatalog.TabIndex(g.Key)).ThenBy(g => g.Key, StringComparer.CurrentCulture))
             {
                 var name = string.IsNullOrEmpty(g.Key) ? L.T("Other") : SettingCatalog.TabTitle(g.Key);
-                var group = new SetGroupVm { Name = name, IsExpanded = open.TryGetValue(name, out var o) && o };
-                group.All.AddRange(g.OrderBy(r => r.IsViewOnly).ThenBy(r => r.Section, StringComparer.CurrentCulture).ThenBy(r => r.Label, StringComparer.CurrentCulture));
+                var group = new SetGroupVm { Name = name };
+                group.All.AddRange(g.OrderBy(r => r.MovementOrder).ThenBy(r => r.IsViewOnly).ThenBy(r => r.Section, StringComparer.CurrentCulture).ThenBy(r => r.Label, StringComparer.CurrentCulture));
                 SetGroups.Add(group);
             }
             RefreshDiffersTexts();
+            ActiveTab = SetGroups.FirstOrDefault(g => g.Name == previous) ?? SetGroups.FirstOrDefault();
             FilterSetRows();
         }
+
+        [ObservableProperty] private SetGroupVm _activeTab;
 
         private void FilterSetRows()
         {
@@ -442,9 +456,8 @@ namespace Epic_Games_Account_Switcher_GameSync
             {
                 g.Rows.Clear();
                 foreach (var r in g.All.Where(r => SettingCatalog.Matches(search, r.Label, r.Section, g.Name, r.ValueText, r.Info.Key))) g.Rows.Add(r);
-                if (!string.IsNullOrWhiteSpace(search)) g.IsExpanded = g.Rows.Count > 0;
-                g.Changed();
             }
+            if (ActiveTab?.Rows.Count is null or 0) ActiveTab = SetGroups.FirstOrDefault(g => g.Rows.Count > 0) ?? SetGroups.FirstOrDefault();
         }
 
         private void RefreshDiffersTexts()
@@ -479,7 +492,6 @@ namespace Epic_Games_Account_Switcher_GameSync
         }
 
         public int OutOfStepTotal => Accounts.Where(a => a.IsChecked).Sum(a => a.OutOfStep);
-
 
         private void Saved(SetRowVm row)
         {
@@ -548,7 +560,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             SetNote = null;
             Saved(null);
         }
-
 
         private List<FortniteFixer.AccountWork> SetWork(Func<string, string, bool> only = null, SettingsSet forced = null)
         {

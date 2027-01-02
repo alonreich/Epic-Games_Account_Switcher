@@ -126,6 +126,7 @@
                                     <Button.ToolTip>
                                         <ToolTip DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
                                             <StackPanel MaxWidth="340">
+                                                <TextBlock Loaded="RankTip_Loaded" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextForeground}" Margin="0,0,0,6"/>
                                                 <TextBlock Text="{Binding UsageLabel}" Foreground="{DynamicResource AccentTextForeground}" FontSize="12"/>
                                                 <TextBlock Text="{Binding Description}" Foreground="{DynamicResource SubTextForeground}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0">
                                                     <TextBlock.Style>
@@ -279,12 +280,20 @@
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <Button x:Name="CardButton" Command="{Binding DataContext.SwitchCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
-                    Cursor="Hand" Focusable="True" ToolTip="{Binding Email}"
+                    Cursor="Hand" Focusable="True"
                     Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
                     ContextMenu="{StaticResource AccountCardContextMenu}"
                     ContextMenuOpening="Card_ContextMenuOpening"
                     AutomationProperties.Name="{Binding SwitchActionName}"
                     AutomationProperties.HelpText="{Binding RecencyLabel}">
+                <Button.ToolTip>
+                    <ToolTip DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Email}"/>
+                            <TextBlock Loaded="RankTip_Loaded" Margin="0,6,0,0" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </ToolTip>
+                </Button.ToolTip>
                 <Button.Template>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Card" Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="10,8" BorderThickness="1" BorderBrush="{DynamicResource BtnBorder}" MinHeight="84">

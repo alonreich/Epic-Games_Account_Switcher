@@ -5,22 +5,15 @@ using System.Text.RegularExpressions;
 
 namespace Epic_Games_Account_Switcher_GameSync
 {
-    /// <summary>What Fortnite's own log (%LOCALAPPDATA%\FortniteGame\Saved\Logs\FortniteGame.log) says about the current run.</summary>
     public sealed class FortniteLogStatus
     {
-        /// <summary>Local time the game opened this log ("Log file open, 12/04/26 10:34:41"). Null when unknown.</summary>
         public DateTime? OpenedLocal { get; set; }
-        /// <summary>The Epic account the game signed in with (from its cloud storage requests). Null until known.</summary>
         public string AccountId { get; set; }
-        /// <summary>The game finished loading this account's settings from Epic's cloud into the local file.</summary>
         public bool SettingsLoaded { get; set; }
-        /// <summary>Loading the settings failed.</summary>
         public bool SettingsFailed { get; set; }
-        /// <summary>The game is saving the settings right now (started, not finished): wait before closing it.</summary>
         public bool SettingsSaving { get; set; }
     }
 
-    /// <summary>Reads Fortnite's log. Pure logic (text in, status out), unit-tested.</summary>
     public static class FortniteLog
     {
         public static string LogPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FortniteGame", "Saved", "Logs", "FortniteGame.log");
@@ -57,10 +50,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             @"^\[(\d{4}\.\d{2}\.\d{2}-\d{2}\.\d{2}\.\d{2}):\d{3}\].*Client settings finished saving with result bWasSuccessful: (\d)",
             RegexOptions.Multiline | RegexOptions.CultureInvariant);
 
-        /// <summary>
-        /// The last time (UTC, as the log's own timestamps) the game finished saving the settings to Epic's cloud and the
-        /// local file, and whether that worked. The game saves about 20 seconds after APPLY. Null when it has not saved.
-        /// </summary>
         public static DateTime? LastSaveFinishedUtc(string text, out bool succeeded)
         {
             succeeded = false;
@@ -78,11 +67,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             @"^\[(\d{4}\.\d{2}\.\d{2}-\d{2}\.\d{2}\.\d{2}:\d{3})\].*?(settings save was requested|Client settings finished saving with result bWasSuccessful: (\d))",
             RegexOptions.Multiline | RegexOptions.CultureInvariant);
 
-        /// <summary>
-        /// The first save the game finished after it was asked to save at or after <paramref name="sinceUtc"/> (UTC, the log's
-        /// own clock). A save that was asked for earlier and finished later never counts: that one holds the old values.
-        /// Null while no such save has finished.
-        /// </summary>
         public static DateTime? SaveFinishedAfter(string text, DateTime sinceUtc, out bool succeeded)
         {
             succeeded = false;
@@ -101,14 +85,9 @@ namespace Epic_Games_Account_Switcher_GameSync
             return null;
         }
 
-        /// <summary>
-        /// True when the log belongs to a run that started at or after <paramref name="launchedLocal"/> (an older log from
-        /// the previous run must never count). Allows a little clock slack.
-        /// </summary>
         public static bool IsFromRunStartedAfter(FortniteLogStatus s, DateTime launchedLocal)
             => s?.OpenedLocal != null && s.OpenedLocal.Value >= launchedLocal.AddSeconds(-5);
 
-        /// <summary>Reads the log even while the game has it open. Empty when it does not exist.</summary>
         public static string ReadText(string path = null)
         {
             path = path ?? LogPath;

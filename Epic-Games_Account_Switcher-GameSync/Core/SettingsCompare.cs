@@ -67,6 +67,12 @@ namespace Epic_Games_Account_Switcher_GameSync
     {
         public static string Normalize(string value) => string.Join(" ", (value ?? "").Split((char[])null, StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
 
+        private static string Canonical(string key, string value) =>
+            key.StartsWith("kbd|", StringComparison.Ordinal) && KeySlots.Parse(value) is string[] slots ? KeySlots.Format(slots) : value;
+
+        public static List<AccountReading> Scope(IEnumerable<AccountReading> readings, ISet<string> included, string reference) =>
+            readings.Where(r => included.Contains(r.AccountId) || string.Equals(r.AccountId, reference, StringComparison.OrdinalIgnoreCase)).ToList();
+
         public static List<SettingDiff> Compare(IReadOnlyList<AccountReading> readings, ISet<string> includedIds = null)
         {
             var accounts = (readings ?? new List<AccountReading>()).Where(r => r != null && r.Settings.Count > 0).ToList();
@@ -81,7 +87,7 @@ namespace Epic_Games_Account_Switcher_GameSync
                 {
                     AccountId = a.AccountId,
                     AccountName = a.AccountName,
-                    Value = a.Settings.TryGetValue(key, out var v) ? v.Value : null,
+                    Value = a.Settings.TryGetValue(key, out var v) ? Canonical(key, v.Value) : null,
                     IsIncluded = includedIds == null || includedIds.Contains(a.AccountId)
                 }).ToList();
 
@@ -126,7 +132,7 @@ namespace Epic_Games_Account_Switcher_GameSync
                 var target = pickedTargets != null && pickedTargets.TryGetValue(d.Key, out var picked) && !string.IsNullOrWhiteSpace(picked) ? picked : majorityFallback ? d.Majority : null;
                 if (target == null) continue;
                 account.Settings.TryGetValue(d.Key, out var current);
-                if (current != null && Normalize(current.Value) == Normalize(target)) continue;
+                if (current != null && Normalize(Canonical(d.Key, current.Value)) == Normalize(Canonical(d.Key, target))) continue;
                 todo.Add(new TodoItem { Key = d.Key, Section = d.Section, Label = d.Label, From = current?.Value, To = target });
             }
             return todo;

@@ -144,6 +144,9 @@ namespace Epic_Games_Account_Switcher_GameSync
         {
             if (key != null && learned != null && learned.Rows.TryGetValue(key, out var row) && !string.IsNullOrWhiteSpace(row.Row)) return (row.Tab, row.Row);
             if (key != null && Seeds.TryGetValue(key, out var s)) return (s.Tab, s.Row);
+            const string prefix = "kbd|" + KeyMode + "|";
+            if (key != null && key.StartsWith(prefix, StringComparison.Ordinal) && ActionRows.TryGetValue(key.Substring(prefix.Length), out var action))
+                return ("KEYBOARD CONTROLS", action);
             return null;
         }
 
@@ -159,6 +162,8 @@ namespace Epic_Games_Account_Switcher_GameSync
                     Unit = row.Unit ?? (Math.Abs(row.Scale.Value - 1) < 1e-9 ? "" : "%"),
                     Decimals = row.Decimals ?? 1
                 };
+            if (key.StartsWith("audio|CB_Slider_", StringComparison.Ordinal) || key is "ChatVolume" or "MusicVolume" or "CinematicsVolume")
+                return new ShownFormat { Scale = 100, Unit = "%", Decimals = 0 };
             if (Seeds.TryGetValue(key, out var s) && s.Scale.HasValue) return new ShownFormat { Scale = s.Scale.Value, Unit = "%", Decimals = 1 };
             return null;
         }
@@ -348,7 +353,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             var m = Regex.Match(shown.Replace(',', '.'), @"-?\d+(?:\.\d+)?");
             return m.Success && double.TryParse(m.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : (double?)null;
         }
-
 
         private static string Norm(string s) => Regex.Replace((s ?? "").ToLowerInvariant(), "[^a-z0-9]", "");
 

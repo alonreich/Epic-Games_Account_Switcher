@@ -16,6 +16,7 @@ namespace Epic_Games_Account_Switcher_GameSync
     {
         public string AccountId { get; set; }
         public string Name { get; set; }
+        [ObservableProperty] private string _rank = L.T("Checking local rank records…");
         public string Detail { get; set; }
         public bool IsMissing { get; set; }
         public bool IsStale { get; set; }
@@ -185,7 +186,7 @@ namespace Epic_Games_Account_Switcher_GameSync
                 ? (useFixed ? L.T("{0} does not change it: pick a value", referenceName) : referenceId == null ? L.T("No majority: pick a value") : L.T("{0} has no value: pick one", referenceName))
                 : useFixed ? L.T("Set {0}: {1}", referenceName, Short(auto))
                 : referenceId == null ? L.T("Most common: {0}", Short(auto)) : L.T("Like {0}: {1}", referenceName, Short(auto));
-            if (auto == null && string.IsNullOrWhiteSpace(Picked)) IsExpanded = true;
+
             Recalculate();
         }
 
@@ -226,6 +227,7 @@ namespace Epic_Games_Account_Switcher_GameSync
                 var i = Diff.DistinctValues.FindIndex(x => x == v);
                 return L.T("stored data {0}", i < 0 ? "?" : ((char)('A' + Math.Min(i, 25))).ToString());
             }
+            if (Diff.Key.StartsWith("kbd|", StringComparison.Ordinal)) return SetRowVm.KeyText(v);
             return InGameFix.Shown(_format, v) ?? v;
         }
 
@@ -248,10 +250,11 @@ namespace Epic_Games_Account_Switcher_GameSync
         public string Name { get; set; }
         public bool IsIgnoredGroup { get; set; }
         public ObservableCollection<DiffRowVm> Rows { get; } = new ObservableCollection<DiffRowVm>();
-        [ObservableProperty] private bool _isExpanded = true;
+        [ObservableProperty] private bool _isExpanded;
         public string Header => (IsExpanded ? "▾  " : "▸  ") + Name + "  ·  " + Rows.Count;
         public string HeaderName => Rows.Count == 1 ? L.T("{0}, 1 setting", Name) : L.T("{0}, {1} settings", Name, Rows.Count);
-        partial void OnIsExpandedChanged(bool value) => OnPropertyChanged(nameof(Header));
+        public IEnumerable<DiffRowVm> ExpandedRows => IsExpanded ? Rows : null;
+        partial void OnIsExpandedChanged(bool value) { OnPropertyChanged(nameof(Header)); OnPropertyChanged(nameof(ExpandedRows)); }
         [RelayCommand] private void Toggle() => IsExpanded = !IsExpanded;
     }
 
@@ -286,6 +289,18 @@ namespace Epic_Games_Account_Switcher_GameSync
         private RunState _recovery;
         private string _currentAccountId;
         private CancellationTokenSource _cts;
+        private readonly AccountPause _pause = new();
+        [ObservableProperty] private bool _pauseRequested;
+        public string PauseLabel => PauseRequested ? L.T("RESUME") : L.T("PAUSE");
+
+        [RelayCommand]
+        private void TogglePause()
+        {
+            if (!IsRunning || _cts.IsCancellationRequested) return;
+            PauseRequested = !PauseRequested;
+            _pause.Requested = PauseRequested;
+            OnPropertyChanged(nameof(PauseLabel));
+        }
 
         private RunKind _runKind;
         private DateTime _runStartedUtc, _safetyDeadlineUtc;
@@ -302,7 +317,7 @@ namespace Epic_Games_Account_Switcher_GameSync
 
         public GameSyncViewModel(bool devMode)
         {
-            _refresher = new FortniteRefresher(devMode);
+            _refresher = new FortniteRefresher(devMode) { Pause = _pause };
             _devMode = devMode;
             _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(5) };
             _timer.Tick += async (s, e) => await TickAsync();
@@ -348,7 +363,8 @@ namespace Epic_Games_Account_Switcher_GameSync
 
         private IEnumerable<DiffRowVm> Visible => Diffs.Where(d => !d.IsIgnored);
         public bool HasDiffs => Visible.Any();
-        public bool CanCompare => _readings.Count >= 2;
+        private List<AccountReading> _compared = new();
+        public bool CanCompare => _compared.Count >= 2;
         public bool ShowNeedTwo => !CanCompare;
         public bool ShowNoDiffs => CanCompare && !HasDiffs;
         public string NoDifferencesText => IgnoredCount switch
@@ -369,10 +385,10 @@ namespace Epic_Games_Account_Switcher_GameSync
             }
         }
 
-        [ObservableProperty] private bool _showTable;
+        [ObservableProperty] private bool _showTable = true;
         public bool ShowTableView => CanCompare && ShowTable;
         public bool ShowListView => CanCompare && !ShowTable;
-        public List<string> TableHeaders => _readings.Select(r => r.AccountName).ToList();
+        public List<string> TableHeaders => _compared.Select(r => r.AccountId == Target?.AccountId ? L.T("{0} · Reference", r.AccountName) : r.AccountName).ToList();
         public List<DiffRowVm> TableRows => Visible.OrderBy(r => r.Menu, StringComparer.CurrentCulture).ThenBy(r => r.Setting, StringComparer.CurrentCulture).ToList();
         partial void OnShowTableChanged(bool value) { OnPropertyChanged(nameof(ShowTableView)); OnPropertyChanged(nameof(ShowListView)); }
         [RelayCommand] private void ShowAsList() => ShowTable = false;
@@ -429,7 +445,7 @@ namespace Epic_Games_Account_Switcher_GameSync
         {
             OnPropertyChanged(nameof(CanFixNow)); OnPropertyChanged(nameof(FixToolTip));
             if (_rebuilding) return;
-            foreach (var d in Diffs) ApplyTarget(d, value);
+            RebuildDiffs();
             OnSelectionChanged();
         }
 
@@ -496,8 +512,8 @@ namespace Epic_Games_Account_Switcher_GameSync
 
         public async Task StartAsync()
         {
+            Status(L.T("Showing the settings Fortnite last saved on this PC. Select profiles to compare. Refresh opens Fortnite."), false);
             await ReadFilesAsync();
-            Status(L.T("Showing the settings Fortnite last saved on this PC. Press REFRESH FROM FORTNITE to update every account first."), false);
             await CheckInterruptedRunAsync();
             _timer.Start();
         }
@@ -507,7 +523,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             _timer.Stop();
             _cts?.Cancel();
         }
-
 
         private async Task<T> RunAsync<T>(RunKind kind, IReadOnlyList<string> accountIds, TimeSpan estimate, Func<Action<RunProgress>, CancellationToken, Task<T>> body, bool recordRun = true, int changes = 0) where T : class
         {
@@ -555,6 +570,8 @@ namespace Epic_Games_Account_Switcher_GameSync
             }
             finally
             {
+                _pause.Requested = PauseRequested = false;
+                OnPropertyChanged(nameof(PauseLabel));
                 _runTimer.Stop();
                 KeepAwake.End();
                 RunState.Clear();
@@ -650,7 +667,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             }
         }
 
-
         [RelayCommand]
         private async Task Refresh()
         {
@@ -670,17 +686,17 @@ namespace Epic_Games_Account_Switcher_GameSync
             {
                 foreach (var r in results)
                     _chips[r.AccountId] = r.Outcome == RefreshOutcome.Refreshed ? (L.T("Done"), "done") : (L.T("Not refreshed"), "fail");
+                foreach (var pending in accounts.Skip(results.Count)) _chips[pending.Id] = (L.T("Not started"), "wait");
                 var failed = results.Where(r => r.Outcome != RefreshOutcome.Refreshed).ToList();
                 Status(failed.Count == 0
                         ? (results.Count == 1 ? L.T("Done. 1 account refreshed from Fortnite.") : L.T("Done. {0} accounts refreshed from Fortnite.", results.Count))
-                        : L.T("Done. {0} of {1} refreshed. Not refreshed: {2}", results.Count - failed.Count, results.Count, string.Join("; ", failed.Select(f => f.AccountName + " (" + Describe(f) + ")"))),
+                        : L.T("Stopped. {0} of {1} refreshed. Not refreshed: {2}", results.Count - failed.Count, accounts.Count, string.Join("; ", failed.Select(f => f.AccountName + " (" + Describe(f) + ")"))),
                     failed.Count > 0);
                 if (skipped.Count > 0) Status(StatusText + " " + L.T("Skipped, read in the last day: {0}.", string.Join(", ", skipped)), failed.Count > 0);
                 RunFinished?.Invoke(L.T("Refresh finished"), StatusText, failed.Count > 0);
             }
             await ReadFilesAsync();
         }
-
 
         private List<FortniteFixer.AccountWork> FixWork(Func<string, string, bool> only = null)
         {
@@ -689,6 +705,7 @@ namespace Epic_Games_Account_Switcher_GameSync
             var pick = Picks();
             var exclusions = RowExclusions();
             var chosen = new HashSet<string>(Accounts.Where(a => a.IsChecked).Select(a => a.AccountId), StringComparer.OrdinalIgnoreCase);
+            if (Target?.AccountId != null) chosen.Remove(Target.AccountId);
             var accounts = SafeAccounts();
             var work = new List<FortniteFixer.AccountWork>();
             foreach (var r in _readings.Where(r => chosen.Contains(r.AccountId)))
@@ -858,7 +875,7 @@ namespace Epic_Games_Account_Switcher_GameSync
             if (IsRunning || work == null || work.Count == 0) return;
             var changes = work.Sum(w => w.Preview.Count);
             var results = await RunAsync(kind, work.Select(w => w.Account.Id).ToList(), TimeSpan.FromMinutes(Math.Max(2, work.Count * 3 + changes / 4)),
-                (report, ct) => new FortniteFixer(_devMode, _sets.SpeedValue).RunAsync(work, report, ct), changes: changes);
+                (report, ct) => new FortniteFixer(_devMode, _sets.SpeedValue) { Pause = _pause }.RunAsync(work, report, ct), changes: changes);
 
             if (results != null)
             {
@@ -956,7 +973,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             Status(L.T("Stopping after the current step…"), false);
         }
 
-
         private async Task CheckInterruptedRunAsync()
         {
             var state = RunState.Load();
@@ -1017,7 +1033,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             RunState.Clear();
         }
 
-
         [RelayCommand]
         private async Task ReadFiles() => await ReadFilesAsync();
 
@@ -1043,7 +1058,7 @@ namespace Epic_Games_Account_Switcher_GameSync
                 case RefreshOutcome.SwitchFailed: return string.IsNullOrWhiteSpace(r.Detail) ? L.T("switch failed") : r.Detail;
                 case RefreshOutcome.GameDidNotStart: return string.IsNullOrWhiteSpace(r.Detail) ? L.T("Fortnite did not start") : r.Detail;
                 case RefreshOutcome.WrongAccount: return L.T("Fortnite signed in to a different account");
-                case RefreshOutcome.LoadFailed: return L.T("Fortnite could not load the settings");
+                case RefreshOutcome.LoadFailed: return r.Detail ?? L.T("Fortnite could not load the settings");
                 case RefreshOutcome.TimedOut: return L.T("took too long");
                 case RefreshOutcome.NoFile: return L.T("no settings file");
                 default: return r.Outcome.ToString();
@@ -1084,7 +1099,7 @@ namespace Epic_Games_Account_Switcher_GameSync
 
         private async Task ReadFilesAsync()
         {
-            var accounts = SafeAccounts();
+            var accounts = await Task.Run(SafeAccounts);
             var readings = await Task.Run(() =>
             {
                 var list = accounts.Select(a => SafeRead(a.Id, a.Name)).Where(r => r != null).ToList();
@@ -1096,6 +1111,11 @@ namespace Epic_Games_Account_Switcher_GameSync
             _readings = readings;
             Rebuild(accounts);
             if (IsGuiding) RebuildTodo();
+            var ids = accounts.Select(a => a.Id).ToList();
+            var ranks = await Task.Run(() => FortniteRanks.RecentRanks(ids));
+            if (!ReferenceEquals(readings, _readings)) return;
+            foreach (var row in Accounts)
+                row.Rank = ranks.TryGetValue(row.AccountId, out var rank) ? rank : L.T("Rank unavailable in recent game logs.");
         }
 
         private static AccountReading SafeRead(string id, string name)
@@ -1130,16 +1150,24 @@ namespace Epic_Games_Account_Switcher_GameSync
                 });
             }
             ApplyChips();
-            LoadSetsUi();
-            var staleNames = Accounts.Where(a => a.IsChecked && a.IsStale).Select(a => a.Name).ToList();
-            StaleNote = staleNames.Count == 0 ? null
-                : L.T("{0}: read more than {1} days ago. Press REFRESH FROM FORTNITE first for an up-to-date compare.", string.Join(", ", staleNames), (int)Freshness.StaleAfter.TotalDays);
-            OnPropertyChanged(nameof(HasStaleNote));
-
             _rebuilding = true;
+            LoadSetsUi();
             RefreshTargetChoices();
             _rebuilding = false;
             RebuildDiffs();
+        }
+
+        [RelayCommand]
+        private void SelectProfiles(string mode)
+        {
+            if (IsRunning) return;
+            _rebuilding = true;
+            try
+            {
+                foreach (var row in Accounts) row.IsChecked = mode == "all";
+            }
+            finally { _rebuilding = false; }
+            OnAccountCheckChanged();
         }
 
         private void OnAccountCheckChanged()
@@ -1150,20 +1178,44 @@ namespace Epic_Games_Account_Switcher_GameSync
             if (IsGuiding) RebuildTodo();
         }
 
+        private readonly HashSet<string> _unselected = new();
+        private readonly Dictionary<string, HashSet<string>> _excluded = new();
+
         private void RebuildDiffs()
         {
+            var staleNames = Accounts.Where(a => a.IsChecked && a.IsStale).Select(a => a.Name).ToList();
+            StaleNote = staleNames.Count == 0 ? null
+                : L.T("{0}: read more than {1} days ago. Local comparison uses these older saves.", string.Join(", ", staleNames), (int)Freshness.StaleAfter.TotalDays);
+            OnPropertyChanged(nameof(HasStaleNote));
+
             var target = Target ?? TargetChoices.FirstOrDefault();
+            foreach (var row in Diffs)
+            {
+                var key = row.Diff.Key;
+                if (row.IsSelected) _unselected.Remove(key);
+                else _unselected.Add(key);
+                if (!_excluded.TryGetValue(key, out var ids)) _excluded[key] = ids = new(StringComparer.OrdinalIgnoreCase);
+                foreach (var profile in row.RowAccounts.Where(a => a.IsEnabled))
+                    if (profile.IsOn) ids.Remove(profile.AccountId);
+                    else ids.Add(profile.AccountId);
+            }
             var picked = Diffs.Where(d => !string.IsNullOrWhiteSpace(d.Picked)).ToDictionary(d => d.Diff.Key, d => d.Picked);
-            var unselected = new HashSet<string>(Diffs.Where(d => !d.IsSelected).Select(d => d.Diff.Key));
-            var excluded = Diffs.ToDictionary(d => d.Diff.Key, d => d.ExcludedIds);
             var included = new HashSet<string>(Accounts.Where(a => a.IsChecked).Select(a => a.AccountId), StringComparer.OrdinalIgnoreCase);
+            if (target?.AccountId != null) included.Remove(target.AccountId);
+            _compared = SettingsCompare.Scope(_readings, included, target?.AccountId);
+            BuildComparison(_compared, included, target, picked);
+        }
+
+        private void BuildComparison(List<AccountReading> _readings, HashSet<string> included, TargetChoiceVm target,
+            Dictionary<string, string> picked)
+        {
             _diffs = SettingsCompare.Compare(_readings, included)
                 .OrderBy(d => d.Menu, StringComparer.Ordinal).ThenBy(d => d.Section, StringComparer.Ordinal).ThenBy(d => d.Label, StringComparer.Ordinal).ToList();
             Diffs.Clear();
             foreach (var d in _diffs)
             {
-                excluded.TryGetValue(d.Key, out var ex);
-                var row = new DiffRowVm(d, OnSelectionChanged, _learned, _ignored.Contains(d.Key), ToggleIgnore, ex) { IsSelected = !unselected.Contains(d.Key) };
+                _excluded.TryGetValue(d.Key, out var ex);
+                var row = new DiffRowVm(d, OnSelectionChanged, _learned, _ignored.Contains(d.Key), ToggleIgnore, ex) { IsSelected = !_unselected.Contains(d.Key) };
                 if (target?.AccountId != null || target?.IsSet == true) ApplyTarget(row, target);
                 if (picked.TryGetValue(d.Key, out var p) && d.DistinctValues.Contains(p)) row.Picked = p;
                 Diffs.Add(row);
@@ -1220,7 +1272,7 @@ namespace Epic_Games_Account_Switcher_GameSync
         {
             _ignored.Set(row.Diff.Key, !row.IsIgnored);
             _ignored.Save();
-            Rebuild(SafeAccounts());
+            RebuildDiffs();
             if (IsGuiding) RebuildTodo();
         }
 

@@ -13,6 +13,56 @@ namespace Epic_Games_Account_Switcher_Tests
     public class GameSyncFileTests
     {
 
+        [TestMethod]
+        public async System.Threading.Tasks.Task RunGuard_StopsOfflineOrUnsignedProfilesAndCancelsWhilePaused()
+        {
+            var accounts = new[] { new Epic_Games_Account_Switcher_Globals.Account("a", "Player A") };
+            Assert.IsNotNull(AccountPause.BlockReason(false, accounts, _ => false));
+            StringAssert.Contains(AccountPause.BlockReason(true, accounts, id => id == "a"), "Player A");
+            Assert.IsNull(AccountPause.BlockReason(true, accounts, _ => false));
+            var pause = new AccountPause { Requested = true };
+            using var stop = new System.Threading.CancellationTokenSource();
+            var waiting = pause.WaitAsync(_ => { }, stop.Token);
+            Assert.IsFalse(waiting.IsCompleted);
+            stop.Cancel();
+            try { await waiting; Assert.Fail("Stop must interrupt pause."); }
+            catch (OperationCanceledException) { }
+            pause.Requested = false;
+            await pause.WaitAsync(_ => Assert.Fail("Already resumed."), System.Threading.CancellationToken.None);
+        }
+
+        [TestMethod]
+        public void Scope_OnlySelectedProfilesAndReadOnlyReferenceContribute()
+        {
+            const string key = "kbd|ESubGame::Athena|MoveForward";
+            AccountReading Profile(string id, string value) => ClientSettingsFile.ToReading(id, id,
+                new[] { new FlatSetting { Key = key, Label = "Move Forward", Value = value } }, DateTime.UtcNow);
+            Assert.AreEqual("70%", InGameFix.ShownInGame("audio|CB_Slider_Music", "0.7", null));
+            Assert.AreEqual("Move Backward", InGameFix.GameRow(key + "|rev", null)?.Row);
+            Assert.AreEqual("Move Left", InGameFix.GameRow("kbd|ESubGame::Athena|MoveRight|rev", null)?.Row);
+            var all = new[] { Profile("a", "W"), Profile("b", "W / -"), Profile("c", "- / W") };
+            var selected = new HashSet<string> { "a", "b" };
+            Assert.AreEqual(0, SettingsCompare.Compare(SettingsCompare.Scope(all, selected, null), selected).Count);
+            var diff = SettingsCompare.Compare(SettingsCompare.Scope(all, selected, "c"), selected).Single();
+            Assert.AreEqual("- / W", SettingsCompare.TargetOf(diff, null, "c"));
+            Assert.AreEqual(2, SettingsCompare.ToChange(diff, "- / W").Count);
+            Assert.IsFalse(diff.Values.Single(v => v.AccountId == "c").IsIncluded);
+        }
+
+        [TestMethod]
+        public void Rank_RequiresMatchingProfileAndDistinguishesNoPlacement()
+        {
+            var id = new string('a', 32);
+            string Entry(string owner, string mode, int played) =>
+                "HabaneroProgress: {LastUpdatedTime: '2026-01-01' / GameId: 'fortnite', AccountId: '" + owner +
+                "' / HabaneroType: '" + mode + "' / TrackGUID: 'demo' / Games Played '" + played + "' / Current rank: 5 }";
+            var ranks = Epic_Games_Account_Switcher_Globals.FortniteRanks.RanksIn(new[] { Entry(id, "ranked-br", 3), Entry(id, "ranked-zb", -1) +
+                Entry(new string('b', 32), "ranked-br", 4) }, new HashSet<string> { id });
+            Assert.AreEqual(1, ranks.Count);
+            StringAssert.Contains(ranks[id], "Battle Royale · Rank 5");
+            StringAssert.Contains(ranks[id], "Zero Build · No placement recorded");
+        }
+
         private sealed class T
         {
             public string Name; public T[] Inner;
@@ -75,7 +125,6 @@ namespace Epic_Games_Account_Switcher_Tests
         }
 
         private static Dictionary<string, FlatSetting> Flat(byte[] file) => ClientSettingsFile.Flatten(ClientSettingsFile.Decode(file)).ToDictionary(s => s.Key);
-
 
         [TestMethod]
         public void File_DecodesEverySettingKind()
@@ -202,7 +251,6 @@ namespace Epic_Games_Account_Switcher_Tests
                 Assert.AreEqual(flat.Count, flat.Select(s => s.Key).Distinct().Count(), "Duplicate keys in " + f);
             }
         }
-
 
         private const string Log =
             "Log file open, 12/04/26 14:03:22\n" +

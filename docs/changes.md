@@ -13,6 +13,12 @@ AGENT / DEVELOPER RULES (mandatory, see docs\index.md section 6)
 -->
 
 ## [Unreleased]
+### Fixed
+- GameSync scopes differences to selected readings and a reference, normalizes keyboard slots, and virtualizes the table and category editor.
+  - Public: Fixed: Compare two profiles side by side without differences from other profiles getting in the way.
+### Added
+- GameSync reads per-mode rank records from local logs and checks network and launcher readiness before runs. Added pause between accounts and stop on failed loads.
+  - Public: Hover over a profile to see saved ranks, browse settings by category, and pause between profiles or stop a run.
 ### Internal
 - `leak-check.yml` (shared) builds the leak checker from the newest Sanitization source on GitHub and turns red when it cannot check. Before, it looked for a release in a repository that did not exist, skipped the check and stayed green.
 - GitHub: a push that changes only `*.md`, `docs/**/*.md` or `developer_tools/test-window.json` no longer starts the build (`paths-ignore`). `release.requiredChecks` in `build\app.json` names the checks a release needs; after such a push the shared `build\RepoBuild` uses the checks of the last code change. `Run_Tests.cmd github` waits for the checks after a push (`AGENTS.md` step 9).

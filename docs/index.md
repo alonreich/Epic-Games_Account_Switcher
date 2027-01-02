@@ -106,6 +106,7 @@ When Epic changes the launcher again: check the folders above, the log categorie
 | `  - AppVersion.cs` | Version read-back + SemVer/legacy comparison. |
 | `  - UpdateService.cs` | GitHub Releases check, download, SHA-256 + Authenticode/thumbprint verification, installer launch (`--installing --update`). |
 | `  - AppSettings.cs` | `appsettings.json` singleton (incl. update + experimental settings, `KeepLauncherWindowPlacement`, `WindowMaximized`). |
+| `  - FortniteRanks.cs` | Reads account-matched rank records from local game logs for the dashboard and GameSync tooltips. |
 | `  - LauncherLog.cs` | Reads who the RUNNING launcher signed in from its own log: new launcher (full `account_id=` in `Auth.*` events of the newest per-run log, read incrementally) and old launcher (`EpicAccountId=abc...xyz`, `[EOS SDK: LoggedIn]`). Identity proof the switcher did not write itself. |
 | `  - IdentityRules.cs` | Detected name/email are trusted only when no other saved account owns them, and never replace what the user typed. |
 | `  - ExternalAutomation.cs` | Cross-process "automation running" signal (named mutex). While the game add-on refreshes accounts, the switcher treats launcher restarts as planned and starts no switch of its own. |

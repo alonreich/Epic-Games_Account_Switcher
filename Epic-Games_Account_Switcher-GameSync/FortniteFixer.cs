@@ -11,6 +11,8 @@ namespace Epic_Games_Account_Switcher_GameSync
 {
     public sealed class FortniteFixer
     {
+        public AccountPause Pause { get; init; } = new();
+        private bool _stopBatch;
         private readonly bool _devMode;
         private readonly LearnedMap _learned;
         private readonly FixSpeed _speed;
@@ -34,16 +36,23 @@ namespace Epic_Games_Account_Switcher_GameSync
             {
                 if (signal == null) throw new PlainMessageException(L.T("Another settings refresh is already running."));
                 if (FortniteRefresher.IsGameRunning()) throw new PlainMessageException(L.T("Fortnite is running. Close it first, then start again."));
+                FortniteRefresher.CheckReady(work.Select(w => w.Account));
                 var original = FortniteRefresher.SafeCurrentAccountId();
                 Globals.WriteToLog("[GAMESYNC] Fix in game started. Accounts=" + work.Count + ", speed " + _speed);
                 try
                 {
                     for (int i = 0; i < work.Count; i++)
                     {
-                        ct.ThrowIfCancellationRequested();
+                        await Pause.WaitAsync(tracker.PhaseOnly, ct);
                         var w = work[i];
                         tracker.BeginAccount(i, w.Account.Name);
                         results.AddRange(await FixAccountAsync(w, tracker, ct));
+                        if (_stopBatch || FortniteRefresher.IsGameRunning())
+                        {
+                            foreach (var pending in work.Skip(i + 1))
+                                results.AddRange(pending.Preview.Select(t => Result(pending.Account, t.Key, t.Label, FixOutcome.Failed, L.T("Not started because the previous profile could not finish."))));
+                            break;
+                        }
                     }
                 }
                 finally
@@ -73,12 +82,13 @@ namespace Epic_Games_Account_Switcher_GameSync
             {
                 var open = await FortniteRefresher.OpenGameAsync(acc, progress, ct, f => tracker.At(f * 0.35));
                 var reading = SafeRead(acc);
-                var todo = w.Todo(reading) ?? new List<TodoItem>();
-                if (open.Outcome != RefreshOutcome.Refreshed)
+                if (open.Outcome != RefreshOutcome.Refreshed || reading == null)
                 {
-                    results.AddRange(todo.Select(t => Result(acc, t.Key, t.Label, FixOutcome.Failed, L.T("Fortnite did not open for this account ({0}).", open.Outcome))));
+                    _stopBatch = true;
+                    results.AddRange(w.Preview.Select(t => Result(acc, t.Key, t.Label, FixOutcome.Failed, L.T("Fortnite did not open for this account ({0}).", open.Outcome))));
                     return results;
                 }
+                var todo = w.Todo(reading) ?? new List<TodoItem>();
                 var skipped = new List<FixResult>();
                 var steps = InGameFix.Plan(todo, reading, _learned, skipped);
                 results.AddRange(skipped);
@@ -124,7 +134,6 @@ namespace Epic_Games_Account_Switcher_GameSync
             public List<string> Options;
             public bool AllOptions;
         }
-
 
         private List<FixResult> FixInGame(Account acc, List<FixStep> steps, Action<string> progress, CancellationToken ct, ProgressTracker tracker = null)
         {

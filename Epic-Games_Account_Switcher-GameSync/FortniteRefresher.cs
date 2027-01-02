@@ -27,6 +27,14 @@ namespace Epic_Games_Account_Switcher_GameSync
 
     public sealed class FortniteRefresher
     {
+        public AccountPause Pause { get; init; } = new();
+
+        internal static void CheckReady(IEnumerable<Account> accounts)
+        {
+            var problem = AccountPause.BlockReason(System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable(), accounts, AccountService.NeedsNewLauncherSignIn);
+            if (problem != null) throw new PlainMessageException(problem);
+        }
+
         public static readonly string[] GameProcesses = { "FortniteClient-Win64-Shipping", "FortniteClient-Win64-Shipping_EAC_EOS", "FortniteClient-Win64-Shipping_EAC", "FortniteClient-Win64-Shipping_BE", "FortniteLauncher" };
         private const string GameMainProcess = "FortniteClient-Win64-Shipping";
         private static readonly TimeSpan LoadTimeout = TimeSpan.FromMinutes(8);
@@ -48,18 +56,21 @@ namespace Epic_Games_Account_Switcher_GameSync
                 if (signal == null) throw new PlainMessageException(L.T("Another settings refresh is already running."));
                 if (IsGameRunning()) throw new PlainMessageException(L.T("Fortnite is running. Close it first, then start again."));
 
+                CheckReady(accounts);
                 var original = SafeCurrentAccountId();
                 Globals.WriteToLog("[GAMESYNC] Refresh started. Accounts=" + accounts.Count + "; Original=" + Globals.SafeLogId(original));
                 try
                 {
                     for (int i = 0; i < accounts.Count; i++)
                     {
-                        ct.ThrowIfCancellationRequested();
+                        await Pause.WaitAsync(tracker.PhaseOnly, ct);
                         var acc = accounts[i];
                         tracker.BeginAccount(i, acc.Name);
                         var result = await RefreshOneAsync(acc, tracker, ct);
                         Globals.WriteToLog("[GAMESYNC] Refresh " + Globals.SafeLogId(acc.Id) + ": " + result.Outcome + (string.IsNullOrEmpty(result.Detail) ? "" : " (" + result.Detail + ")"));
                         results.Add(result);
+                        if (IsGameRunning()) throw new PlainMessageException(L.T("Fortnite is still open. Close it before continuing."));
+                        if (result.Outcome != RefreshOutcome.Refreshed) break;
                     }
                 }
                 finally
@@ -92,6 +103,7 @@ namespace Epic_Games_Account_Switcher_GameSync
 
         internal static async Task<RefreshResult> OpenGameAsync(Account acc, Action<string> progress, CancellationToken ct, Action<double> at = null)
         {
+            CheckReady(new[] { acc });
             var result = new RefreshResult { AccountId = acc.Id, AccountName = acc.Name };
 
             at?.Invoke(0.02);
@@ -103,6 +115,7 @@ namespace Epic_Games_Account_Switcher_GameSync
                 return result;
             }
 
+            ct.ThrowIfCancellationRequested();
             at?.Invoke(0.2);
             progress(L.T("starting Fortnite…"));
             var launchedLocal = DateTime.Now;
@@ -118,7 +131,15 @@ namespace Epic_Games_Account_Switcher_GameSync
             {
                 ct.ThrowIfCancellationRequested();
                 await Task.Delay(2000, ct);
+                if (!System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable())
+                    return new RefreshResult { AccountId = acc.Id, AccountName = acc.Name, Outcome = RefreshOutcome.LoadFailed, Detail = L.T("Network connection lost.") };
                 if (Globals.IsProcessRunning(GameMainProcess)) gameSeen = true;
+                else if (gameSeen && !IsGameRunning())
+                {
+                    result.Outcome = RefreshOutcome.GameDidNotStart;
+                    result.Detail = L.T("Fortnite closed before loading settings.");
+                    return result;
+                }
                 var log = FortniteLog.Parse(FortniteLog.ReadText());
                 var fresh = FortniteLog.IsFromRunStartedAfter(log, launchedLocal);
 
@@ -135,7 +156,11 @@ namespace Epic_Games_Account_Switcher_GameSync
                     progress(L.T("settings loaded, letting Fortnite finish saving…"));
                     await Task.Delay(8000, ct);
                     var settle = Stopwatch.StartNew();
-                    while (FortniteLog.Parse(FortniteLog.ReadText()).SettingsSaving && settle.Elapsed < TimeSpan.FromSeconds(45)) await Task.Delay(2000, ct);
+                    while (FortniteLog.Parse(FortniteLog.ReadText()).SettingsSaving)
+                    {
+                        if (settle.Elapsed >= TimeSpan.FromSeconds(45)) { result.Outcome = RefreshOutcome.TimedOut; return result; }
+                        await Task.Delay(2000, ct);
+                    }
                     result.Outcome = File.Exists(ClientSettingsFile.PathFor(acc.Id)) ? RefreshOutcome.Refreshed : RefreshOutcome.NoFile;
                     at?.Invoke(1.0);
                     return result;
@@ -158,6 +183,7 @@ namespace Epic_Games_Account_Switcher_GameSync
             if (string.Equals(live, accountId, StringComparison.OrdinalIgnoreCase) && Globals.IsProcessRunning("EpicGamesLauncher")
                 && await AccountService.WaitForLaunchedAccountAsync(accountId, progress, 30000, ct))
                 return true;
+            ct.ThrowIfCancellationRequested();
             if (!await AccountService.SwitchToAccount(accountId, progress, ct)) return false;
             return await AccountService.WaitForLaunchedAccountAsync(accountId, progress, 60000, ct);
         }

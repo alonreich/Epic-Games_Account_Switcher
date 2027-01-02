@@ -3,21 +3,21 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              ShutdownMode="OnMainWindowClose">
     <Application.Resources>
-        <SolidColorBrush x:Key="HeaderbarBackground" Color="#14151E" />
-        <SolidColorBrush x:Key="MainBackground" Color="#1F2335" />
-        <SolidColorBrush x:Key="CardBackground" Color="#292E42" />
-        <SolidColorBrush x:Key="CardHoverBackground" Color="#3B4261" />
-        <SolidColorBrush x:Key="BtnBackground" Color="#363952" />
-        <SolidColorBrush x:Key="BtnBackgroundHover" Color="#414868" />
-        <SolidColorBrush x:Key="BtnBorder" Color="#414868" />
-        <SolidColorBrush x:Key="BtnBorderHover" Color="#7AA2F7" />
-        <SolidColorBrush x:Key="InputBorder" Color="#737AA2" />
+        <SolidColorBrush x:Key="HeaderbarBackground" Color="#061A46" />
+        <SolidColorBrush x:Key="MainBackground" Color="#082B70" />
+        <SolidColorBrush x:Key="CardBackground" Color="#103E8A" />
+        <SolidColorBrush x:Key="CardHoverBackground" Color="#1558AF" />
+        <SolidColorBrush x:Key="BtnBackground" Color="#104795" />
+        <SolidColorBrush x:Key="BtnBackgroundHover" Color="#2060B7" />
+        <SolidColorBrush x:Key="BtnBorder" Color="#2060B7" />
+        <SolidColorBrush x:Key="BtnBorderHover" Color="#46D8FF" />
+        <SolidColorBrush x:Key="InputBorder" Color="#74B8F8" />
         <SolidColorBrush x:Key="PrimaryTextForeground" Color="White" />
-        <SolidColorBrush x:Key="SubTextForeground" Color="#A9B1D6" />
-        <SolidColorBrush x:Key="AccentTextForeground" Color="#66B2FF" />
+        <SolidColorBrush x:Key="SubTextForeground" Color="#C5DEFF" />
+        <SolidColorBrush x:Key="AccentTextForeground" Color="#63E7FF" />
         <SolidColorBrush x:Key="WarningForeground" Color="#F7768E" />
-        <SolidColorBrush x:Key="SuccessBackground" Color="#9ECE6A" />
-        <SolidColorBrush x:Key="IconFill" Color="#7AA2F7" />
+        <SolidColorBrush x:Key="SuccessBackground" Color="#FFE34C" />
+        <SolidColorBrush x:Key="IconFill" Color="#46D8FF" />
         <SolidColorBrush x:Key="OnAccentForeground" Color="Black" />
         <SolidColorBrush x:Key="FocusRingBrush" Color="White" />
         <SolidColorBrush x:Key="ArrowBrush" Color="#FFD84D" />

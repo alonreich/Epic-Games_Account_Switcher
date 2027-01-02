@@ -26,6 +26,24 @@ namespace Epic_Games_Account_Switcher_Client
     public partial class MainWindow : Window
     {
         public MainViewModel ViewModel { get; set; }
+        private Task<Dictionary<string, string>> _rankLookup;
+        private DateTime _rankLookupUtc;
+
+        private async void RankTip_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (sender is not TextBlock { DataContext: Account account } tip || string.IsNullOrWhiteSpace(account.Id)) return;
+            tip.Text = L.T("Checking local rank records…");
+            if (_rankLookup == null || DateTime.UtcNow - _rankLookupUtc > TimeSpan.FromSeconds(30))
+            {
+                var ids = ViewModel.Accounts.Select(a => a.Id).ToList();
+                _rankLookupUtc = DateTime.UtcNow;
+                _rankLookup = Task.Run(() => FortniteRanks.RecentRanks(ids));
+            }
+            var ranks = await _rankLookup;
+            if (ReferenceEquals(account, tip.DataContext))
+                tip.Text = ranks.TryGetValue(account.Id, out var rank) ? rank : L.T("Rank unavailable in recent game logs.");
+        }
+
         private Point _dragStartPoint;
         private DateTime _mouseDownTimestamp;
         private Account _draggedAccount;
